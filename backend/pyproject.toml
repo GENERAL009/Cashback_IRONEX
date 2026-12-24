@@ -1,0 +1,29 @@
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.importlinter]
+root_packages = ["modules", "bot", "config"]
+
+# Yuqoridagi qatlam pastdagini chaqira oladi, teskarisi mumkin emas.
+# docs/04-arxitektura.md, 4.3
+[[tool.importlinter.contracts]]
+name = "Modul chegaralari"
+type = "layers"
+layers = [
+    "modules.applications",
+    "modules.crm | modules.promo | modules.leaderboard",
+    "modules.rewards",
+    "modules.loyalty | modules.catalog",
+    "modules.identity",
+    "modules.notifications | modules.audit",
+    "modules.core",
+]

@@ -1,0 +1,118 @@
+# Lokal ishlab chiqish muhiti. Ishga tushirish: docker compose up
+name: ironex
+
+x-backend: &backend
+  build: ./backend
+  image: ironex-backend
+  volumes:
+    - ./backend:/app
+  environment:
+    DEBUG: ${DEBUG:-True}
+    SECRET_KEY: ${SECRET_KEY:-dev-only-secret-key}
+    ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,api}
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:${APP_PORT:-8080},http://127.0.0.1:${APP_PORT:-8080}}
+    POSTGRES_HOST: db
+    POSTGRES_DB: ${POSTGRES_DB:-ironex}
+    POSTGRES_USER: ${POSTGRES_USER:-ironex}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ironex}
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CACHE_URL: redis://redis:6379/1
+    DEV_ADMIN_PHONE: ${DEV_ADMIN_PHONE:-+998900000000}
+    DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:-ironex-admin}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  proxy:
+    image: caddy:2-alpine
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    volumes:
+      - ./frontend:/app
+      # Konteynerning o'z paketlari: Windows dagi node_modules bilan aralashmasin
+      - /app/node_modules
+      - /app/.next
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 30s
+      retries: 30
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    command: python manage.py runserver 0.0.0.0:8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    <<: *backend
+    command: celery -A config worker --loglevel info --concurrency 2
+
+  beat:
+    <<: *backend
+    command: celery -A config beat --loglevel info --schedule /tmp/celerybeat-schedule
+
+  bot:
+    <<: *backend
+    command: python -m bot.main
+
+  # Bir marta ishlaydi: migratsiya va boshlang'ich ma'lumot
+  migrate:
+    <<: *backend
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ironex}
+      POSTGRES_USER: ${POSTGRES_USER:-ironex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ironex}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      # -h: birinchi ishga tushishdagi vaqtinchalik serverni "tayyor" deb olmaslik uchun
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    # noeviction: xotira to'lganda navbatdagi vazifalar o'chib ketmasin
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
+  redis-data:
