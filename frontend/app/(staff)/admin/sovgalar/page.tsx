@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { GiftsAdmin } from "@/features/admin/gifts";
 
-export const metadata: Metadata = { title: "Sovg'a so'rovlari" };
+export const metadata: Metadata = { title: "Sovg'alar" };
 
 export default function Page() {
-  return <h1>Sovg&apos;a so&apos;rovlari</h1>;
+  return <GiftsAdmin />;
 }

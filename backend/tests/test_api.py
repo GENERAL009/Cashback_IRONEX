@@ -1,14 +1,7 @@
-import pytest
 from django.test import Client
 
 from modules.identity.models import User
-
-PASSWORD = "test-parol-123"
-
-
-@pytest.fixture
-def operator(seeded):
-    return User.objects.create_user("+998907654321", PASSWORD, role=User.Role.OPERATOR)
+from tests.conftest import PASSWORD
 
 
 def login(client, phone, password=PASSWORD, **extra):

@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
-import { SectionLayout } from "@/components/section-layout";
-import { staffNavigation } from "@/lib/navigation";
+import { StaffShell } from "@/components/layout/staff-shell";
 
 export default function Layout({ children }: { children: ReactNode }) {
-  return (
-    <SectionLayout label="Adminka" navigation={staffNavigation}>
-      {children}
-    </SectionLayout>
-  );
+  return <StaffShell>{children}</StaffShell>;
 }

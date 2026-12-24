@@ -19,7 +19,9 @@ x-backend: &backend
     CACHE_URL: redis://redis:6379/1
     DEV_ADMIN_PHONE: ${DEV_ADMIN_PHONE:-+998900000000}
     DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:-ironex-admin}
+    DEMO_DATA: ${DEMO_DATA:-True}
     TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    STAFF_TOTP_REQUIRED: ${STAFF_TOTP_REQUIRED:-False}
   depends_on:
     migrate:
       condition: service_completed_successfully
@@ -78,12 +80,14 @@ services:
     <<: *backend
     command: python -m bot.main
 
-  # Bir marta ishlaydi: migratsiya va boshlang'ich ma'lumot
+  # Bir marta ishlaydi: migratsiya, boshlang'ich ma'lumot va bo'sh bazaga namuna
   migrate:
     <<: *backend
-    command: sh -c "python manage.py migrate --noinput && python manage.py seed"
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed && python manage.py seed_demo --auto"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   db:

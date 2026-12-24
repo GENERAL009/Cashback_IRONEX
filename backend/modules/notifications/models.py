@@ -33,6 +33,8 @@ class Notification(EditableModel):
     class Channel(models.TextChoices):
         TELEGRAM = "telegram"
         SMS = "sms"
+        # Telegram ulanmagan va SMS shart bo'lmagan xabar: faqat kabinetda ko'rinadi
+        APP = "app"
 
     class Status(models.TextChoices):
         QUEUED = "queued"
@@ -43,3 +45,10 @@ class Notification(EditableModel):
     channel = models.CharField(max_length=16, choices=Channel)
     template = models.CharField(max_length=64)
     status = models.CharField(max_length=16, choices=Status, default=Status.QUEUED)
+    # Kabinetdagi xabarlar bo'limi uchun. Sarlavhasi yo'q yozuv u yerda ko'rinmaydi
+    title = models.CharField(max_length=100, blank=True)
+    text = models.TextField(blank=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["user", "-created_at"])]

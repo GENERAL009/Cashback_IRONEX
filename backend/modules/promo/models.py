@@ -4,11 +4,14 @@ from django.db.models import F, Q
 from modules.core.models import BaseModel, EditableModel
 
 
+class PromoType(models.TextChoices):
+    COIN = "coin"
+    RATE_BOOST = "rate_boost"
+    SPIN = "spin"
+
+
 class Promocode(EditableModel):
-    class Type(models.TextChoices):
-        COIN = "coin"
-        RATE_BOOST = "rate_boost"
-        SPIN = "spin"
+    Type = PromoType
 
     class Audience(models.TextChoices):
         ALL = "all"
@@ -54,7 +57,7 @@ class PromoRedemption(EditableModel):
 
 class RouletteCampaign(EditableModel):
     name = models.CharField(max_length=100)
-    version = models.PositiveIntegerField()
+    version = models.PositiveIntegerField(unique=True)
     new_usta_spins = models.PositiveSmallIntegerField(default=1)
     spin_ttl_days = models.PositiveSmallIntegerField(default=30)
     is_active = models.BooleanField(default=False)
@@ -77,8 +80,10 @@ class RouletteSegment(EditableModel):
         RouletteCampaign, on_delete=models.PROTECT, related_name="segments"
     )
     prize_type = models.CharField(max_length=8, choices=PrizeType)
+    # Coin miqdori, spin soni yoki sovg'aning so'mdagi narxi (o'rtacha xarajat hisobi uchun)
     value = models.PositiveBigIntegerField(default=0)
     gift = models.ForeignKey("rewards.Gift", on_delete=models.PROTECT, null=True, blank=True)
+    # Ehtimol bazis punktda: 4500 = 45%, g'ildirak bo'yicha jami 10000
     weight = models.PositiveIntegerField()
     # Bo'sh bo'lsa: cheksiz
     remaining = models.PositiveIntegerField(null=True, blank=True)
@@ -98,6 +103,9 @@ class SpinGrant(BaseModel):
     reason = models.CharField(max_length=16, choices=Reason)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["usta", "expires_at"])]
 
 
 class SpinResult(BaseModel):

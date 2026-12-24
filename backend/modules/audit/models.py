@@ -11,6 +11,8 @@ class AuditLog(BaseModel):
     action = models.CharField(max_length=64)
     object_type = models.CharField(max_length=64)
     object_id = models.CharField(max_length=64)
+    # Yozilgan paytdagi nom: "Jasur Karimov", "2027-000007". Obyekt keyin o'chsa ham qoladi
+    object_label = models.CharField(max_length=200, blank=True)
     before = models.JSONField(null=True)
     after = models.JSONField(null=True)
     ip = models.GenericIPAddressField(null=True)

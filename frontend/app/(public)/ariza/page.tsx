@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
+import { FormPage } from "@/components/layout/form-page";
+import { ApplicationForm } from "@/features/application/application-form";
 
-export const metadata: Metadata = { title: "Ariza" };
+export const metadata: Metadata = { title: "Usta arizasi" };
 
 export default function Page() {
-  return <h1>Ariza</h1>;
+  return (
+    <FormPage demo title="Usta arizasi" text="Ma'lumotlaringizni kiriting, operator tekshirib kabinetingizni ochadi." back="/">
+      <ApplicationForm />
+    </FormPage>
+  );
 }

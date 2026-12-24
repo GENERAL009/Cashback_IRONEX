@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { RouletteGame } from "@/features/roulette/roulette-game";
 
-export const metadata: Metadata = { title: "Ruletka" };
+export const metadata: Metadata = { title: "Xush kelibsiz sovg'asi" };
 
 export default function Page() {
-  return <h1>Ruletka</h1>;
+  return <RouletteGame />;
 }

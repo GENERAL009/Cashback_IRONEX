@@ -19,11 +19,15 @@ class Usta(EditableModel):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     region = models.CharField(max_length=100)
-    district = models.CharField(max_length=100)
+    district = models.CharField(max_length=100, blank=True)
     experience_years = models.PositiveSmallIntegerField(default=0)
     specialties = ArrayField(models.CharField(max_length=32), default=list, blank=True)
     referral_code = models.CharField(max_length=32, unique=True)
     level = models.ForeignKey("loyalty.Level", on_delete=models.PROTECT, related_name="ustas")
+    # Joriy bosqich olingan paytdagi chegara: admin uni keyin ko'tarsa, usta bosqichini yo'qotmaydi
+    level_min_ball = models.PositiveIntegerField(default=0)
+    # "Sizni quvib o'tishdi" kabi reyting xabarlari
+    competition_messages = models.BooleanField(default=True)
     personal_rate_bps = models.PositiveIntegerField(null=True, blank=True)
 
     def __str__(self):
@@ -45,6 +49,11 @@ class ClientAttribution(BaseModel):
     usta = models.ForeignKey(Usta, on_delete=models.PROTECT, related_name="attributions")
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
+    # Admin qayta biriktirganda majburiy
+    reason = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True
+    )
 
     class Meta:
         constraints = [
@@ -66,34 +75,53 @@ class ClientAttribution(BaseModel):
         ]
 
 
+class LeadStatus(models.TextChoices):
+    NEW = "new"
+    CONTACTED = "contacted"
+    ORDERED = "ordered"
+    # Zakazi bajarilganda o'zi qo'yiladi
+    COMPLETED = "completed"
+    LOST = "lost"
+
+
+class LeadSource(models.TextChoices):
+    USTA_FORM = "usta_form"
+    REFERRAL = "referral"
+    CONFIGURATOR_3D = "configurator_3d"
+
+
 class Lead(EditableModel):
-    class Source(models.TextChoices):
-        USTA_FORM = "usta_form"
-        REFERRAL = "referral"
-        CONFIGURATOR_3D = "configurator_3d"
+    Source = LeadSource
+    Status = LeadStatus
 
-    class Status(models.TextChoices):
-        NEW = "new"
-        CONTACTED = "contacted"
-        ORDERED = "ordered"
-        LOST = "lost"
-
-    usta = models.ForeignKey(Usta, on_delete=models.PROTECT, related_name="leads")
+    # Bo'sh bo'lsa: mijoz saytdan o'zi so'rov qoldirgan
+    usta = models.ForeignKey(
+        Usta, on_delete=models.PROTECT, null=True, blank=True, related_name="leads"
+    )
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="leads")
+    category = models.ForeignKey(
+        "catalog.ProductCategory", on_delete=models.PROTECT, null=True, blank=True
+    )
     source = models.CharField(max_length=32, choices=Source, default=Source.USTA_FORM)
     status = models.CharField(max_length=16, choices=Status, default=Status.NEW)
     note = models.TextField(blank=True)
     context = models.JSONField(default=dict, blank=True)
 
+    def __str__(self):
+        return self.client.full_name
+
+
+class OrderStatus(models.TextChoices):
+    DRAFT = "draft"
+    CONFIRMED = "confirmed"
+    IN_PRODUCTION = "in_production"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    RETURNED = "returned"
+
 
 class SalesOrder(EditableModel):
-    class Status(models.TextChoices):
-        DRAFT = "draft"
-        CONFIRMED = "confirmed"
-        IN_PRODUCTION = "in_production"
-        COMPLETED = "completed"
-        CANCELLED = "cancelled"
-        RETURNED = "returned"
+    Status = OrderStatus
 
     number = models.CharField(max_length=32, unique=True)
     document_ref = models.CharField(max_length=64)
@@ -107,7 +135,11 @@ class SalesOrder(EditableModel):
     status = models.CharField(max_length=16, choices=Status, default=Status.DRAFT)
     eligible_amount = models.PositiveBigIntegerField(default=0)
     total_amount = models.PositiveBigIntegerField(default=0)
+    # Yetkazish va o'rnatish: cashback hisobiga kirmaydi (T-5)
+    service_amount = models.PositiveBigIntegerField(default=0)
     paid_amount = models.PositiveBigIntegerField(default=0)
+    returned_amount = models.PositiveBigIntegerField(default=0)
+    note = models.TextField(blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
@@ -142,20 +174,44 @@ class OrderItem(BaseModel):
 
 
 class OrderPayment(BaseModel):
+    class Method(models.TextChoices):
+        CASH = "cash"
+        CARD = "card"
+        TRANSFER = "transfer"
+
     order = models.ForeignKey(SalesOrder, on_delete=models.PROTECT, related_name="payments")
     amount = models.PositiveBigIntegerField()
-    method = models.CharField(max_length=32)
+    method = models.CharField(max_length=32, choices=Method)
     paid_at = models.DateTimeField()
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True)
+
+    def __str__(self):
+        return self.order.number
+
+
+class ReturnStatus(models.TextChoices):
+    REQUESTED = "requested"
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
 
 class OrderReturn(EditableModel):
-    class Status(models.TextChoices):
-        REQUESTED = "requested"
-        APPROVED = "approved"
-        REJECTED = "rejected"
+    Status = ReturnStatus
 
     order = models.ForeignKey(SalesOrder, on_delete=models.PROTECT, related_name="returns")
+    # [{"order_item_id": "...", "amount": 1000}]
     items = models.JSONField(default=list)
     amount = models.PositiveBigIntegerField()
     status = models.CharField(max_length=16, choices=Status, default=Status.REQUESTED)
     reason = models.CharField(max_length=255)
+    document_ref = models.CharField(max_length=64, blank=True)
+    reject_reason = models.CharField(max_length=255, blank=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    handled_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+
+    def __str__(self):
+        return self.order.number

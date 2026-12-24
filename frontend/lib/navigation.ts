@@ -1,25 +1,35 @@
-export type NavItem = { href: string; title: string };
+import {
+  BadgePercent, ClipboardList, FileText, Gift, House, LayoutDashboard, LifeBuoy, type LucideIcon, SlidersHorizontal,
+  Ticket, Trophy, UserRound, Users, UsersRound, Wrench,
+} from "lucide-react";
+
+export type NavItem = { href: string; title: string; icon: LucideIcon };
 
 export const ustaNavigation: NavItem[] = [
-  { href: "/kabinet", title: "Bosh sahifa" },
-  { href: "/kabinet/mijozlar", title: "Mijozlarim" },
-  { href: "/kabinet/tarix", title: "Tarix" },
-  { href: "/kabinet/sovgalar", title: "Sovg'alar" },
-  { href: "/kabinet/ruletka", title: "Ruletka" },
-  { href: "/kabinet/promokod", title: "Promokod" },
-  { href: "/kabinet/reyting", title: "Reyting" },
-  { href: "/kabinet/profil", title: "Profil" },
+  { href: "/kabinet", title: "Asosiy", icon: House },
+  { href: "/kabinet/mijozlar", title: "Mijozlar", icon: UsersRound },
+  { href: "/kabinet/sovgalar", title: "Sovg'alar", icon: Gift },
+  { href: "/kabinet/reyting", title: "Reyting", icon: Trophy },
+  { href: "/kabinet/profil", title: "Profil", icon: UserRound },
 ];
 
 export const staffNavigation: NavItem[] = [
-  { href: "/admin", title: "Bosh panel" },
-  { href: "/admin/invoice", title: "Invoice" },
-  { href: "/admin/ustalar", title: "Ustalar" },
-  { href: "/admin/mijozlar", title: "Mijozlar" },
-  { href: "/admin/zakazlar", title: "Zakazlar" },
-  { href: "/admin/cashback", title: "Cashback tasdiqlari" },
-  { href: "/admin/sovgalar", title: "Sovg'a so'rovlari" },
-  { href: "/admin/sozlamalar", title: "Sozlamalar" },
-  { href: "/admin/reyting", title: "Reyting" },
-  { href: "/admin/xodimlar", title: "Xodimlar va audit" },
+  { href: "/admin", title: "Bosh panel", icon: LayoutDashboard },
+  { href: "/admin/invoice", title: "Invoice", icon: FileText },
+  { href: "/admin/ustalar", title: "Ustalar", icon: Wrench },
+  { href: "/admin/mijozlar", title: "Mijozlar", icon: UsersRound },
+  { href: "/admin/zakazlar", title: "Zakazlar", icon: ClipboardList },
+  { href: "/admin/cashback", title: "Cashback", icon: BadgePercent },
+  { href: "/admin/sovgalar", title: "Sovg'alar", icon: Gift },
+  { href: "/admin/reyting", title: "Reyting", icon: Trophy },
+  { href: "/admin/promokodlar", title: "Promo kodlar", icon: Ticket },
+  { href: "/admin/ruletka", title: "Ruletka", icon: LifeBuoy },
+  { href: "/admin/sozlamalar", title: "Sozlamalar", icon: SlidersHorizontal },
+  { href: "/admin/xodimlar", title: "Xodimlar", icon: Users },
 ];
+
+/** "/kabinet" faqat o'zida, qolganlari ichki sahifalarda ham faol */
+export function isActive(href: string, pathname: string) {
+  const isRoot = href.split("/").length === 2;
+  return isRoot ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}

@@ -17,7 +17,7 @@
 
 ## 3.1. Ariza qoldirish
 
-Forma maydonlari: ism, familiya, telefon (+998), viloyat va tuman, tajriba (yil), nima ish qiladi (profnastil, tom, devor, boshqa), shaxsiy ma'lumotlarni qayta ishlashga rozilik.
+Forma maydonlari: ism, familiya, telefon (+998), viloyat, tuman (ixtiyoriy), tajriba (yil), nima ish qiladi (profnastil, tom, devor, boshqa), shaxsiy ma'lumotlarni qayta ishlashga rozilik.
 
 ```mermaid
 flowchart TD
@@ -124,6 +124,7 @@ flowchart TD
 - Kod 5 daqiqa yashaydi. Bir raqamga daqiqada 1 ta, soatda 5 ta kod.
 - Bot xabari yetmasa (usta botni bloklagan), SMS yuboriladi.
 - SMS provayder `[T-10]`: Eskiz yoki Play Mobile nomzod. Narx va shartnomani tanlashdan oldin solishtirish kerak.
+- Lokal muhitda (`DEBUG=True`) kod javobning o'zida ham qaytadi, SMS provayder kerak emas. Serverda bu maydon doim bo'sh.
 - Telefon orqali kirgan ustaga kabinetda "Telegramni ulash" taklifi ko'rinadi.
 - Admin va operator login, parol va autentifikator ilovasidagi kod (TOTP) bilan kiradi.
 
@@ -176,6 +177,10 @@ sequenceDiagram
 ```
 
 Boshqa kirish yo'li: mijoz o'zi kelib ustaning **referal kodini** aytadi, operator zakazda ustani tanlaydi.
+
+Uchinchi yo'l: 3D konfiguratordagi "Zakaz qoldirish". Bunda usta bo'lmaydi, mijoz yozuviga tanlangan profil, rang va maydon saqlanadi.
+
+Mijoz yozuvi holatlari: yangi, bog'lanildi, zakaz berdi, bajarildi, yo'qotildi. "Zakaz berdi" va "bajarildi" zakazga qarab o'zi qo'yiladi.
 
 Zakaz holatlari:
 
@@ -257,7 +262,7 @@ stateDiagram-v2
 4. Usta ofisga keladi, kodni ko'rsatadi. Operator kodni kiritadi, sovg'a rasmini yuklashi mumkin.
 5. Holat "Topshirilgan" bo'ladi, usta xabar oladi. Oqim shu yerda yakunlanadi.
 
-Rad etilsa yoki bekor qilinsa, coin va ombordagi dona qaytadi. Bepul sovg'a (bosqich, ruletka) xato sabab rad etilsa, usta uni qayta so'ray oladi. Tayyor sovg'a 30 kun olib ketilmasa, operatorga eslatma chiqadi, avtomatik bekor bo'lmaydi.
+Rad etilsa yoki bekor qilinsa, coin va ombordagi dona qaytadi. Bepul sovg'a (bosqich, ruletka) rad etilsa yoki bekor qilinsa, yana "Ochilgan" bo'ladi va usta uni qayta so'ray oladi. Bosqich tushib ketsagina u bekor bo'ladi. Tayyor sovg'a 30 kun olib ketilmasa, operatorga eslatma chiqadi, avtomatik bekor bo'lmaydi.
 
 ## 3.10. Promokod
 

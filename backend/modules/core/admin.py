@@ -3,7 +3,7 @@
 from django.apps import apps
 from django.contrib import admin
 
-SECRET_FIELDS = {"password", "totp_secret", "token_hash", "pickup_code_hash"}
+SECRET_FIELDS = {"password", "totp_secret", "token_hash", "pickup_code", "response"}
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):

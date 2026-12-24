@@ -1,1 +1,145 @@
 @import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Dizayn tokenlari. Ranglar faqat shu yerdan olinadi: Tailwind ning standart palitrasi o'chirilgan. */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-gold: #d4af37;
+  --color-gold-light: #efd27a;
+  --color-gold-dark: #a37f22;
+  --color-black: #0b0a0c;
+  --color-card: #15171a;
+  --color-surface: #202226;
+  --color-line: #303238;
+  --color-line-strong: #4a4d55;
+  --color-ink: #f5f5f2;
+  --color-muted: #a1a1aa;
+  --color-on-gold: #17130a;
+  --color-success: #62b57c;
+  --color-error: #e5695f;
+  --color-info: #8fb0cf;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.4375rem;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.625rem;
+  --text-h2: 1.5rem;
+  --text-h2--line-height: 2rem;
+  --text-h1: 2rem;
+  --text-h1--line-height: 2.5rem;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-pop: 0 20px 60px rgb(0 0 0 / 0.65);
+  --shadow-gold: 0 1px 0 rgb(255 255 255 / 0.35) inset, 0 6px 18px rgb(0 0 0 / 0.4);
+
+  --animate-rise: rise 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-shimmer: shimmer 1.4s linear infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-black);
+    scroll-behavior: smooth;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* Keng jadval o'z ichida aylanadi, sahifani cho'zib yubormaydi */
+  .grid > * {
+    min-width: 0;
+  }
+  button:not(:disabled),
+  [role="tab"],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-on-gold);
+  }
+  * {
+    scrollbar-color: var(--color-line-strong) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+/* Metall oltin yuza: faqat asosiy tugma va faol elementlar uchun */
+@utility metal-gold {
+  background-image: linear-gradient(180deg, #ebcb66 0%, #d4af37 45%, #bd972a 100%);
+  color: var(--color-on-gold);
+}
+
+@utility panel {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Alohida turgan katta raqam: ustunda tekislanmaydi, shuning uchun proporsional */
+@utility figure {
+  font-variant-numeric: proportional-nums;
+  white-space: nowrap;
+  word-spacing: 0.08em;
+}
+
+/* Profnastil to'lqini: progress chizig'ining shakli */
+@utility corrugated {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='24' preserveAspectRatio='none'%3E%3Cpath d='M0 5 H4 L8 0 H20 L24 5 H28 V24 H0Z'/%3E%3C/svg%3E");
+  mask-size: 28px 100%;
+  mask-repeat: repeat-x;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

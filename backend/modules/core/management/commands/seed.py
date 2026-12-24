@@ -19,6 +19,14 @@ LEVELS = [
     ("Oltin", 20_000, 300),
     ("Platina", 50_000, 400),
 ]
+# sovrin turi, qiymati, ehtimol (bazis punkt). Asbob sektorini admin sovg'a kiritgach qo'shadi
+WHEEL = [
+    ("coin", 5_000, 4500),
+    ("coin", 10_000, 2800),
+    ("coin", 25_000, 1600),
+    ("spin", 1, 800),
+    ("coin", 100_000, 300),
+]
 
 
 class Command(BaseCommand):
@@ -42,6 +50,19 @@ class Command(BaseCommand):
             )
             if created:
                 Rate.objects.create(level=level, rate_bps=rate_bps)
+
+        Campaign = apps.get_model("promo", "RouletteCampaign")
+        Segment = apps.get_model("promo", "RouletteSegment")
+        if not Campaign.objects.exists():
+            campaign = Campaign.objects.create(name="Yangi usta", version=1, is_active=True)
+            for position, (prize_type, value, weight) in enumerate(WHEEL, start=1):
+                Segment.objects.create(
+                    campaign=campaign,
+                    prize_type=prize_type,
+                    value=value,
+                    weight=weight,
+                    position=position,
+                )
 
         phone = settings.DEV_ADMIN_PHONE
         if settings.DEBUG and phone and not User.objects.filter(phone=phone).exists():

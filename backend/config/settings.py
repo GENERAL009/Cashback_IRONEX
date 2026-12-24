@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -35,9 +36,11 @@ INSTALLED_APPS = [
     "modules.promo",
     "modules.leaderboard",
     "modules.applications",
+    "modules.backoffice",
 ]
 
 MIDDLEWARE = [
+    "modules.core.request.ClientIPMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -97,6 +100,8 @@ LANGUAGE_CODE = "uz"
 
 STATIC_URL = "static/"
 MEDIA_ROOT = BASE_DIR / "media"
+# /api ostida: proxy uni qo'shimcha sozlamasiz Django ga yo'naltiradi
+MEDIA_URL = "/api/media/"
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
 CELERY_TASK_IGNORE_RESULT = True
@@ -109,9 +114,46 @@ CELERY_BEAT_SCHEDULE = {
         # Worker to'xtab qolsa, eskirgan ishga tushirishlar navbatda yig'ilmasin
         "options": {"expires": 5},
     },
+    "expire-applications": {
+        "task": "modules.applications.tasks.expire_applications",
+        "schedule": 60.0,
+        "options": {"expires": 60},
+    },
+    "release-cashbacks": {
+        "task": "modules.loyalty.tasks.release_due_cashbacks",
+        "schedule": crontab(minute=0),
+    },
+    "freeze-leaderboard": {
+        "task": "modules.leaderboard.tasks.freeze_last_month",
+        "schedule": crontab(hour=0, minute=5),
+    },
+    "check-wallets": {
+        "task": "modules.loyalty.tasks.check_wallets",
+        "schedule": crontab(hour=3, minute=30),
+    },
+    "cleanup": {
+        "task": "modules.core.tasks.cleanup",
+        "schedule": crontab(hour=4, minute=0),
+    },
+    "overdue-gifts": {
+        "task": "modules.rewards.tasks.remind_overdue_gifts",
+        "schedule": crontab(hour=9, minute=0),
+    },
+    "leaderboard-overtaken": {
+        "task": "modules.leaderboard.tasks.send_overtaken",
+        "schedule": crontab(hour=10, minute=0),
+    },
+    "leaderboard-weekly": {
+        "task": "modules.leaderboard.tasks.send_weekly_progress",
+        "schedule": crontab(hour=10, minute=5, day_of_week="monday"),
+    },
 }
 
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
+# Yoqilsa, autentifikator ulamagan xodim adminkadan foydalana olmaydi
+STAFF_TOTP_REQUIRED = env.bool("STAFF_TOTP_REQUIRED", not DEBUG)
+# Bo'sh lokal bazaga namuna ma'lumot yoziladi (seed_demo --auto)
+DEMO_DATA = env.bool("DEMO_DATA", False)
 DEV_ADMIN_PHONE = env("DEV_ADMIN_PHONE", default="")
 DEV_ADMIN_PASSWORD = env("DEV_ADMIN_PASSWORD", default="")
 

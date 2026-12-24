@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { CashbackApprovals } from "@/features/admin/cashback-approvals";
 
 export const metadata: Metadata = { title: "Cashback tasdiqlari" };
 
 export default function Page() {
-  return <h1>Cashback tasdiqlari</h1>;
+  return <CashbackApprovals />;
 }

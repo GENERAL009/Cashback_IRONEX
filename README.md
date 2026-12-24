@@ -18,7 +18,22 @@ Birinchi marta paketlar yuklanadi, bu bir necha daqiqa oladi. Baza migratsiyasi 
 | http://localhost:8080/api/v1/docs | API hujjati |
 | http://localhost:8080/django-admin/ | Bazani ko'rish, faqat o'qish uchun |
 
-Lokal admin: telefon `+998900000000`, parol `ironex-admin`.
+Bo'sh bazaga namuna ma'lumot o'zi yoziladi: 22 usta, bir yillik zakazlar, arizalar, sovg'alar, promokodlar. Kirish uchun:
+
+| Kim | Telefon | Parol yoki kod |
+|---|---|---|
+| Admin | `+998900000000` | `ironex-admin` |
+| Operator | `+998900000002` | `ironex-admin` |
+| Usta (Jasur Karimov) | `+998901234567` | Kod kirish sahifasining o'zida ko'rinadi |
+
+SMS provayder hali ulanmagan. Lokal muhitda kod `/auth/otp/request` javobidagi `dev_code` maydonida keladi va worker logiga ham yoziladi. Serverda (`DEBUG=False`) u bo'sh.
+
+Namuna kerak bo'lmasa, birinchi ishga tushirishdan oldin `.env` ga `DEMO_DATA=False` yoziladi. Namuna faqat usta va zakaz yo'q bazaga yoziladi. Bazani o'chirib, namunani yangidan olish (lokal ma'lumotning hammasi o'chadi):
+
+```
+docker compose down -v
+docker compose up
+```
 
 Port band bo'lsa yoki Telegram token qo'shmoqchi bo'lsangiz, `.env.example` ni `.env` nomi bilan nusxalab o'zgartiring.
 
@@ -31,7 +46,7 @@ Port band bo'lsa yoki Telegram token qo'shmoqchi bo'lsangiz, `.env.example` ni `
 | `api` | Django va Django Ninja |
 | `worker`, `beat` | Celery: fon vazifalari va jadval |
 | `bot` | Telegram bot. Token bo'lmasa kutib turadi |
-| `migrate` | Bir marta ishlab to'xtaydi: migratsiya va boshlang'ich ma'lumot |
+| `migrate` | Bir marta ishlab to'xtaydi: migratsiya, boshlang'ich va namuna ma'lumot |
 | `db`, `redis` | PostgreSQL 18, Redis 8 |
 
 Kod o'zgarsa `api` va `web` o'zi yangilanadi. `worker`, `beat` va `bot` uchun: `docker compose restart worker beat bot`.
@@ -53,6 +68,7 @@ backend/
     leaderboard/   reyting
     notifications/ outbox va xabarlar
     audit/         jurnal
+    backoffice/    bosh panel, statistika, umumiy sozlamalar
   bot/             aiogram
   tests/
 frontend/
@@ -68,8 +84,11 @@ infra/             Caddy sozlamasi
 
 - **Endpoint:** modulning `api.py` fayliga yoziladi, router `config/api.py` da ulanadi. Ruxsat `auth=staff_only` kabi beriladi (`modules/identity/permissions.py`).
 - **Boshqa modulni chaqirish:** faqat uning `services.py` faylidagi funksiya orqali.
+- **Qayta yuborilishi mumkin bo'lgan amal:** `core.idempotency.run_once` ichida bajariladi.
+- **Ro'yxatni saralash:** `core.ordering` dagi `sort` ga ruxsat etilgan maydonlar beriladi.
+- **Enum:** nomi butun loyihada takrorlanmasin (`LeadStatus`, `OrderStatus`), aks holda API sxemasida bir-birini bosib ketadi.
 - **Coin:** faqat `loyalty.services.post_coins` orqali o'zgaradi.
-- **Xabar:** asosiy tranzaksiya ichida `notifications.services.publish`, qayta ishlovchi funksiya `@on_event` bilan yoziladi.
+- **Xabar:** asosiy tranzaksiya ichida `notifications.services.publish`, qayta ishlovchi funksiya modulning `handlers.py` faylida `@on_event` bilan yoziladi.
 - **Sahifa:** `app/` ga papka qo'shiladi, menyuga chiqishi uchun `lib/navigation.ts` ga qator yoziladi.
 
 ## Foydali buyruqlar
@@ -85,6 +104,14 @@ docker compose up --build -V                            paket qo'shilgandan keyi
 docker compose down                                     to'xtatish, ma'lumot saqlanadi
 ```
 
+## Telegram bot
+
+`.env` dagi `TELEGRAM_BOT_TOKEN` ga BotFather bergan token yoziladi va `docker compose up -d` qayta ishga tushiriladi. Bot nomini tizim o'zi aniqlaydi. Token bo'lmasa, arizalar telefon yo'li bilan qabul qilinadi.
+
 ## Hozircha yo'q
 
-Bu lokal ishlab chiqish skeleti, internetga shu holatda chiqarilmaydi. Server uchun sozlama (HTTPS, gunicorn, Next.js build), TOTP, SMS kod, kirish urinishlari limiti va S3 fayl ombori keyingi bosqichlarda qo'shiladi. Sahifalar bo'sh va kirish tekshiruvisiz ochiladi, lekin ma'lumot beradigan API rol bo'yicha himoyalangan.
+Bu lokal ishlab chiqish muhiti, internetga shu holatda chiqarilmaydi. Keyingi bosqichlarda qo'shiladi:
+
+- SMS provayder: `modules/notifications/channels.py` dagi `send_sms` funksiyasi. Lokal muhitda matn logga chiqadi, serverda (`DEBUG=False`) xato beradi.
+- Server sozlamasi: HTTPS, gunicorn, Next.js build, bot uchun webhook, S3 fayl ombori.
+- Mahsulot katalogini boshqarish. Zakaz hozircha mahsulot turi bilan yuritiladi.

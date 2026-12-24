@@ -19,6 +19,7 @@ root_packages = ["modules", "bot", "config"]
 name = "Modul chegaralari"
 type = "layers"
 layers = [
+    "modules.backoffice",
     "modules.applications",
     "modules.crm | modules.promo | modules.leaderboard",
     "modules.rewards",

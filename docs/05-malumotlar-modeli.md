@@ -40,6 +40,7 @@ erDiagram
         string specialties
         string referral_code UK
         uuid level_id FK
+        int level_min_ball "bosqich olingan paytdagi chegara"
         int personal_rate_bps "bo'sh bo'lishi mumkin"
     }
     APPLICATION {
@@ -82,7 +83,7 @@ erDiagram
 
 ```mermaid
 erDiagram
-    USTA ||--o{ LEAD : yozdiradi
+    USTA |o--o{ LEAD : yozdiradi
     CLIENT ||--o{ LEAD : "haqida"
     CLIENT ||--o{ CLIENT_ATTRIBUTION : biriktirilgan
     USTA ||--o{ CLIENT_ATTRIBUTION : egasi
@@ -109,12 +110,13 @@ erDiagram
     }
     LEAD {
         uuid id PK
-        uuid usta_id FK
+        uuid usta_id FK "saytdan kelganida bo'sh"
         uuid client_id FK
+        uuid category_id FK "nima kerak, bo'sh bo'lishi mumkin"
         string source "usta_form, referral, configurator_3d"
         string note
-        jsonb context "keyin 3D konfiguratsiya"
-        string status "new, contacted, ordered, lost"
+        jsonb context "3D konfiguratsiya, 4 KB gacha"
+        string status "new, contacted, ordered, completed, lost"
     }
     SALES_ORDER {
         uuid id PK
@@ -126,7 +128,9 @@ erDiagram
         string status
         bigint eligible_amount "mahsulotlar"
         bigint total_amount "yetkazish bilan"
+        bigint service_amount "yetkazish va o'rnatish"
         bigint paid_amount
+        bigint returned_amount
         datetime completed_at
         uuid created_by FK
     }
@@ -182,6 +186,7 @@ erDiagram
         int ball_amount
         string status
         datetime release_at
+        string approval_reasons "limit, daily_limit, same_phone"
         uuid approved_by FK
     }
     ACCRUAL_LINE {
@@ -237,7 +242,7 @@ erDiagram
 ```
 
 - `CASHBACK_ACCRUAL.status`: `needs_approval`, `pending`, `available`, `cancelled`, `reversed`.
-- `COIN_ENTRY.kind`: `cashback`, `cashback_reversal`, `promo`, `roulette`, `gift_purchase`, `gift_refund`, `adjustment`.
+- `COIN_ENTRY.kind`: `cashback`, `cashback_reversal`, `promo`, `roulette`, `gift_purchase`, `gift_refund`, `leaderboard`, `adjustment`.
 - Kutilayotgan coin hamyonga yozilmaydi. U `pending` holatdagi cashbacklar yig'indisi sifatida ko'rsatiladi.
 
 ## 5.5. Sovg'a, promokod, ruletka
@@ -277,7 +282,9 @@ erDiagram
         uuid source_id
         string status
         bigint coin_spent
-        string pickup_code_hash
+        uuid substitute_id FK "tugagan sovg'a o'rniga"
+        bool is_reserved "ombordan band qilingan"
+        string pickup_code "shifrlangan"
         uuid handled_by FK
         datetime delivered_at
     }
@@ -315,7 +322,7 @@ erDiagram
         string prize_type "coin, spin, gift"
         bigint value
         uuid gift_id FK
-        int weight
+        int weight "bazis punkt, jami 10000"
         int remaining "bo'sh: cheksiz"
         int position
     }
@@ -345,9 +352,10 @@ erDiagram
 | `media_asset` | kind, url, status, meta | Rasm, keyin 3D model |
 | `leaderboard_snapshot` | period, usta_id, rank, ball | Yopilgan oy natijasi |
 | `outbox_event` | type, payload, status, attempts, next_attempt_at | Yuborilishi kerak bo'lgan xabarlar |
-| `notification` | user_id, channel, template, status | Xabarlar tarixi |
+| `notification` | user_id, channel, template, title, text, read_at, status | Xabarlar tarixi va kabinetdagi qo'ng'iroqcha. Kirish va topshirish kodi bu yerga yozilmaydi |
 | `setting` | key, value, version | Umumiy maksimum, kutish kuni, biriktirish muddati, limitlar |
-| `audit_log` | actor_id, action, object, before, after, ip | Kim nimani o'zgartirdi |
+| `idempotency_record` | user_id, scope, key, payload_hash, response | Takroriy so'rovga o'sha javob, 30 kun saqlanadi |
+| `audit_log` | actor_id, action, object, object_label, before, after, ip | Kim nimani o'zgartirdi |
 
 ## 5.7. Bazadagi majburiy cheklovlar
 
@@ -365,7 +373,7 @@ Quyidagilar kodda emas, bazaning o'zida kafolatlanadi:
 | `gift`: `0 <= reserved <= stock` | Yo'q sovg'ani berish |
 | `promocode.used_count <= max_total` | Umumiy limitdan oshish |
 
-Bosqich sovg'asi rad etilsa, yangi qator yaratilmaydi: o'sha qator `unlocked` holatiga qaytadi.
+Bosqich yoki ruletka sovg'asi rad etilsa yoki bekor qilinsa, yangi qator yaratilmaydi: o'sha qator `unlocked` holatiga qaytadi.
 
 ## 5.8. Coin yozish tartibi
 
