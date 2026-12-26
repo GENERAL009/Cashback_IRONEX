@@ -10,7 +10,7 @@ x-backend: &backend
     DEBUG: ${DEBUG:-True}
     SECRET_KEY: ${SECRET_KEY:-dev-only-secret-key}
     ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,api}
-    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost,http://127.0.0.1,http://localhost:8080,http://127.0.0.1:8080}
+    CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost,http://127.0.0.1,http://localhost:80,http://127.0.0.1:80}
     POSTGRES_HOST: db
     POSTGRES_DB: ${POSTGRES_DB:-ironex}
     POSTGRES_USER: ${POSTGRES_USER:-ironex}
@@ -36,7 +36,7 @@ services:
       # Sayt portsiz ochiladi: http://<kompyuter IP si>
       - "${APP_PORT:-80}:80"
       # ngrok va SMS yuboradigan telefon shu portga ulanadi
-      - "8080:80"
+      - "80:80"
     volumes:
       - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:
@@ -67,7 +67,7 @@ services:
     <<: *backend
     command: python manage.py runserver 0.0.0.0:8000
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:80/api/v1/health', timeout=3)"]
       interval: 5s
       timeout: 5s
       retries: 20
