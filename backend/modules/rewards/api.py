@@ -224,22 +224,31 @@ ClaimOrdering = Literal[
 ]
 
 
+# Operator hali biror ish qilishi kerak bo'lgan so'rovlar
+OPEN_CLAIMS = (GiftClaim.Status.REQUESTED, GiftClaim.Status.APPROVED, GiftClaim.Status.READY)
+
+
 @staff_router.get("/gift-claims", response=list[StaffClaimOut])
 @paginate
 def list_claims(
     request,
-    status: GiftClaim.Status | None = None,
+    status: GiftClaim.Status | Literal["open"] | None = None,
     source: GiftClaim.Source | None = None,
     usta_id: UUID | None = None,
     search: str | None = None,
     ordering: ClaimOrdering = "-created_at",
 ):
-    """`search`: usta ismi, telefoni yoki sovg'a nomi."""
+    """`search`: usta ismi, telefoni yoki sovg'a nomi.
+
+    `status=open`: hali topshirilmaganlari, ya'ni `requested`, `approved` va `ready` birga.
+    """
     claims = _staff_claims().alias(
         usta_full_name=Concat("usta__first_name", Value(" "), "usta__last_name"),
         given_gift=Coalesce("substitute__name", "gift__name"),
     )
-    if status:
+    if status == "open":
+        claims = claims.filter(status__in=OPEN_CLAIMS)
+    elif status:
         claims = claims.filter(status=status)
     if source:
         claims = claims.filter(source=source)

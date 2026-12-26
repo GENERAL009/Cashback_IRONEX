@@ -1,19 +1,21 @@
 import { Lock } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/cn";
-import { METALS } from "@/lib/domain/metals";
-import type { Level, LevelKey } from "@/lib/domain/types";
+import { METALS, metalOf } from "@/lib/domain/metals";
 import { formatRate } from "@/lib/format";
 
 const SHAPE = "M4 20 L12 10 H24 L31 18 L38 8 H51 L58 16 L65 8 H78 L85 18 L92 10 H104 L112 20 V120 Q112 126 106 126 H10 Q4 126 4 120Z";
 const RIDGES = [12, 24, 31, 38, 51, 58, 65, 78, 85, 92, 104];
 
+type LevelInfo = { name: string; rate_bps: number | null; color?: string };
+
 /** Bosqich plastinkasi: yuqori qirrasi profnastil to'lqini */
-export function LevelPlate({ level, className }: { level: Pick<Level, "key" | "name" | "rateBps">; className?: string }) {
+export function LevelPlate({ level, className }: { level: LevelInfo; className?: string }) {
   const id = useId();
-  const metal = METALS[level.key];
+  const metal = metalOf(level.name, level.color);
+  const rate = formatRate(level.rate_bps ?? 0);
   return (
-    <svg viewBox="0 0 116 130" className={className} role="img" aria-label={`${level.name}, ${formatRate(level.rateBps)}`}>
+    <svg viewBox="0 0 116 130" className={className} role="img" aria-label={`${level.name}, ${rate}`}>
       <defs>
         <linearGradient id={`${id}-face`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={metal.light} />
@@ -32,14 +34,14 @@ export function LevelPlate({ level, className }: { level: Pick<Level, "key" | "n
       <path d="M4 20 L12 10 H24 L31 18 L38 8 H51 L58 16 L65 8 H78 L85 18 L92 10 H104 L112 20 V30 H4Z" fill={`url(#${id}-fold)`} opacity=".35" />
       <rect x="10" y="46" width="96" height="74" rx="4" fill="none" stroke={metal.text} strokeOpacity=".22" />
       <text x="58" y="74" textAnchor="middle" fontSize="19" fontWeight="650" fill={metal.text}>{level.name}</text>
-      <text x="58" y="105" textAnchor="middle" fontSize="28" fontWeight="800" fill={metal.text}>{formatRate(level.rateBps)}</text>
+      <text x="58" y="105" textAnchor="middle" fontSize="28" fontWeight="800" fill={metal.text}>{rate}</text>
     </svg>
   );
 }
 
 /** Dumaloq medal. Qulflangan bosqichda belgi o'rnida qulf turadi */
-export function LevelMedal({ level, locked, className }: { level: LevelKey; locked?: boolean; className?: string }) {
-  const metal = METALS[locked ? "kumush" : level];
+export function LevelMedal({ level, locked, className }: { level: LevelInfo; locked?: boolean; className?: string }) {
+  const metal = locked ? METALS.kumush : metalOf(level.name, level.color);
   return (
     <span
       className={cn("grid size-12 shrink-0 place-items-center rounded-full p-[3px]", locked && "opacity-60", className)}
@@ -55,15 +57,13 @@ export function LevelMedal({ level, locked, className }: { level: LevelKey; lock
   );
 }
 
-const LEVEL_NAMES: Record<LevelKey, string> = { bronza: "Bronza", kumush: "Kumush", oltin: "Oltin", platina: "Platina" };
-
 /** Jadval va ro'yxatlar uchun ixcham belgi */
-export function LevelBadge({ level }: { level: LevelKey }) {
-  const metal = METALS[level];
+export function LevelBadge({ name, color }: { name: string; color?: string }) {
+  const metal = metalOf(name, color);
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap align-middle">
       <span className="h-4 w-2 rounded-[2px]" style={{ background: `linear-gradient(145deg, ${metal.light}, ${metal.dark})` }} aria-hidden />
-      <span style={{ color: metal.light }}>{LEVEL_NAMES[level]}</span>
+      <span style={{ color: metal.light }}>{name}</span>
     </span>
   );
 }

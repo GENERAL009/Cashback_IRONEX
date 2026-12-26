@@ -6,8 +6,11 @@ import { Logo } from "@/components/brand/logo";
 import { ButtonLink } from "@/components/ui/button";
 import { HeroPicture } from "@/features/landing/hero-picture";
 import { LandingMenu } from "@/features/landing/landing-menu";
-import { initialState } from "@/lib/demo/data";
-import { formatNumber } from "@/lib/format";
+import { getPublicLevels } from "@/lib/api/public";
+import { formatNumber, formatRate } from "@/lib/format";
+
+/** Foiz va bosqichlar adminkada o'zgarsa, sahifa 5 daqiqada yangilanadi */
+export const revalidate = 300;
 
 const STEPS = [
   { icon: UserRoundPlus, title: "Ro'yxatdan o'ting", text: "Forma ikki daqiqa oladi. Operator arizangizni tekshirib, kabinet ochadi." },
@@ -15,7 +18,9 @@ const STEPS = [
   { icon: Gift, title: "Coin va sovg'a oling", text: "Zakaz to'lanib bajarilgach coin yoziladi. Uni sovg'aga almashtirasiz." },
 ];
 
-export default function LandingPage() {
+export default async function LandingPage() {
+  const levels = await getPublicLevels();
+  const maxRate = Math.max(...levels.map(({ rate_bps }) => rate_bps ?? 0));
   return (
     <>
       <section className="relative isolate flex min-h-[min(46rem,100dvh)] flex-col overflow-hidden lg:min-h-[44rem]">
@@ -33,10 +38,10 @@ export default function LandingPage() {
             <h1 className="text-[2.35rem] font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.6rem]">
               Mijoz olib keling, cashback oling
             </h1>
-            <p className="mt-4 text-h3 text-ink/90 sm:text-xl">Har bir zakazdan <span className="font-bold text-gold-light">4%</span> gacha</p>
+            <p className="mt-4 text-h3 text-ink/90 sm:text-xl">Har bir zakazdan <span className="font-bold text-gold-light">{formatRate(maxRate)}</span> gacha</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/ariza" size="lg">Usta bo'lib qo'shilish</ButtonLink>
-              <ButtonLink href="/kabinet" size="lg" variant="secondary">Kabinetni ko'rish</ButtonLink>
+              <ButtonLink href="/kabinet" size="lg" variant="secondary">Kabinetga kirish</ButtonLink>
             </div>
           </div>
         </div>
@@ -67,11 +72,11 @@ export default function LandingPage() {
               </p>
             </div>
             <ul className="grid grid-cols-4 gap-2.5 sm:gap-5">
-              {initialState.levels.map((level) => (
-                <li key={level.key} className="text-center">
+              {levels.map((level) => (
+                <li key={level.name} className="text-center">
                   <LevelPlate level={level} className="w-full" />
                   <p className="num mt-2 text-[0.75rem] text-muted sm:text-body">
-                    {level.minBall ? <><span className="text-ink">{formatNumber(level.minBall)}</span> ball</> : "Boshlanish"}
+                    {level.min_ball ? <><span className="text-ink">{formatNumber(level.min_ball)}</span> ball</> : "Boshlanish"}
                   </p>
                 </li>
               ))}

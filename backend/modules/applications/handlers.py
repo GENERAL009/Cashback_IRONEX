@@ -5,6 +5,8 @@ from modules.notifications.services import notify, notify_operators, on_event
 
 from .models import Application
 
+HOW_TO_LOGIN = "Kabinetga kirish: saytda «Telegram orqali kirish» yoki botda /kirish."
+
 
 @on_event("application.new")
 def application_new(event):
@@ -15,7 +17,7 @@ def application_new(event):
 @on_event("application.approved")
 def application_approved(event):
     usta = Usta.objects.select_related("user").get(pk=event.payload["usta_id"])
-    text = f"{usta.first_name}, arizangiz tasdiqlandi. IRONEX kabinetiga raqamingiz bilan kiring."
+    text = f"{usta.first_name}, arizangiz tasdiqlandi. {HOW_TO_LOGIN}"
     notify(usta.user, event.type, text, title="Xush kelibsiz", sms=True)
 
 
@@ -36,5 +38,5 @@ def application_rejected(event):
 @on_event("application.phone_exists")
 def application_phone_exists(event):
     user = User.objects.get(pk=event.payload["user_id"])
-    text = "Raqamingiz IRONEX tizimida bor. Kabinetga shu raqam bilan kiring."
+    text = f"Raqamingiz IRONEX tizimida bor. {HOW_TO_LOGIN}"
     notify(user, event.type, text, sms=True)

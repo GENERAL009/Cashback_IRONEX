@@ -1,48 +1,71 @@
 "use client";
 
-import { useState } from "react";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
-import { Select } from "@/components/ui/field";
-import { ActionError, reviewApplication } from "@/lib/demo/actions";
-import { REJECT_REASONS } from "@/lib/domain/labels";
-import type { Application } from "@/lib/domain/types";
+import { Input, Select } from "@/components/ui/field";
+import { api } from "@/lib/api/client";
+import type { Application, RejectReason } from "@/lib/api/types";
+import { optionsOf, REJECT_REASON } from "@/lib/domain/labels";
+import { useForm } from "@/lib/use-form";
 
-export type Review = { application: Application; status: "approved" | "rejected" };
+export type Review = { application: Application; decision: "approve" | "reject" };
 
-export function ReviewDialog({ review, onClose }: { review: Review; onClose: () => void }) {
-  const { application, status } = review;
-  const [reason, setReason] = useState("");
-  const [missing, setMissing] = useState(false);
-  const name = `${application.firstName} ${application.lastName}`;
-  const rejecting = status === "rejected";
+/** Qaror qilishdan oldin ariza shu xodimga biriktiriladi: ikki operator bitta ustaga qo'ng'iroq qilmaydi */
+export async function claimApplication({ id, status }: Application) {
+  if (status === "new") await api.POST("/api/v1/staff/applications/{application_id}/claim", { params: { path: { application_id: id } } });
+}
 
+const REASONS = optionsOf(REJECT_REASON);
+const EMPTY = { reason: "" as RejectReason | "", comment: "" };
+
+function validate({ reason, comment }: typeof EMPTY) {
+  return {
+    ...(!reason && { reason: "Sababni tanlang" }),
+    ...(reason === "other" && comment.trim().length < 3 && { comment: "Sababni yozing" }),
+  };
+}
+
+function RejectDialog({ application, onClose, onDone }: { application: Application; onClose: () => void; onDone: () => void }) {
+  const { values, errors, set, check } = useForm(EMPTY, validate);
   return (
     <ConfirmationDialog
       open
       onClose={onClose}
-      title={rejecting ? "Arizani rad etasizmi?" : "Arizani tasdiqlaysizmi?"}
-      description={rejecting ? `${name} rad javobi haqida xabar oladi va qayta ariza bera oladi.` : `${name} uchun kabinet, bo'sh hamyon va 1 ta bepul spin ochiladi.`}
-      confirmLabel={rejecting ? "Rad etish" : "Tasdiqlash"}
-      danger={rejecting}
-      success={rejecting ? "Ariza rad etildi" : "Usta kabineti ochildi"}
+      title="Arizani rad etasizmi?"
+      description={`${application.first_name} ${application.last_name} rad javobi haqida xabar oladi va qayta ariza bera oladi.`}
+      confirmLabel="Rad etish"
+      danger
+      success="Ariza rad etildi"
+      isValid={check}
       onConfirm={async () => {
-        if (rejecting && !reason) {
-          setMissing(true);
-          throw new ActionError("Rad etish sababini tanlang");
-        }
-        await reviewApplication(application.id, status, reason || undefined);
+        await claimApplication(application);
+        await api.POST("/api/v1/staff/applications/{application_id}/reject", {
+          params: { path: { application_id: application.id } },
+          body: { reason: values.reason as RejectReason, comment: values.comment.trim() },
+        });
+        onDone();
       }}
     >
-      {rejecting && (
-        <Select
-          label="Sabab"
-          placeholder="Tanlang"
-          options={REJECT_REASONS.map((value) => ({ value, label: value }))}
-          value={reason}
-          error={missing && !reason ? "Sababni tanlang" : undefined}
-          onChange={(event) => setReason(event.target.value)}
-        />
-      )}
+      <Select label="Sabab" placeholder="Tanlang" options={REASONS} value={values.reason} error={errors.reason} onChange={(event) => set("reason", event.target.value as RejectReason)} />
+      <Input label={values.reason === "other" ? "Izoh" : "Izoh (ixtiyoriy)"} maxLength={255} value={values.comment} error={errors.comment} onChange={(event) => set("comment", event.target.value)} />
     </ConfirmationDialog>
+  );
+}
+
+export function ReviewDialog({ review: { application, decision }, onClose, onDone }: { review: Review; onClose: () => void; onDone: () => void }) {
+  if (decision === "reject") return <RejectDialog application={application} onClose={onClose} onDone={onDone} />;
+  return (
+    <ConfirmationDialog
+      open
+      onClose={onClose}
+      title="Arizani tasdiqlaysizmi?"
+      description={`${application.first_name} ${application.last_name} uchun kabinet va bo'sh hamyon ochiladi, xush kelibsiz spini beriladi.`}
+      confirmLabel="Tasdiqlash"
+      success="Usta kabineti ochildi"
+      onConfirm={async () => {
+        await claimApplication(application);
+        await api.POST("/api/v1/staff/applications/{application_id}/approve", { params: { path: { application_id: application.id } } });
+        onDone();
+      }}
+    />
   );
 }

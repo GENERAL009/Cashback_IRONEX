@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from redis.exceptions import RedisError
 
 from modules.audit.services import record
 from modules.core import crypto, ratelimit
@@ -51,8 +52,8 @@ def _status_token(application: Application | None, initial: str) -> str:
 
 def submit(*, phone: str, channel: str, is_spam: bool = False, **profile) -> dict:
     """Raqam tizimda bor-yo'qligi javobdan bilinmaydi (docs 3.1)."""
-    ratelimit.hit(f"apply-ip:{client_ip()}", 30, 3600)
-    ratelimit.hit(f"apply-phone:{phone}", 5, 3600)
+    ratelimit.hit(f"apply-ip:{client_ip()}", 30, 3600, strict=False)
+    ratelimit.hit(f"apply-phone:{phone}", 5, 3600, strict=False)
 
     # Bot ulanmagan bo'lsa, ariza yo'qolmasin: telefon yo'li bilan ketadi
     by_telegram = channel == Application.Channel.TELEGRAM and bool(get_bot_username())
@@ -86,9 +87,7 @@ def _save_application(
     """Yangi ariza yaratsa, uni qaytaradi. Raqam band bo'lsa, None."""
     user = User.objects.filter(phone=phone).first()
     if user:
-        # Begona odam birovning raqamini kiritaverib, unga xabar yog'dirmasin
-        if cache.add(f"phone-exists-notice:{user.pk}", 1, 24 * 3600):
-            publish("application.phone_exists", user_id=str(user.pk))
+        _notify_owner(user)
         return None
     try:
         with transaction.atomic():
@@ -116,6 +115,16 @@ def _save_application(
     else:
         publish("application.new", application_id=str(application.pk))
     return application
+
+
+def _notify_owner(user: User) -> None:
+    """Kuniga bir marta: begona odam birovning raqamini kiritaverib, unga xabar yog'dirmasin."""
+    try:
+        first_today = cache.add(f"phone-exists-notice:{user.pk}", 1, 24 * 3600)
+    except RedisError:
+        return  # javob boshqa raqamlarniki bilan bir xil qolishi kerak
+    if first_today:
+        publish("application.phone_exists", user_id=str(user.pk))
 
 
 def _add_token(application: Application, token: str, expires_at: datetime) -> None:
@@ -167,7 +176,7 @@ class ContactResult(StrEnum):
     MISMATCH = "mismatch"
     NOT_OWN_CONTACT = "not_own_contact"
     TELEGRAM_TAKEN = "telegram_taken"
-    EXPIRED = "expired"
+    UNKNOWN = "unknown"
 
 
 def _valid_tokens():
@@ -176,14 +185,27 @@ def _valid_tokens():
     )
 
 
-def open_token(token: str, telegram_id: int) -> bool:
-    """/start bosilganda. Boshqa Telegram ochib qo'ygan havolani qayta ochib bo'lmaydi."""
-    return bool(
-        _valid_tokens()
-        .filter(token_hash=crypto.hash_token(token))
-        .filter(Q(telegram_id=None) | Q(telegram_id=telegram_id))
-        .update(telegram_id=telegram_id)
-    )
+def open_token(token: str, telegram_id: int) -> None:
+    """/start bosilganda. Boshqa Telegram ochib qo'ygan havolani qayta ochib bo'lmaydi.
+
+    Havola haqiqiymi yoki yo'qmi, aytilmaydi: tizimda bor raqamga ariza qoldirilganda ham havola
+    beriladi, bot boshqacha javob qaytarsa, raqam borligi bilinib qolardi (docs 3.1).
+    """
+    cache.set(f"applying:{telegram_id}", 1, _confirm_minutes() * 60)
+    _valid_tokens().filter(token_hash=crypto.hash_token(token)).filter(
+        Q(telegram_id=None) | Q(telegram_id=telegram_id)
+    ).update(telegram_id=telegram_id)
+
+
+def _save_contact(application: Application, verification: str, telegram_id: int, phone: str):
+    application.verification = verification
+    application.telegram_id = telegram_id
+    application.telegram_phone = f"+{phone.lstrip('+')}"[:16]
+    application.channel = Application.Channel.TELEGRAM
+    if application.status == Status.AWAITING_TELEGRAM:
+        _to_new(application)
+    else:
+        application.save()
 
 
 @transaction.atomic
@@ -193,38 +215,34 @@ def confirm_contact(
     # Boshqa odamning kontaktini yuborish mumkin. Maydon kelmasa ham rad etiladi (docs 3.2)
     if contact_user_id != telegram_id:
         return ContactResult.NOT_OWN_CONTACT
+    active = Application.objects.select_for_update().filter(status__in=ACTIVE)
+    try:
+        application = active.filter(phone=normalize_phone(contact_phone)).first()
+    except ValidationError:  # chet el raqami
+        application = None
+    if application:
+        # Raqam egasi ekani isbotlandi, havola eskirgan bo'lsa ham
+        if is_telegram_taken(telegram_id, application.phone):
+            return ContactResult.TELEGRAM_TAKEN
+        _save_contact(application, Verification.TELEGRAM_OK, telegram_id, contact_phone)
+        return ContactResult.CONFIRMED
+
     token = (
         _valid_tokens()
-        .select_for_update()
+        .select_for_update(of=("self",))
         .filter(telegram_id=telegram_id)
         .order_by("-created_at")
         .first()
     )
-    if token is None:
-        return ContactResult.EXPIRED
-    application = Application.objects.select_for_update().get(pk=token.application_id)
-    if application.status not in ACTIVE:
-        return ContactResult.EXPIRED
-    if is_telegram_taken(telegram_id, application.phone):
-        return ContactResult.TELEGRAM_TAKEN
-
-    token.used_at = timezone.now()
-    token.save(update_fields=["used_at"])
-    try:
-        matches = normalize_phone(contact_phone) == application.phone
-    except ValidationError:  # chet el raqami
-        matches = False
-    if not matches and application.verification == Verification.TELEGRAM_OK:
-        return ContactResult.MISMATCH  # tasdiqlangan arizani boshqa odam buza olmaydi
-    application.verification = Verification.TELEGRAM_OK if matches else Verification.PHONE_MISMATCH
-    application.telegram_id = telegram_id
-    application.telegram_phone = f"+{contact_phone.lstrip('+')}"[:16]
-    application.channel = Application.Channel.TELEGRAM
-    if application.status == Status.AWAITING_TELEGRAM:
-        _to_new(application)
-    else:
-        application.save()
-    return ContactResult.CONFIRMED if matches else ContactResult.MISMATCH
+    if token:
+        token.used_at = timezone.now()
+        token.save(update_fields=["used_at"])
+        application = active.filter(pk=token.application_id).first()
+        # Tasdiqlangan arizani boshqa odam buza olmaydi
+        if application and application.verification != Verification.TELEGRAM_OK:
+            _save_contact(application, Verification.PHONE_MISMATCH, telegram_id, contact_phone)
+    applying = token or cache.get(f"applying:{telegram_id}")
+    return ContactResult.MISMATCH if applying else ContactResult.UNKNOWN
 
 
 # --- Operator -----------------------------------------------------------------------------

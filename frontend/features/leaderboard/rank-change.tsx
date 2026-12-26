@@ -1,7 +1,9 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/cn";
 
-export function RankChange({ change, className }: { change: number; className?: string }) {
+/** Kun boshidagi o'ringa nisbatan. Bugun qo'shilgan ustada solishtiradigan o'rin yo'q. */
+export function RankChange({ rank, previous, className }: { rank: number; previous: number | null; className?: string }) {
+  const change = previous === null ? 0 : previous - rank;
   if (change === 0) return <Minus className={cn("inline-block size-4 text-muted", className)} aria-label="O'zgarmadi" />;
   const up = change > 0;
   const Icon = up ? TrendingUp : TrendingDown;

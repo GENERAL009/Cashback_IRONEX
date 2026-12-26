@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { FormPage } from "@/components/layout/form-page";
-import { StaffLoginForm } from "@/features/auth/staff-login-form";
+import { Login } from "@/features/auth/login";
 
 export const metadata: Metadata = { title: "Kirish" };
 
 export default function Page() {
   return (
-    <FormPage title="Xodimlar uchun kirish" text="Operator va admin telefon va parol bilan kiradi." back="/">
-      <StaffLoginForm />
+    <FormPage title="Kirish" back="/">
+      <Suspense><Login /></Suspense>
     </FormPage>
   );
 }

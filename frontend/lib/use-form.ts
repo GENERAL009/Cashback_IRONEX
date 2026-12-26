@@ -14,18 +14,26 @@ export function useForm<T extends object>(initial: T, validate: (values: T) => E
     setValues((current) => ({ ...current, [key]: value }));
   }
 
-  /** Forma to'g'ri bo'lsa, handler ni chaqiradi. Aks holda birinchi xatoga fokus beradi. */
+  /** Forma to'g'ri to'ldirilganmi. Aks holda xatolarni ko'rsatib, birinchisiga fokus beradi. */
+  function check() {
+    setSubmitted(true);
+    if (Object.keys(validate(values)).length === 0) return true;
+    requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+    return false;
+  }
+
   function handle(handler: (values: T) => void) {
     return (event?: FormEvent) => {
       event?.preventDefault();
-      setSubmitted(true);
-      if (Object.keys(validate(values)).length === 0) return handler(values);
-      requestAnimationFrame(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+      if (check()) handler(values);
     };
   }
 
-  return { values, errors, set, handle };
+  return { values, errors, set, check, handle };
 }
 
 export const isPhone = (value: string) => /^\+998\d{9}$/.test(value);
 export const PHONE_ERROR = "Telefon raqamni to'liq kiriting: 90 123 45 67";
+
+export const MIN_PASSWORD = 8;
+export const PASSWORD_ERROR = `Kamida ${MIN_PASSWORD} ta belgi`;

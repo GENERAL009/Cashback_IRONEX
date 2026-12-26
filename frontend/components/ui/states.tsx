@@ -34,6 +34,15 @@ export function SkeletonLoader({ className }: { className?: string }) {
   );
 }
 
+/** Ro'yxat va jadval o'rnida turadigan qatorlar */
+export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div role="status" aria-label="Yuklanmoqda" className="space-y-3 p-4 sm:p-5">
+      {Array.from({ length: rows }, (_, index) => <SkeletonLoader key={index} className="h-10" />)}
+    </div>
+  );
+}
+
 export function PageSkeleton() {
   return (
     <div role="status" aria-label="Yuklanmoqda" className="space-y-4">

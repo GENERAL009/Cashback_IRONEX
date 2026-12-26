@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { ToastProvider } from "@/components/ui/toast";
-import { SessionProvider } from "@/lib/api/session";
+import { Providers } from "@/components/providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,11 +12,9 @@ export const viewport: Viewport = { themeColor: "#0b0a0c" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="uz">
+    <html lang="uz" data-scroll-behavior="smooth">
       <body>
-        <SessionProvider>
-          <ToastProvider>{children}</ToastProvider>
-        </SessionProvider>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

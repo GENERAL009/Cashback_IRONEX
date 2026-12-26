@@ -1,0 +1,61 @@
+import { formatDecimal, formatNumber } from "@/lib/format";
+import { rangeOf } from "./calc/polygon";
+import { runningMetres } from "./calc/sheets";
+import { PROFILES } from "./catalog";
+import { type Plan, slopeCount } from "./plan/plan";
+import { cutsOf, type Estimate, type EstimateRow, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
+
+/** Backend cheklovi: izoh 1000 belgidan oshmaydi */
+const NOTE_LIMIT = 1000;
+const NBSP = /\u00a0/g;
+
+const amountOf = ({ quantity, unit }: EstimateRow) => `${formatDecimal(quantity, 1)} ${unit}`;
+const cutsText = (model: Model, part: (typeof PART_KEYS)[number]) =>
+  cutsOf(model.panels[part]).map(({ length, count }) => `${formatDecimal(length)} m × ${count}`).join(", ");
+
+/** Uy haqida bir qator: tom turi, qiyaligi va yuzasi */
+export function describeRoof(plan: Plan, { roof }: Model, { house: { pitch, mansard } }: Settings) {
+  const [width, depth] = ([0, 1] as const).map((axis) => {
+    const [from, to] = rangeOf(plan.points, axis);
+    return formatDecimal(to - from);
+  });
+  const slopes = slopeCount(plan);
+  const kind = `${mansard.enabled ? "mansard" : "oddiy"}${slopes ? `, ${slopes} qiyalikli` : ""}`;
+  return `Uy ${width} × ${depth} m, tom ${kind}, ${pitch}°, ${formatDecimal(roof.area, 1)} m²`;
+}
+
+/** Operator mijoz kartasida ko'radigan izoh */
+export function describeLead(plan: Plan, model: Model, settings: Settings, { trims, total }: Estimate) {
+  const parts = PART_KEYS.filter((part) => model.panels[part].length > 0).map((part) => {
+    const { profile, ral } = settings.materials[part];
+    const sheets = sheetsOf(model.panels[part]);
+    return `${PARTS[part]}: ${PROFILES[profile].name}, ${ral}, ${sheets.length} ta list, ${formatDecimal(runningMetres(sheets), 1)} p. m (${cutsText(model, part)})`;
+  });
+  const needed = trims.filter(({ count }) => count > 0);
+  const lines = [
+    describeRoof(plan, model, settings),
+    ...parts,
+    ...(needed.length ? [`Detallar: ${needed.map(({ trim, count }) => `${trim.name} ${count} dona`).join(", ")}`] : []),
+    `Taxminan ${formatNumber(total)} so'm`,
+  ];
+  const text = `${lines.join(". ")}.`.replace(NBSP, " ");
+  return text.length <= NOTE_LIMIT ? text : `${text.slice(0, NOTE_LIMIT - 1)}…`;
+}
+
+/** "Buyurtmani nusxalash": Telegram ga tashlash uchun matn */
+export function describeOrder(model: Model, { house, materials }: Settings, { rows, total }: Estimate) {
+  const cuts = PART_KEYS.filter((part) => model.panels[part].length > 0)
+    .map((part) => `${PARTS[part]} listlari (${materials[part].ral}): ${cutsText(model, part)}`);
+  return [
+    "IRONEX, tom hisobi",
+    ...rows.map((row) => `${row.name}: ${amountOf(row)}, ${formatNumber(row.sum)} so'm`),
+    `Listning ishchi eni: ${formatDecimal(house.sheet.working)} m`,
+    ...cuts,
+    `Jami, taxminan: ${formatNumber(total)} so'm`,
+  ].join("\n").replace(NBSP, " ");
+}
+
+/** So'rov bilan birga saqlanadi: hisobni keyin aynan qayta tiklash mumkin */
+export function toContext({ points, gables, shed }: Plan, { house, materials, trims, windows, byTotalLength }: Settings, { total }: Estimate) {
+  return { plan: { points, gables, shed }, house, materials, trims, windows, byTotalLength, total };
+}

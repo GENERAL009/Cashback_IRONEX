@@ -59,7 +59,7 @@ export function DropdownMenu({ label, items, trigger }: { label: string; items: 
   }
 
   return (
-    <div className="inline-block" onClick={(event) => event.stopPropagation()}>
+    <div className="inline-block">
       <button
         ref={button}
         type="button"

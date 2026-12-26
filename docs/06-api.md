@@ -30,6 +30,7 @@ Xato ko'rinishi:
 | 409 | Holat mos emas, masalan spin qolmagan |
 | 422 | Maydon qiymati noto'g'ri |
 | 429 | Juda ko'p urinish |
+| 503 | `service_unavailable`: Redis ishlamayapti. Kirish, promokod va topshirish kodi kutadi, zakaz, cashback, sovg'a, ariza va mijoz yozdirish ishlayveradi |
 
 ## 6.2. Ochiq
 
@@ -41,7 +42,9 @@ Xato ko'rinishi:
 | POST | `/public/leads` | 3D konfiguratordan ustasiz mijoz. Tanlangan narsalar `context` da |
 | GET | `/auth/csrf` | CSRF cookie va qiymati |
 | GET | `/auth/me` | Kim kirgan va roli |
-| POST | `/auth/otp/request` | Kirish kodi so'rash. `dev_code` faqat `DEBUG=True` da to'ladi |
+| GET | `/auth/telegram` | Bot orqali kirish havolasi. Bot ulanmagan bo'lsa `url: null` |
+| POST | `/auth/telegram/verify` | Bot bergan `/kirish/telegram#<token>` dagi token, sessiya ochiladi. Eskirgan bo'lsa 401 `invalid_link` |
+| POST | `/auth/otp/request` | Boshqa qurilmadan kirish uchun kod so'rash, kod botga keladi. `dev_code` faqat `DEBUG=True` da to'ladi |
 | POST | `/auth/otp/verify` | Kodni tekshirish, sessiya ochish |
 | POST | `/auth/staff/login` | Xodim: parol va `totp_code`. TOTP yoqilgan bo'lsa kodsiz so'rovga 401 `totp_required` |
 | POST | `/auth/totp/setup`, `/auth/totp/confirm` | Xodim autentifikatorni ulaydi |
@@ -152,7 +155,7 @@ Telefon tizimda bor bo'lsa ham javob shu shaklda qaytadi (telefon yo'li uchun `s
 | POST | `/staff/returns/{id}/approve`, `/reject` | A |
 | GET | `/staff/cashbacks?status=needs_approval` | O ko'radi, A |
 | POST | `/staff/cashbacks/{id}/approve`, `/reject` | A |
-| GET | `/staff/gift-claims` | O, A |
+| GET | `/staff/gift-claims?status=open` (so'ralgan, tasdiqlangan va tayyorlari birga) | O, A |
 | POST | `/staff/gift-claims/{id}/approve`, `/reject`, `/ready`, `/cancel` | O, A |
 | POST | `/staff/gift-claims/{id}/deliver` (topshirish kodi bilan) | O, A |
 
@@ -192,6 +195,6 @@ Zakaz yaratishda mijoz uch yo'ldan biri bilan beriladi: `lead_id`, `client_id` y
 | `gift.rejected`, `gift.cancelled` | Sababi bilan ustaga xabar |
 | `leaderboard.overtaken` | Raqobat xabari, limit bilan |
 
-SMS faqat kirish kodi, ariza natijasi va tayyor sovg'a uchun ketadi. Qolgan xabarlar Telegram ulangan ustaga boradi. Ustaga tegishli har xabar kabinetdagi ro'yxatda ham turadi, faqat topshirish kodisiz.
+SMS faqat Telegrami ulanmagan ustaga va faqat kirish kodi, ariza natijasi va tayyor sovg'a uchun ketadi. Provayder hozircha ulanmagan. Qolgan xabarlar Telegram ulangan ustaga boradi. Ustaga tegishli har xabar kabinetdagi ro'yxatda ham turadi, faqat topshirish kodisiz.
 
 Har bir voqeada `id`, `type`, `occurred_at`, `payload` bo'ladi. Telefon raqam `payload` ga yozilmaydi, faqat ID.

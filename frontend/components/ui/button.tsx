@@ -13,7 +13,7 @@ const VARIANTS: Record<Variant, string> = {
   danger: "border border-error/50 bg-error/10 text-error hover:bg-error/20",
 };
 const SIZES: Record<Size, string> = {
-  sm: "min-h-9 px-3 text-small",
+  sm: "min-h-9 whitespace-nowrap px-3 text-small",
   md: "min-h-11 px-4",
   lg: "min-h-13 px-6 text-base",
 };
@@ -57,7 +57,7 @@ export function IconButton({ label, className, children, ...props }: ComponentPr
       type="button"
       aria-label={label}
       title={label}
-      className={cn("relative grid size-11 shrink-0 place-items-center rounded-md text-ink transition-colors hover:bg-surface hover:text-gold", className)}
+      className={cn("relative grid size-11 shrink-0 place-items-center rounded-md text-ink transition-colors hover:bg-surface hover:text-gold disabled:pointer-events-none disabled:opacity-40", className)}
       {...props}
     >
       {children}

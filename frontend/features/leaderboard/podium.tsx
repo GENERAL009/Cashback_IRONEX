@@ -1,19 +1,21 @@
 import { Crown } from "lucide-react";
+import { CoinAmount } from "@/components/brand/coin";
 import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/cn";
 import { METALS } from "@/lib/domain/metals";
-import type { LevelKey } from "@/lib/domain/types";
-import { formatNumber, shortName } from "@/lib/format";
-import type { RankedUsta } from "./ranking";
+import { formatNumber } from "@/lib/format";
+
+type Winner = { rank: number; name: string; ball: number };
 
 /** O'rin bo'yicha metall va balandlik. Tartib: 2, 1, 3. O'lcham ekranga emas, blok kengligiga qarab o'zgaradi. */
-const PLACES: { index: number; metal: LevelKey; height: string }[] = [
+const PLACES: { index: number; metal: keyof typeof METALS; height: string }[] = [
   { index: 1, metal: "kumush", height: "h-28 @lg:h-36" },
   { index: 0, metal: "oltin", height: "h-40 @lg:h-52" },
   { index: 2, metal: "bronza", height: "h-22 @lg:h-28" },
 ];
 
-export function Podium({ top }: { top: RankedUsta[] }) {
+/** `prizes`: o'rinlar bo'yicha coin mukofoti, sozlamada bo'lsa */
+export function Podium({ top, prizes = [] }: { top: Winner[]; prizes?: number[] }) {
   return (
     <div className="@container">
       <ol className="mx-auto flex max-w-2xl items-end" aria-label="Birinchi uch o'rin">
@@ -25,9 +27,10 @@ export function Podium({ top }: { top: RankedUsta[] }) {
           return (
             <li key={key} value={item.rank} className={cn("flex min-w-0 flex-col items-center", first ? "z-10 flex-[1.15]" : "flex-1")}>
               {first && <Crown className="mb-1.5 size-7 fill-gold/25 text-gold" aria-hidden />}
-              <Avatar name={item.usta.name} level={key} className={first ? "size-18 text-h3 @lg:size-22" : "size-14 text-body @lg:size-16"} />
-              <p className="mt-2 max-w-full truncate px-1 font-semibold">{shortName(item.usta.name)}</p>
+              <Avatar name={item.name} level={key} className={first ? "size-18 text-h3 @lg:size-22" : "size-14 text-body @lg:size-16"} />
+              <p className="mt-2 max-w-full truncate px-1 font-semibold">{item.name}</p>
               <p className={cn("num font-extrabold", first ? "text-h2 text-gold-light" : "text-h3")}>{formatNumber(item.ball)}</p>
+              {prizes[index] > 0 && <CoinAmount amount={prizes[index]} className="mt-1 text-small text-muted" />}
               <div className="mt-3 w-full">
                 {/* Ustki yuza */}
                 <div

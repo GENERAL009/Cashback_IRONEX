@@ -1,104 +1,112 @@
 "use client";
 
+import { keepPreviousData } from "@tanstack/react-query";
 import { Trophy } from "lucide-react";
 import { useState } from "react";
 import { LevelBadge } from "@/components/brand/level";
 import { UstaHeader } from "@/components/layout/usta-header";
-import { FilterSelect } from "@/components/ui/filter-select";
+import { CompactSelect } from "@/components/ui/compact-select";
 import { Pagination } from "@/components/ui/pagination";
+import { QueryView } from "@/components/ui/query-view";
 import { SearchBar } from "@/components/ui/search-bar";
-import { EmptyState } from "@/components/ui/states";
+import { EmptyState, SkeletonLoader } from "@/components/ui/states";
+import { $api } from "@/lib/api/query";
+import type { RankRow } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { DEMO_NOW, ME_ID } from "@/lib/demo/data";
-import { CURRENT_MONTH, RANKING_MONTHS, type RankingMonth } from "@/lib/demo/data/ustas";
-import { useDemo } from "@/lib/demo/store";
-import { formatNumber, MONTHS, shortName } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
+import { daysLeftInMonth, monthName, recentPeriods } from "@/lib/period";
+import { useList } from "@/lib/use-list";
 import { Podium } from "./podium";
 import { RankChange } from "./rank-change";
-import { type RankedUsta, rankUstas } from "./ranking";
 
+const PODIUM = 3;
 const PAGE_SIZE = 10;
-export const MONTH_OPTIONS = RANKING_MONTHS.map(({ id, month, year }) => ({ value: id, label: `${MONTHS[month]} ${year}` }));
 
-function daysLeftInMonth(now: string) {
-  const date = new Date(now);
-  return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate() - date.getUTCDate();
-}
-
-function RankRow({ item, current }: { item: RankedUsta; current: boolean }) {
-  const { usta, rank, ball, change } = item;
-  const mine = usta.id === ME_ID;
+function RankItem({ row, current }: { row: RankRow; current: boolean }) {
+  const change = current && <RankChange rank={row.rank} previous={row.previous_rank} />;
   return (
     <li
-      aria-current={mine || undefined}
+      aria-current={row.is_me || undefined}
       className={cn(
         "grid min-h-15 grid-cols-[1.75rem_1fr_auto] items-center gap-x-3 px-4 py-2 sm:grid-cols-[2rem_1.3fr_1fr_7rem_3.5rem_5rem] sm:px-5",
-        mine && "bg-linear-to-r from-gold/28 to-gold/8 shadow-[inset_3px_0_0_var(--color-gold)]",
+        row.is_me && "bg-linear-to-r from-gold/28 to-gold/8 shadow-[inset_3px_0_0_var(--color-gold)]",
       )}
     >
-      <span className={cn("num font-bold", mine ? "text-gold-light" : "text-muted")}>{rank}.</span>
+      <span className={cn("num font-bold", row.is_me ? "text-gold-light" : "text-muted")}>{row.rank}.</span>
       <span className="min-w-0">
-        <span className={cn("block truncate font-semibold", mine && "text-gold-light")}>{mine ? "Siz" : shortName(usta.name)}</span>
+        <span className={cn("block truncate font-semibold", row.is_me && "text-gold-light")}>{row.is_me ? "Siz" : row.name}</span>
         <span className="flex flex-wrap items-center gap-x-2.5 text-small text-muted sm:hidden">
-          <LevelBadge level={usta.level} />
-          <span className="truncate">{usta.region}</span>
+          <LevelBadge name={row.level} color={row.level_color} />
+          <span className="truncate">{row.region}</span>
         </span>
       </span>
-      <span className="hidden truncate text-muted sm:block">{usta.region}</span>
-      <span className="hidden sm:block"><LevelBadge level={usta.level} /></span>
-      <span className="hidden sm:block">{current && <RankChange change={change} />}</span>
+      <span className="hidden truncate text-muted sm:block">{row.region}</span>
+      <span className="hidden sm:block"><LevelBadge name={row.level} color={row.level_color} /></span>
+      <span className="hidden sm:block">{change}</span>
       <span className="flex flex-col items-end text-right">
-        <span className="num text-base font-bold">{formatNumber(ball)}</span>
-        {current && <RankChange change={change} className="sm:hidden" />}
+        <span className="num text-base font-bold">{formatNumber(row.ball)}</span>
+        <span className="sm:hidden">{change}</span>
       </span>
     </li>
   );
 }
 
+const ENDPOINT = "/api/v1/usta/leaderboard";
+
 export function Leaderboard() {
-  const ustas = useDemo((state) => state.ustas);
-  const [month, setMonth] = useState<RankingMonth>(CURRENT_MONTH);
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [months] = useState(() => recentPeriods());
+  const [period, setPeriod] = useState(months[0].value);
+  const { state, params: { search, limit, offset } } = useList({ filters: { period }, pageSize: PAGE_SIZE });
+  const current = period === months[0].value;
 
-  const ranking = rankUstas(ustas, month);
-  const current = month === CURRENT_MONTH;
-  const mine = ranking.find(({ usta }) => usta.id === ME_ID);
-  const above = mine && ranking[mine.rank - 2];
-
-  const text = query.trim().toLowerCase();
-  const rest = text ? ranking.filter(({ usta }) => shortName(usta.name).toLowerCase().includes(text) || usta.region.toLowerCase().includes(text)) : ranking.slice(3);
-  const pageCount = Math.max(1, Math.ceil(rest.length / PAGE_SIZE));
-  const visible = rest.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-  const monthName = MONTHS[RANKING_MONTHS.find(({ id }) => id === month)!.month];
+  const board = $api.useQuery("get", ENDPOINT, { params: { query: { period, limit: PODIUM } } });
+  // Qidiruvda birinchi uchlik ham ro'yxatda chiqadi, aks holda u shohsupada turadi
+  const list = $api.useQuery("get", ENDPOINT, {
+    params: { query: { period, search, limit, offset: search ? offset : offset + PODIUM } },
+  }, { placeholderData: keepPreviousData });
 
   return (
     <>
-      <UstaHeader title={`${monthName} reytingi`} subtitle={current ? `Oy oxirigacha ${daysLeftInMonth(DEMO_NOW)} kun` : "Oy yakunlangan"} back="/kabinet" />
+      <UstaHeader title={`${monthName(period)} reytingi`} subtitle={current ? `Oy oxirigacha ${daysLeftInMonth()} kun` : "Oy yakunlangan"} back="/kabinet" />
       <div className="mt-2 flex flex-wrap gap-3">
-        <FilterSelect label="Oy" options={MONTH_OPTIONS} value={month} onChange={(value) => { setMonth(value as RankingMonth); setPage(0); }} />
-        <SearchBar label="Usta yoki viloyat" value={query} onChange={(value) => { setQuery(value); setPage(0); }} />
+        <CompactSelect label="Oy" options={months} value={period} onChange={setPeriod} />
+        <SearchBar label="Usta yoki viloyat" value={state.search} onChange={state.setSearch} />
       </div>
-
-      {!text && (
-        <section className="mt-6 overflow-hidden rounded-t-lg border border-b-0 border-line bg-linear-to-b from-card to-black px-3 pt-6 sm:px-8">
-          <Podium top={ranking.slice(0, 3)} />
-        </section>
-      )}
-      {above && current && (
-        <p className={cn("flex min-h-13 items-center justify-center gap-2.5 border border-gold/45 bg-gold/10 px-4 text-center font-medium", text && "mt-4 rounded-t-lg")}>
-          <Trophy className="size-5 text-gold" aria-hidden />
-          <span>{above.rank}-o'ringacha <strong className="num text-gold-light">{formatNumber(above.ball - mine.ball)}</strong> ball</span>
-        </p>
-      )}
-      <section className="panel overflow-hidden rounded-t-none">
-        {visible.length ? (
-          <ol className="divide-y divide-line">
-            {visible.map((item) => <RankRow key={item.usta.id} item={item} current={current} />)}
-          </ol>
-        ) : <EmptyState icon={Trophy} title="Usta topilmadi" text="Boshqa ism yoki viloyat yozib ko'ring." />}
-        {rest.length > 0 && <Pagination page={page} pageCount={pageCount} total={ranking.length} onChange={setPage} />}
-      </section>
+      <QueryView query={board} skeleton={<SkeletonLoader className="mt-6 h-96" />}>
+        {({ top, me, prizes, participants }) => participants === 0 ? (
+          <div className="panel mt-6"><EmptyState icon={Trophy} title="Bu oyda hali ball yo'q" text="Zakaz bajarilib, to'langach reyting paydo bo'ladi." /></div>
+        ) : (
+          <>
+            {!search && (
+              <section className="mt-6 overflow-hidden rounded-t-lg border border-b-0 border-line bg-linear-to-b from-card to-black px-3 pt-6 sm:px-8">
+                <Podium top={top} prizes={prizes} />
+              </section>
+            )}
+            {current && me.to_next !== null && (
+              <p className={cn("flex min-h-13 items-center justify-center gap-2.5 border border-gold/45 bg-gold/10 px-4 text-center font-medium", search && "mt-4 rounded-t-lg")}>
+                <Trophy className="size-5 text-gold" aria-hidden />
+                <span>{me.rank ? `${me.rank - 1}-o'ringacha` : "Reytingga kirishgacha"} <strong className="num text-gold-light">{formatNumber(me.to_next)}</strong> ball</span>
+              </p>
+            )}
+            <section className="panel overflow-hidden rounded-t-none" aria-busy={list.isPlaceholderData}>
+              <QueryView query={list} skeleton={<SkeletonLoader className="h-72 rounded-none" />}>
+                {({ top: rows, count }) => {
+                  const listed = search ? count : count - PODIUM;
+                  if (rows.length === 0) {
+                    return search ? <EmptyState icon={Trophy} title="Usta topilmadi" text="Boshqa ism yoki viloyat yozib ko'ring." /> : null;
+                  }
+                  return (
+                    <div className={cn("transition-opacity", list.isPlaceholderData && "opacity-60")}>
+                      <ol className="divide-y divide-line">{rows.map((row) => <RankItem key={row.rank} row={row} current={current} />)}</ol>
+                      <Pagination page={state.page} pageCount={Math.max(1, Math.ceil(listed / PAGE_SIZE))} total={count} onChange={state.setPage} />
+                    </div>
+                  );
+                }}
+              </QueryView>
+            </section>
+          </>
+        )}
+      </QueryView>
       <p className="mt-3 text-small text-muted">Reyting oylik ball bo'yicha tuziladi. Promokod va ruletka yutug'i hisobga kirmaydi.</p>
     </>
   );

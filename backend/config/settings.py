@@ -16,6 +16,8 @@ if not DEBUG and SECRET_KEY == DEV_SECRET_KEY:
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+# Bot yuboradigan havolalar uchun. Lokal muhitda 127.0.0.1: Telegram tugmada localhost ni rad etadi
+SITE_URL = env("SITE_URL", default="http://127.0.0.1:8080").rstrip("/")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -74,7 +76,8 @@ DATABASES = {
         "NAME": env("POSTGRES_DB", default="ironex"),
         "USER": env("POSTGRES_USER", default="ironex"),
         "PASSWORD": env("POSTGRES_PASSWORD", default="ironex"),
-        "CONN_MAX_AGE": 60,
+        # runserver har so'rovga yangi thread ochadi: ulanish yopilmasa, bazadagi 100 ta joy to'ladi
+        "CONN_MAX_AGE": 0 if DEBUG else 60,
     }
 }
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -84,6 +87,8 @@ CACHES = {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": env("CACHE_URL", default="redis://localhost:6379/1"),
         "TIMEOUT": 300,
+        # Redis javob bermay qolsa, so'rov osilib turmasin
+        "OPTIONS": {"socket_connect_timeout": 2, "socket_timeout": 2},
     }
 }
 

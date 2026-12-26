@@ -54,7 +54,7 @@ export function Textarea({ label, error, hint, className, ...props }: ComponentP
   );
 }
 
-export type Option = { value: string; label: string };
+export type Option<V extends string = string> = { value: V; label: string };
 
 export function Select({ label, error, hint, icon, options, placeholder, ...props }: ComponentProps<"select"> & FieldProps & {
   options: Option[]; placeholder?: string;
@@ -71,6 +71,44 @@ export function Select({ label, error, hint, icon, options, placeholder, ...prop
       </select>
       <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 size-4.5 -translate-y-1/2 text-muted" aria-hidden />
     </Field>
+  );
+}
+
+/** Surgich. `text`: tanlangan qiymat ko'rinishi, masalan "27°" */
+export function RangeInput({ label, text, value, onChange, ...props }: Omit<ComponentProps<"input">, "value" | "onChange"> & {
+  label: string; text: string; value: number; onChange: (value: number) => void;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-small font-medium text-muted">{label}</label>
+        <output htmlFor={id} className="num text-h3 font-semibold text-gold-light">{text}</output>
+      </div>
+      <input id={id} type="range" {...props} value={value} aria-valuetext={text} onChange={(event) => onChange(event.target.valueAsNumber)} className="h-11 w-full cursor-pointer accent-gold" />
+    </div>
+  );
+}
+
+/** Bir nechta variantdan bittasi: yonma-yon tugmalar ko'rinishida */
+export function Segmented<V extends string | number>({ label, options, value, onChange }: {
+  label: string; options: { value: V; label: string; disabled?: boolean }[]; value: V | null; onChange: (value: V) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-small font-medium text-muted">{label}</legend>
+      <div className="flex gap-1 rounded-lg border border-line bg-surface p-1">
+        {options.map((option) => (
+          <label key={option.value} className="relative flex-1 cursor-pointer has-disabled:cursor-not-allowed">
+            <input type="radio" name={name} checked={value === option.value} disabled={option.disabled} onChange={() => onChange(option.value)} className="peer sr-only" />
+            <span className="grid min-h-11 place-items-center whitespace-nowrap rounded-md px-2 font-semibold text-muted transition-colors hover:text-ink peer-checked:bg-gold peer-checked:text-on-gold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold peer-disabled:opacity-40">
+              {option.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

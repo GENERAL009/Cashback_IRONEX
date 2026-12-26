@@ -3,7 +3,7 @@ import {
   Ticket, Trophy, UserRound, Users, UsersRound, Wrench,
 } from "lucide-react";
 
-export type NavItem = { href: string; title: string; icon: LucideIcon };
+export type NavItem = { href: string; title: string; icon: LucideIcon; adminOnly?: boolean };
 
 export const ustaNavigation: NavItem[] = [
   { href: "/kabinet", title: "Asosiy", icon: House },
@@ -25,7 +25,7 @@ export const staffNavigation: NavItem[] = [
   { href: "/admin/promokodlar", title: "Promo kodlar", icon: Ticket },
   { href: "/admin/ruletka", title: "Ruletka", icon: LifeBuoy },
   { href: "/admin/sozlamalar", title: "Sozlamalar", icon: SlidersHorizontal },
-  { href: "/admin/xodimlar", title: "Xodimlar", icon: Users },
+  { href: "/admin/xodimlar", title: "Xodimlar", icon: Users, adminOnly: true },
 ];
 
 /** "/kabinet" faqat o'zida, qolganlari ichki sahifalarda ham faol */

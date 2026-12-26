@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { RouletteSegment } from "@/lib/domain/types";
+import { type Prize, prizeLabel } from "./prizes";
 
 const CENTER = 200;
 const FACE_RADIUS = 164;
@@ -31,13 +31,24 @@ export function rotationFor(index: number, count: number, from: number) {
   return from + 360 * 6 + forward;
 }
 
-type Props = { segments: RouletteSegment[]; rotation?: number; winner?: string; className?: string };
+/** Uzun nom ikki qatorga bo'linadi, sektorga sig'magani qisqaradi */
+function labelLines(label: string, count: number) {
+  const room = count > 8 ? 9 : 12;
+  const words = label.split(" ");
+  const lines = [words.shift()!];
+  while (words.length && `${lines[0]} ${words[0]}`.length <= 6) lines[0] += ` ${words.shift()}`;
+  if (words.length) lines.push(words.join(" "));
+  return lines.map((line) => (line.length > room ? `${line.slice(0, room - 1)}…` : line));
+}
+
+/** `winner`: yutgan sektor raqami */
+type Props = { segments: Prize[]; rotation?: number; winner?: number; className?: string };
 
 export function PrizeWheel({ segments, rotation = 0, winner, className }: Props) {
   const id = useId();
   const count = segments.length;
   return (
-    <svg viewBox="0 0 400 412" className={className} role="img" aria-label={`Sovrinlar: ${segments.map((segment) => segment.label).join(", ")}`}>
+    <svg viewBox="0 0 400 412" className={className} role="img" aria-label={`Sovrinlar: ${segments.map(prizeLabel).join(", ")}`}>
       <defs>
         <linearGradient id={`${id}-steel`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#eceef1" /><stop offset=".3" stopColor="#8b9097" /><stop offset=".5" stopColor="#d5d8dc" />
@@ -55,22 +66,21 @@ export function PrizeWheel({ segments, rotation = 0, winner, className }: Props)
           <path d={RIM} fill={`url(#${id}-steel)`} stroke="#4a4d55" strokeWidth="1" />
           <circle cx={CENTER} cy={CENTER} r="175" fill="#1b1d21" stroke="#eceef1" strokeOpacity=".55" strokeWidth="1.5" />
           <circle cx={CENTER} cy={CENTER} r="168.5" fill="none" stroke={`url(#${id}-gold)`} strokeWidth="4" />
-          {segments.map((segment, index) => (
-            <path key={segment.id} d={slice(index, count)} fill={winner === segment.id ? `url(#${id}-gold)` : index % 2 ? "#17191c" : "#34373d"} stroke="#0b0a0c" strokeWidth="2" />
+          {segments.map((_, index) => (
+            <path key={index} d={slice(index, count)} fill={winner === index ? `url(#${id}-gold)` : index % 2 ? "#17191c" : "#34373d"} stroke="#0b0a0c" strokeWidth="2" />
           ))}
           <circle cx={CENTER} cy={CENTER} r={FACE_RADIUS} fill={`url(#${id}-shade)`} />
           {segments.map((segment, index) => {
-            const [first, ...rest] = segment.label.startsWith("Yana") ? ["Yana", segment.label.slice(5)] : [segment.label];
+            const lines = labelLines(prizeLabel(segment), count);
             return (
-              <text key={segment.id} transform={`rotate(${(index * 360) / count} 200 200)`} x="200" textAnchor="middle" fontWeight="700" fontSize="21" fill={winner === segment.id ? "#17130a" : "#f5f5f2"}>
-                <tspan x="200" y={rest.length ? 80 : 90}>{first}</tspan>
-                {rest.map((line) => <tspan key={line} x="200" dy="25">{line}</tspan>)}
+              <text key={index} transform={`rotate(${(index * 360) / count} 200 200)`} x="200" textAnchor="middle" fontWeight="700" fontSize={count > 8 ? 16 : 21} fill={winner === index ? "#17130a" : "#f5f5f2"}>
+                {lines.map((line, row) => <tspan key={row} x="200" y={(lines.length > 1 ? 80 : 90) + row * 25}>{line}</tspan>)}
               </text>
             );
           })}
-          {segments.map((segment, index) => {
+          {segments.map((_, index) => {
             const [x, y] = point(168.5, ((index + 0.5) * 360) / count).split(" ");
-            return <circle key={segment.id} cx={x} cy={y} r="4.5" fill="#eceef1" stroke="#4a4d55" />;
+            return <circle key={index} cx={x} cy={y} r="4.5" fill="#eceef1" stroke="#4a4d55" />;
           })}
           <circle cx={CENTER} cy={CENTER} r="50" fill="#0b0a0c" stroke={`url(#${id}-steel)`} strokeWidth="4" />
           <image href="/images/coin.webp" x="154" y="154" width="92" height="92" />

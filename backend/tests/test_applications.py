@@ -43,7 +43,11 @@ def apply(channel="phone", **fields):
 def start(response, telegram_id=555):
     token = response["telegram_url"].split("start=")[1]
     assert len(token) <= 64  # Telegram cheklovi
-    return open_token(token, telegram_id)
+    open_token(token, telegram_id)
+
+
+def send_contact(phone=PHONE, telegram_id=555, owner=555):
+    return confirm_contact(telegram_id=telegram_id, contact_user_id=owner, contact_phone=phone)
 
 
 def status_of(response):
@@ -80,32 +84,25 @@ def test_phone_application_becomes_usta(seeded, operator_api):
 def test_telegram_confirmation(bot, operator_api):
     response = apply("telegram")
     assert response["status"] == "awaiting_telegram"
-    assert start(response)
-    result = confirm_contact(telegram_id=555, contact_user_id=555, contact_phone="998901112233")
-    assert result == ContactResult.CONFIRMED
+    start(response)
+    assert send_contact("998901112233") == ContactResult.CONFIRMED
     assert status_of(response) == "new"
     item = operator_api.get("/staff/applications?verification=telegram_ok")["items"][0]
     operator_api.post(f"/staff/applications/{item['id']}/claim")
     operator_api.post(f"/staff/applications/{item['id']}/approve")
     assert TelegramAccount.objects.get(telegram_id=555).user.phone == PHONE
-    # Token bir martalik
-    assert not start(response)
 
 
 def test_other_persons_contact_is_rejected(bot):
     start(apply("telegram"))
-    for sender in (777, None):
-        result = confirm_contact(
-            telegram_id=555, contact_user_id=sender, contact_phone="998901112233"
-        )
-        assert result == ContactResult.NOT_OWN_CONTACT
+    for owner in (777, None):
+        assert send_contact(owner=owner) == ContactResult.NOT_OWN_CONTACT
     assert Application.objects.get().status == "awaiting_telegram"
 
 
 def test_phone_mismatch_goes_to_operator_without_link(bot, operator_api):
     start(apply("telegram"))
-    result = confirm_contact(telegram_id=555, contact_user_id=555, contact_phone="+79161234567")
-    assert result == ContactResult.MISMATCH
+    assert send_contact("+79161234567") == ContactResult.MISMATCH
     item = operator_api.get("/staff/applications?verification=phone_mismatch")["items"][0]
     assert item["telegram_phone"] == "+79161234567"
     operator_api.post(f"/staff/applications/{item['id']}/claim")
@@ -115,8 +112,31 @@ def test_phone_mismatch_goes_to_operator_without_link(bot, operator_api):
 
 def test_link_opened_by_one_telegram_is_closed_for_others(bot):
     response = apply("telegram")
-    assert start(response, 555)
-    assert not start(response, 777)
+    start(response, 555)
+    start(response, 777)
+    assert send_contact("+998907770077", 777, 777) == ContactResult.MISMATCH
+    assert Application.objects.get().verification == "none"
+
+
+def test_expired_link_still_confirms_own_phone(bot):
+    response = apply("telegram")
+    past = timezone.now() - timedelta(minutes=31)
+    Application.objects.update(created_at=past)
+    TelegramToken.objects.update(expires_at=past)
+    expire_unconfirmed()
+    start(response)
+    assert send_contact() == ContactResult.CONFIRMED
+    application = Application.objects.get()
+    assert (application.status, application.verification) == ("new", "telegram_ok")
+    # Tasdiqlangan arizani begona kontakt buzolmaydi
+    start(apply("telegram"), 777)
+    assert send_contact("+998907770077", 777, 777) == ContactResult.MISMATCH
+    application.refresh_from_db()
+    assert application.verification == "telegram_ok"
+
+
+def test_contact_without_application(bot):
+    assert send_contact() == ContactResult.UNKNOWN
 
 
 def test_unconfirmed_application_moves_to_invoice(bot):

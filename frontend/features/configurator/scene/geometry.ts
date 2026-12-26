@@ -1,0 +1,238 @@
+import { BufferGeometry, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } from "three";
+import { clip, type Point, type Polygon, rangeOf, sliceAt } from "../calc/polygon";
+import type { Vector } from "../calc/roof";
+import type { Panel, Surface } from "../calc/sheets";
+import type { ProfileKey } from "../catalog";
+
+type Vertex = { position: Vector3; normal: Vector3 };
+
+/** Nuqtalar aylanib chiqqan tomon normalga mosmi: aks holda yuza teskari yoritiladi */
+function isFacing(vertices: Vertex[]) {
+  const area = new Vector3();
+  vertices.forEach(({ position }, index) => area.add(position.clone().cross(vertices[(index + 1) % vertices.length].position)));
+  return area.dot(vertices[0].normal) >= 0;
+}
+
+/** Qavariq ko'pburchaklarni uchburchaklarga bo'lib yig'adi */
+function createMesher() {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  return {
+    add(outline: Vertex[]) {
+      const vertices = isFacing(outline) ? outline : outline.toReversed();
+      for (let index = 1; index < vertices.length - 1; index++) {
+        for (const { position, normal } of [vertices[0], vertices[index], vertices[index + 1]]) {
+          positions.push(position.x, position.y, position.z);
+          normals.push(normal.x, normal.y, normal.z);
+        }
+      }
+    },
+    count: () => positions.length / 3,
+    build() {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
+      return geometry;
+    },
+  };
+}
+
+/** Yuza tekisligidan fazoga: u eni, v balandligi, z yuzadan tashqariga */
+function frameOf({ origin, u, v }: Surface) {
+  const [start, along, up] = [origin, u, v].map((vector) => new Vector3(...vector));
+  const normal = along.clone().cross(up);
+  return {
+    normal,
+    down: up.clone().negate(),
+    at: (x: number, y: number, z: number) => start.clone().addScaledVector(along, x).addScaledVector(up, y).addScaledVector(normal, z),
+    /** Qiya yuzaning normali: z eni va balandligi bo'yicha qancha o'zgarishidan */
+    tilt: (slopeU: number, slopeV: number) => normal.clone().addScaledVector(along, -slopeU).addScaledVector(up, -slopeV).normalize(),
+  };
+}
+
+type Shape = {
+  /** Bitta listdagi to'lqinlar. Uzoqdan ko'rinishi uchun haqiqiysidan yirikroq. */
+  waves: number;
+  depth: number;
+  /** Bitta to'lqin kesimi: [eni bo'yicha ulush, balandlik ulushi]. Ulanish to'lqin ustiga tushadi. */
+  section: Polygon;
+  smooth?: boolean;
+  /** Cherepitsa qatori balandligi, metr */
+  row?: number;
+};
+
+const WAVE: Polygon = Array.from({ length: 9 }, (_, index) => [index / 8, (1 + Math.cos((Math.PI * index) / 4)) / 2]);
+const SHAPES: Record<ProfileKey, Shape> = {
+  trapetsiya: { waves: 5, depth: 0.05, section: [[0, 1], [0.16, 1], [0.26, 0], [0.74, 0], [0.84, 1], [1, 1]] },
+  tolqin: { waves: 6, depth: 0.045, section: WAVE, smooth: true },
+  cherepitsa: { waves: 5, depth: 0.045, section: WAVE, smooth: true, row: 0.36 },
+};
+const ROW_LIFT = 0.04;
+
+/** Angardek katta tomda to'lqinlar baribir ko'rinmaydi: shuncha nuqtadan oshsa, list soddaroq chiziladi va sahifa qotmaydi */
+const POINT_LIMIT = 600_000;
+
+function shapeFor(profile: ProfileKey, panels: Panel[]): Shape {
+  const full = SHAPES[profile];
+  const zigzag: Shape = { ...full, smooth: false, section: [[0, 1], [0.5, 0], [1, 1]] };
+  const flat: Shape = { waves: 1, depth: full.depth, section: [[0, 1], [1, 1]] };
+  // Har bo'lakda ikkita to'rtburchak bor: yuzasi va old qirrasi
+  const pointsOf = ({ waves, section, row }: Shape) => panels.flatMap(({ sheets }) => sheets)
+    .reduce((sum, { length }) => sum + 12 * waves * (section.length - 1) * (row ? length / row + 1 : 1), 0);
+  return [full, zigzag].find((shape) => pointsOf(shape) < POINT_LIMIT) ?? flat;
+}
+
+/** To'lqin balandligi `u` nuqtada, metr */
+function waveHeight({ depth, section }: Shape, pitch: number, u: number) {
+  const share = (((u / pitch) % 1) + 1) % 1;
+  const next = section.findIndex(([at]) => at >= share);
+  const [toShare, toHeight] = section[Math.max(1, next)];
+  const [fromShare, fromHeight] = section[Math.max(1, next) - 1];
+  return depth * (fromHeight + ((toHeight - fromHeight) * (share - fromShare)) / (toShare - fromShare));
+}
+
+/**
+ * Listlar bitta geometriyada, terish tartibida. `ends[i]`: i-list tugagan uch raqami,
+ * shu bilan "Listlarni yopish" ularni birma-bir ko'rsatadi.
+ */
+export function sheetsGeometry(panels: Panel[], profile: ProfileKey, working: number) {
+  const shape = shapeFor(profile, panels);
+  const pitch = working / shape.waves;
+  const mesher = createMesher();
+  const ends: number[] = [];
+
+  for (const { surface, sheets } of panels) {
+    const { at, tilt, down } = frameOf(surface);
+    const corners = surface.polygons.flat();
+    const [left] = rangeOf(corners, 0);
+    const [bottom] = rangeOf(corners, 1);
+    const height = (u: number) => waveHeight(shape, pitch, u - left);
+
+    /**
+     * Bitta bo'lak: yuzasi va pastga qaragan old qirrasi. Qirrasiz karnizdagi to'lqinlar tagidan va cherepitsa
+     * qatorlari orasidan tom ichi ko'rinib qoladi. `isEnd`: list shu yerda tugaydi, to'lqin og'zi to'liq yopiladi.
+     */
+    const add = (piece: Polygon, slope: number, isEnd: boolean) => {
+      const { row } = shape;
+      const [low] = rangeOf(piece, 1);
+      const start = row ? bottom + Math.floor((low - bottom) / row + 1e-6) * row : low;
+      const lift = (v: number) => (row ? ROW_LIFT * (1 - (v - start) / row) : 0);
+      mesher.add(piece.map(([u, v]) => {
+        const slopeU = shape.smooth ? (height(u + 0.01) - height(u - 0.01)) / 0.02 : slope;
+        return { position: at(u, v, height(u) + lift(v)), normal: tilt(slopeU, row ? -ROW_LIFT / row : 0) };
+      }));
+
+      const edge = piece.filter(([, v]) => v - low < 1e-6).map(([u]) => u);
+      const [a, b] = [Math.min(...edge), Math.max(...edge)];
+      const [from, to] = [(u: number) => (isEnd ? 0 : height(u)), (u: number) => height(u) + lift(low)];
+      if (b - a < 1e-5 || to(a) - from(a) + to(b) - from(b) < 1e-4) return;
+      mesher.add([[a, from(a)], [b, from(b)], [b, to(b)], [a, to(a)]].map(([u, z]) => ({ position: at(u, low, z), normal: down })));
+    };
+
+    for (const { polygons } of sheets) {
+      for (const polygon of polygons) {
+        const [from, to] = rangeOf(polygon, 0);
+        const first = Math.floor((from - left) / pitch);
+        const last = Math.ceil((to - left) / pitch);
+        const waves = Array.from({ length: last - first }, (_, index) => shape.section.map(([share]) => left + (first + index + share) * pitch)).flat();
+        const stops = [from, ...[...waves, ...polygon.map(([u]) => u)].filter((u) => u > from && u < to).sort((p, q) => p - q), to];
+        for (const strip of slices(polygon, 0, stops)) {
+          const [a, b] = rangeOf(strip, 0);
+          const slope = (height(b - 1e-6) - height(a + 1e-6)) / (b - a);
+          if (!shape.row) add(strip, slope, true);
+          else {
+            const [low, high] = rangeOf(strip, 1);
+            const rows = Array.from({ length: Math.ceil((high - bottom) / shape.row) + 1 }, (_, index) => bottom + index * shape.row!);
+            slices(strip, 1, [low, ...rows.filter((v) => v > low && v < high), high]).forEach((piece, index) => add(piece, slope, index === 0));
+          }
+        }
+      }
+      ends.push(mesher.count());
+    }
+  }
+  return { geometry: mesher.build(), ends };
+}
+
+/** Ko'pburchakni berilgan joylardan bo'laklarga kesadi */
+function slices(polygon: Polygon, axis: 0 | 1, stops: number[]) {
+  const [a, b] = axis === 0 ? [1, 0] : [0, 1];
+  let rest = polygon;
+  return stops.slice(1).flatMap((stop, index) => {
+    if (stop - stops[index] < 1e-5) return [];
+    const piece = clip(rest, -a, -b, stop);
+    rest = clip(rest, a, b, -stop);
+    return piece.length > 2 ? [piece] : [];
+  });
+}
+
+/** Listlar orasidagi ulanish chiziqlari */
+export function seamsGeometry(panels: Panel[], depth = 0.055) {
+  const points = panels.flatMap(({ surface, sheets }) => {
+    const { at } = frameOf(surface);
+    const [left] = rangeOf(surface.polygons.flat(), 0);
+    return sheets.flatMap(({ polygons }) => polygons.flatMap((polygon) => {
+      const [edge] = rangeOf(polygon, 0);
+      const span = edge > left + 0.01 ? sliceAt(polygon, 0, edge + 1e-3) : null;
+      return span ? span.map((v) => at(edge, v, depth)) : [];
+    }));
+  });
+  return new BufferGeometry().setFromPoints(points);
+}
+
+/** Tekis yuza: list osti qoplamasi, suvalgan devor. `offset`: yuzadan tashqariga siljish. */
+export function flatGeometry(surfaces: Surface[], offset = 0) {
+  const mesher = createMesher();
+  for (const surface of surfaces) {
+    const { at, normal } = frameOf(surface);
+    for (const polygon of surface.polygons) {
+      const [from, to] = rangeOf(polygon, 0);
+      const stops = [...new Set(polygon.map(([u]) => u))].filter((u) => u > from && u < to).sort((p, q) => p - q);
+      for (const piece of slices(polygon, 0, [from, ...stops, to])) {
+        mesher.add(piece.map(([u, v]) => ({ position: at(u, v, offset), normal })));
+      }
+    }
+  }
+  return mesher.build();
+}
+
+/** Kesim shu chiziq bo'ylab tortiladi. Burchakda qo'shni tomon bilan 45° da tutashadi. */
+export type Rail = { a: Vector; b: Vector; outward: Point; turnA: Point | null; turnB: Point | null };
+
+/** `section` nuqtasi: [tashqariga, yuqoriga], metr. `smooth`: egri kesim silliq yoritiladi. */
+export function railGeometry(rails: Rail[], section: Polygon, { smooth = false, caps = false } = {}) {
+  const mesher = createMesher();
+  const slopes = section.slice(1).map(([out, up], index) => {
+    const [dx, dy] = [out - section[index][0], up - section[index][1]];
+    const length = Math.hypot(dx, dy) || 1;
+    return [-dy / length, dx / length];
+  });
+  const blend = (index: number, other: number) => {
+    const [p, q] = [slopes[index], slopes[other]];
+    if (!smooth || !q || p[0] * q[0] + p[1] * q[1] < 0.75) return p;
+    const length = Math.hypot(p[0] + q[0], p[1] + q[1]);
+    return [(p[0] + q[0]) / length, (p[1] + q[1]) / length];
+  };
+
+  for (const { a, b, outward, turnA, turnB } of rails) {
+    const at = ([x, height, y]: Vector, turn: Point | null, [out, up]: Point) =>
+      new Vector3(x + (outward[0] + (turn?.[0] ?? 0)) * out, height + up, y + (outward[1] + (turn?.[1] ?? 0)) * out);
+    const toNormal = ([out, up]: number[]) => new Vector3(outward[0] * out, up, outward[1] * out);
+
+    slopes.forEach((_, index) => {
+      const corners = [at(a, turnA, section[index]), at(b, turnB, section[index]), at(b, turnB, section[index + 1]), at(a, turnA, section[index + 1])];
+      const [from, to] = [toNormal(blend(index, index - 1)), toNormal(blend(index, index + 1))];
+      mesher.add(corners.map((position, corner) => ({ position, normal: corner < 2 ? from : to })));
+    });
+    // Ochiq qolgan uchi yopiladi
+    if (caps) {
+      for (const [end, turn, side] of [[a, turnA, -1], [b, turnB, 1]] as const) {
+        if (turn) continue;
+        const normal = new Vector3(b[0] - a[0], 0, b[2] - a[2]).normalize().multiplyScalar(side);
+        for (const triangle of ShapeUtils.triangulateShape(section.map(([out, up]) => new Vector2(out, up)), [])) {
+          mesher.add(triangle.map((index) => ({ position: at(end, null, section[index]), normal })));
+        }
+      }
+    }
+  }
+  return mesher.build();
+}

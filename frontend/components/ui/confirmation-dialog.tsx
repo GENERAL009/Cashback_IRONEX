@@ -5,7 +5,7 @@ import { useAction } from "@/lib/use-action";
 import { Button } from "./button";
 import { Modal } from "./modal";
 
-type Props = {
+export type ConfirmationProps = {
   open: boolean;
   onClose: () => void;
   title: string;
@@ -13,12 +13,14 @@ type Props = {
   confirmLabel: string;
   danger?: boolean;
   success: string;
+  /** Oynada forma bo'lsa: xatolarini ko'rsatadi va to'g'ri to'ldirilganini aytadi */
+  isValid?: () => boolean;
   onConfirm: () => Promise<unknown>;
   children?: ReactNode;
 };
 
 /** Amalni bajaradi, natijani toast bilan bildiradi va faqat muvaffaqiyatda yopiladi. */
-export function ConfirmationDialog({ open, onClose, title, description, confirmLabel, danger, success, onConfirm, children }: Props) {
+export function ConfirmationDialog({ open, onClose, title, description, confirmLabel, danger, success, isValid, onConfirm, children }: ConfirmationProps) {
   const { run, pending } = useAction();
   return (
     <Modal
@@ -33,6 +35,7 @@ export function ConfirmationDialog({ open, onClose, title, description, confirmL
             variant={danger ? "danger" : "primary"}
             loading={pending}
             onClick={async () => {
+              if (isValid && !isValid()) return;
               if (await run(onConfirm, success)) onClose();
             }}
           >

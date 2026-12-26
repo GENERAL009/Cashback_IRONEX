@@ -6,10 +6,12 @@ from django.contrib.auth import authenticate
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from modules.audit.services import record
 from modules.core import crypto, ratelimit
+from modules.core.db import unique_or
 from modules.core.errors import AppError
 from modules.core.phone import normalize_phone
 from modules.core.request import client_ip
@@ -22,6 +24,8 @@ OTP_TTL = 5 * 60
 OTP_ATTEMPTS = 5
 TOTP_SETUP_TTL = 10 * 60
 LINK_TTL = timedelta(minutes=30)
+LOGIN_LINK_TTL = 5 * 60
+LOGIN_COMMAND = "kirish"
 INVALID_OTP = AppError("invalid_code", "Kod noto'g'ri yoki muddati o'tgan", 401)
 
 
@@ -151,9 +155,8 @@ def _snapshot(user: User) -> dict:
 
 @transaction.atomic
 def create_staff(*, actor: User, phone: str, full_name: str, role: str, password: str) -> User:
-    if User.objects.filter(phone=phone).exists():
-        raise AppError("phone_exists", "Bu telefon tizimda bor")
-    user = User.objects.create_user(phone, password, role=role, full_name=full_name)
+    with unique_or("phone_exists", "Bu telefon tizimda bor"):
+        user = User.objects.create_user(phone, password, role=role, full_name=full_name)
     record(actor=actor, action="user.created", obj=user, after=_snapshot(user))
     return user
 
@@ -194,6 +197,69 @@ def set_blocked(*, actor: User, user: User, blocked: bool, reason: str) -> User:
     return user
 
 
+# --- Usta: Telegram bot orqali kirish ------------------------------------------------------
+
+
+def telegram_login_url() -> str | None:
+    """Hammaga bir xil havola: ichida brauzerga bog'liq token yo'q.
+
+    Kirish havolasini bot faqat raqam egasining o'ziga beradi va sessiya o'sha havola ochilgan
+    brauzerda boshlanadi. Shuning uchun bu manzilni ustaga yuborib, uning kabinetini o'z
+    brauzerida ochib bo'lmaydi.
+    """
+    return bot_link(LOGIN_COMMAND)
+
+
+def usta_by_telegram(telegram_id: int) -> User | None:
+    return User.objects.filter(telegram__telegram_id=telegram_id, role=User.Role.USTA).first()
+
+
+@transaction.atomic
+def usta_by_contact(
+    *, telegram_id: int, contact_user_id: int | None, contact_phone: str, username: str = ""
+) -> User | None:
+    """Usta o'z kontaktini yuborsa, uni topadi va Telegramini ulaydi."""
+    # Boshqa odamning kontaktini yuborish mumkin. Maydon kelmasa ham rad etiladi (docs 3.2)
+    if contact_user_id != telegram_id:
+        return None
+    try:
+        phone = normalize_phone(contact_phone)
+    except ValidationError:  # chet el raqami
+        return None
+    user = User.objects.filter(phone=phone, role=User.Role.USTA).first()
+    if user and user.is_active:
+        # Kontakt eng kuchli dalil: bu Telegram adashib boshqa kabinetga ulangan bo'lsa, uziladi.
+        # Usta yangi Telegram ochgan bo'lsa, ishlamay qolgani o'rniga shu ulanadi
+        TelegramAccount.objects.filter(
+            Q(telegram_id=telegram_id) & ~Q(user=user)
+            | Q(user=user, bot_blocked=True) & ~Q(telegram_id=telegram_id)
+        ).delete()
+        link_telegram(user, telegram_id, username)
+    return user
+
+
+def create_login_link(user: User) -> str:
+    """Bir martalik havola. Token # dan keyin turadi: server logiga va havola ko'rinishini
+
+    yuklaydigan Telegram serveriga tushmaydi, uni faqat sahifaning o'zi o'qiydi.
+    """
+    token = secrets.token_urlsafe(32)
+    cache.set(f"login-link:{crypto.hash_token(token)}", str(user.pk), LOGIN_LINK_TTL)
+    return f"{settings.SITE_URL}/kirish/telegram#{token}"
+
+
+def verify_login_link(token: str) -> User:
+    ratelimit.hit(f"login-link-ip:{client_ip()}", 60, 600)
+    key = f"login-link:{crypto.hash_token(token)}"
+    user_id = cache.get(key)
+    # delete natijasi: bitta havola bilan ikki parallel so'rovdan faqat bittasi kiradi
+    if user_id and cache.delete(key):
+        user = User.objects.filter(pk=user_id, role=User.Role.USTA).first()
+        if user and user.is_active:
+            return user
+    raise AppError("invalid_link", "Havola eskirgan. Botda /kirish ni qayta bosing", 401)
+
+
 # --- Telegram -----------------------------------------------------------------------------
 
 
@@ -217,7 +283,7 @@ def create_telegram_link(user: User) -> dict:
 
 
 @transaction.atomic
-def link_by_token(token: str, telegram_id: int, username: str) -> bool:
+def link_by_token(token: str, telegram_id: int, username: str) -> User | None:
     """Kabinetdan olingan havola. Usta kabinetga kirgan, shuning uchun kontakt so'ralmaydi."""
     row = (
         TelegramLinkToken.objects.select_for_update()
@@ -225,10 +291,10 @@ def link_by_token(token: str, telegram_id: int, username: str) -> bool:
         .first()
     )
     if row is None or not link_telegram(row.user, telegram_id, username):
-        return False
+        return None
     row.used_at = timezone.now()
     row.save(update_fields=["used_at"])
-    return True
+    return row.user
 
 
 def link_telegram(user: User, telegram_id: int, username: str = "") -> bool:

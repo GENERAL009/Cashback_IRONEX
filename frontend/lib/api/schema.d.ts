@@ -61,6 +61,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Public Levels
+         * @description Ochiq sahifadagi bosqichlar, admin sozlamasidan.
+         */
+        get: operations["modules_loyalty_api_public_levels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Public Lead
+         * @description Konfiguratordagi "Zakaz qoldirish". Operator mijozga qo'ng'iroq qiladi.
+         */
+        post: operations["modules_crm_api_create_public_lead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/csrf": {
         parameters: {
             query?: never;
@@ -117,6 +157,48 @@ export interface paths {
          * @description Kod to'g'ri bo'lsa sessiya ochiladi. Bitta kodga 5 ta urinish.
          */
         post: operations["modules_identity_api_otp_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/telegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telegram Login
+         * @description Usta uchun asosiy kirish yo'li: bot raqamni so'raydi va bir martalik havola beradi.
+         */
+        get: operations["modules_identity_api_telegram_login"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/telegram/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram Verify
+         * @description Bot bergan `/kirish/telegram#<token>` havolasidagi token. 5 daqiqa, bir marta ishlaydi.
+         *
+         *     Eskirgan yoki ishlatilgan bo'lsa, 401 `invalid_link`.
+         */
+        post: operations["modules_identity_api_telegram_verify"];
         delete?: never;
         options?: never;
         head?: never;
@@ -279,7 +361,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Usta Leads */
+        /**
+         * Usta Leads
+         * @description `search`: mijoz ismi yoki telefoni.
+         */
         get: operations["modules_crm_api_usta_leads"];
         put?: never;
         /**
@@ -287,6 +372,63 @@ export interface paths {
          * @description Mijoz boshqa ustaga biriktirilgan bo'lsa 409 `client_taken`.
          */
         post: operations["modules_crm_api_create_usta_lead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usta/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usta Categories
+         * @description Mijoz yozdirishdagi "Nima kerak" ro'yxati.
+         */
+        get: operations["modules_catalog_api_usta_categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usta/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notifications */
+        get: operations["modules_identity_api_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/usta/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Notifications
+         * @description Hamma xabarni o'qilgan qiladi.
+         */
+        post: operations["modules_identity_api_read_notifications"];
         delete?: never;
         options?: never;
         head?: never;
@@ -351,7 +493,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Wallet Entries */
+        /**
+         * Wallet Entries
+         * @description `direction`: `in` kirim, `out` chiqim.
+         */
         get: operations["modules_loyalty_api_wallet_entries"];
         put?: never;
         post?: never;
@@ -559,6 +704,8 @@ export interface paths {
         /**
          * Leaderboard
          * @description Birinchi 20 talik va o'z o'rni. `period`: 2027-01, `all` yoki bo'sh (joriy oy).
+         *
+         *     `search` (ism, viloyat), `limit` va `offset` faqat `top` ga ta'sir qiladi.
          */
         get: operations["modules_leaderboard_api_leaderboard"];
         put?: never;
@@ -1284,7 +1431,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Claims */
+        /**
+         * List Claims
+         * @description `search`: usta ismi, telefoni yoki sovg'a nomi.
+         *
+         *     `status=open`: hali topshirilmaganlari, ya'ni `requested`, `approved` va `ready` birga.
+         */
         get: operations["modules_rewards_api_list_claims"];
         put?: never;
         post?: never;
@@ -1439,7 +1591,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Gift
+         * @description So'rovi, bosqichi yoki ruletka sektori bor sovg'a: 409 `gift_in_use`.
+         */
+        delete: operations["modules_rewards_api_delete_gift"];
         options?: never;
         head?: never;
         /** Update Gift */
@@ -1455,7 +1611,11 @@ export interface paths {
         };
         /** Staff Levels */
         get: operations["modules_rewards_api_staff_levels"];
-        put?: never;
+        /**
+         * Update Levels
+         * @description Jadvalni bitta tranzaksiyada saqlaydi. Yuborilmagan bosqich o'zgarmaydi.
+         */
+        put: operations["modules_rewards_api_update_levels"];
         /**
          * Create Level
          * @description Yangi bosqich oxiriga qo'shiladi, chegarasi oldingisidan katta bo'lishi kerak.
@@ -1725,7 +1885,7 @@ export interface components {
     schemas: {
         /** ApplicationCreatedOut */
         ApplicationCreatedOut: {
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["ApplicationStatus"];
             /** Status Token */
             status_token: string;
             /**
@@ -1737,10 +1897,10 @@ export interface components {
             expires_at: string | null;
         };
         /**
-         * Status
+         * ApplicationStatus
          * @enum {string}
          */
-        Status: "active" | "blocked";
+        ApplicationStatus: "awaiting_telegram" | "new" | "in_review" | "approved" | "rejected";
         /** ApplicationIn */
         ApplicationIn: {
             /** First Name */
@@ -1751,18 +1911,21 @@ export interface components {
             phone: string;
             /** Region */
             region: string;
-            /** District */
-            district: string;
+            /**
+             * District
+             * @default
+             */
+            district?: string;
             /**
              * Experience Years
              * @default 0
              */
-            experience_years: number;
+            experience_years?: number;
             /**
              * Specialties
              * @default []
              */
-            specialties: string[];
+            specialties?: string[];
             /** Consent */
             consent: boolean;
             channel: components["schemas"]["Channel"];
@@ -1771,7 +1934,7 @@ export interface components {
              * @description Bo'sh qoldiring. Yashirin maydon: uni faqat botlar to'ldiradi
              * @default
              */
-            website: string;
+            website?: string;
         };
         /**
          * Channel
@@ -1780,7 +1943,56 @@ export interface components {
         Channel: "telegram" | "phone";
         /** ApplicationStatusOut */
         ApplicationStatusOut: {
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["ApplicationStatus"];
+        };
+        /** PublicLevelOut */
+        PublicLevelOut: {
+            /** Name */
+            name: string;
+            /** Min Ball */
+            min_ball: number;
+            /** Rate Bps */
+            rate_bps: number | null;
+            /** Position */
+            position: number;
+            /** Color */
+            color: string;
+        };
+        /**
+         * LeadStatus
+         * @enum {string}
+         */
+        LeadStatus: "new" | "contacted" | "ordered" | "completed" | "lost";
+        /** PublicLeadOut */
+        PublicLeadOut: {
+            status: components["schemas"]["LeadStatus"];
+        };
+        /** PublicLeadIn */
+        PublicLeadIn: {
+            /** Client Name */
+            client_name: string;
+            /** Client Phone */
+            client_phone: string;
+            /** Consent */
+            consent: boolean;
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+            /**
+             * Context
+             * @description Tanlangan profil, RAL, maydon, taxminiy narx. JSON, 4 KB gacha
+             */
+            context: {
+                [key: string]: unknown;
+            };
+            /**
+             * Website
+             * @description Bo'sh qoldiring. Yashirin maydon: uni faqat botlar to'ldiradi
+             * @default
+             */
+            website?: string;
         };
         /** OtpRequestOut */
         OtpRequestOut: {
@@ -1790,6 +2002,11 @@ export interface components {
             expires_in: number;
             /** Resend In */
             resend_in: number;
+            /**
+             * Dev Code
+             * @description Faqat DEBUG=True da kod, serverda doim null
+             */
+            dev_code: string | null;
         };
         /** OtpRequestIn */
         OtpRequestIn: {
@@ -1822,6 +2039,19 @@ export interface components {
             phone: string;
             /** Code */
             code: string;
+        };
+        /** TelegramLoginOut */
+        TelegramLoginOut: {
+            /**
+             * Url
+             * @description Bot havolasi. Bot ulanmagan bo'lsa null
+             */
+            url: string | null;
+        };
+        /** TelegramVerifyIn */
+        TelegramVerifyIn: {
+            /** Token */
+            token: string;
         };
         /** StaffLoginIn */
         StaffLoginIn: {
@@ -1861,7 +2091,7 @@ export interface components {
              * Color
              * @default
              */
-            color: string;
+            color?: string;
         };
         /** NextLevelOut */
         NextLevelOut: {
@@ -1948,12 +2178,43 @@ export interface components {
              * Limit
              * @default 100
              */
-            limit: number;
+            limit?: number;
             /**
              * Offset
              * @default 0
              */
-            offset: number;
+            offset?: number;
+        };
+        /**
+         * CashbackStatus
+         * @enum {string}
+         */
+        CashbackStatus: "needs_approval" | "pending" | "available" | "cancelled" | "reversed";
+        /** LeadOrderOut */
+        LeadOrderOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * Payment Status
+             * @enum {string}
+             */
+            payment_status: "unpaid" | "partial" | "paid";
+            /** Total Amount */
+            total_amount: number;
+            /** Cashback Amount */
+            cashback_amount: number | null;
+            cashback_status: components["schemas"]["CashbackStatus"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** LeadOut */
         LeadOut: {
@@ -1971,18 +2232,35 @@ export interface components {
             client_name: string;
             /** Client Phone */
             client_phone: string;
-            status: components["schemas"]["Status"];
-            source: components["schemas"]["Source"];
+            /** Category Id */
+            category_id: string | null;
+            /** Category Name */
+            category_name: string | null;
+            /** @description `completed`: zakazi bajarilgan, o'zi qo'yiladi */
+            status: components["schemas"]["LeadStatus"];
+            source: components["schemas"]["LeadSource"];
             /** Note */
             note: string;
             /** Orders Count */
             orders_count: number;
+            /** @description Shu mijoz yozuvi bo'yicha oxirgi zakaz */
+            order: components["schemas"]["LeadOrderOut"] | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
         };
+        /**
+         * LeadSource
+         * @enum {string}
+         */
+        LeadSource: "usta_form" | "referral" | "configurator_3d";
+        /**
+         * OrderStatus
+         * @enum {string}
+         */
+        OrderStatus: "draft" | "confirmed" | "in_production" | "completed" | "cancelled" | "returned";
         /** PagedLeadOut */
         PagedLeadOut: {
             /** Items */
@@ -1990,11 +2268,6 @@ export interface components {
             /** Count */
             count: number;
         };
-        /**
-         * Source
-         * @enum {string}
-         */
-        Source: "level" | "shop" | "roulette";
         /** LeadIn */
         LeadIn: {
             /** Client Name */
@@ -2002,15 +2275,65 @@ export interface components {
             /** Client Phone */
             client_phone: string;
             /**
+             * Category Id
+             * @description GET /usta/categories dan
+             */
+            category_id?: string | null;
+            /**
              * Note
              * @default
              */
-            note: string;
+            note?: string;
             /**
              * Client Consent
              * @description Mijoz raqamini berishga rozi bo'lgan
              */
             client_consent: boolean;
+        };
+        /** CategoryOut */
+        CategoryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+        };
+        /** InboxOut */
+        InboxOut: {
+            /** Items */
+            items: components["schemas"]["NotificationOut"][];
+            /** Count */
+            count: number;
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** NotificationOut */
+        NotificationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Type
+             * @description Voqea nomi: cashback.pending, gift.ready ...
+             */
+            type: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Is Read */
+            is_read: boolean;
         };
         /** CategoryRateOut */
         CategoryRateOut: {
@@ -2084,7 +2407,7 @@ export interface components {
             coin_amount: number;
             /** Ball Amount */
             ball_amount: number;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["CashbackStatus"];
             /**
              * Release At
              * Format: date-time
@@ -2108,10 +2431,10 @@ export interface components {
             count: number;
         };
         /**
-         * Kind
+         * CoinKind
          * @enum {string}
          */
-        Kind: "cashback" | "cashback_reversal" | "promo" | "roulette" | "gift_purchase" | "gift_refund" | "leaderboard" | "adjustment";
+        CoinKind: "cashback" | "cashback_reversal" | "promo" | "roulette" | "gift_purchase" | "gift_refund" | "leaderboard" | "adjustment";
         /** CoinEntryOut */
         CoinEntryOut: {
             /**
@@ -2121,7 +2444,7 @@ export interface components {
             id: string;
             /** Amount */
             amount: number;
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["CoinKind"];
             /** Balance After */
             balance_after: number;
             /** Comment */
@@ -2130,6 +2453,13 @@ export interface components {
             ref_type: string;
             /** Ref Id */
             ref_id: string | null;
+            /**
+             * Order Number
+             * @description Cashback va uni qaytarish yozuvida
+             */
+            order_number?: string | null;
+            /** Client Name */
+            client_name?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2177,6 +2507,16 @@ export interface components {
             /** Coin Balance */
             coin_balance: number;
         };
+        /**
+         * ClaimSource
+         * @enum {string}
+         */
+        ClaimSource: "level" | "shop" | "roulette";
+        /**
+         * ClaimStatus
+         * @enum {string}
+         */
+        ClaimStatus: "unlocked" | "requested" | "approved" | "ready" | "delivered" | "rejected" | "cancelled";
         /** UstaClaimOut */
         UstaClaimOut: {
             /**
@@ -2193,8 +2533,8 @@ export interface components {
             gift_name: string;
             /** Image Url */
             image_url: string | null;
-            source: components["schemas"]["Source"];
-            status: components["schemas"]["Status"];
+            source: components["schemas"]["ClaimSource"];
+            status: components["schemas"]["ClaimStatus"];
             /** Coin Spent */
             coin_spent: number;
             /** Reason */
@@ -2220,6 +2560,13 @@ export interface components {
              * @description QR ichidagi matn: <claim_id>:<kod>
              */
             qr_payload: string | null;
+            /**
+             * Pickup Address
+             * @description Sozlamadan. Kiritilmagan bo'lsa bo'sh
+             */
+            pickup_address: string;
+            /** Pickup Hours */
+            pickup_hours: string;
         };
         /** PagedUstaClaimOut */
         PagedUstaClaimOut: {
@@ -2228,9 +2575,14 @@ export interface components {
             /** Count */
             count: number;
         };
+        /**
+         * PromoType
+         * @enum {string}
+         */
+        PromoType: "coin" | "rate_boost" | "spin";
         /** RedeemOut */
         RedeemOut: {
-            type: components["schemas"]["Type"];
+            type: components["schemas"]["PromoType"];
             /**
              * Value
              * @description Coin miqdori, spin soni yoki foiz (bazis punkt)
@@ -2243,11 +2595,6 @@ export interface components {
             /** Spins Available */
             spins_available: number;
         };
-        /**
-         * Type
-         * @enum {string}
-         */
-        Type: "coin" | "rate_boost" | "spin";
         /** RedeemIn */
         RedeemIn: {
             /** Code */
@@ -2362,6 +2709,11 @@ export interface components {
             is_closed: boolean;
             /** Participants */
             participants: number;
+            /**
+             * Count
+             * @description Qidiruvga mos kelganlar soni, `top` ni sahifalash uchun
+             */
+            count: number;
             /** Prizes */
             prizes: number[];
             /** Top */
@@ -2378,7 +2730,7 @@ export interface components {
             ball: number;
             /**
              * To Next
-             * @description Keyingi o'ringa chiqish uchun kerakli ball
+             * @description Oldingi o'rindagi ustadan farq. Hali ball yo'q bo'lsa: oxirgi o'rindagi ball
              */
             to_next: number | null;
         };
@@ -2446,6 +2798,11 @@ export interface components {
             month: string;
             /** Amount */
             amount: number;
+            /**
+             * Usta Amount
+             * @description Shundan ustalar olib kelgani
+             */
+            usta_amount: number;
             /** Orders */
             orders: number;
         };
@@ -2619,6 +2976,11 @@ export interface components {
             period: string;
             /** Is Closed */
             is_closed: boolean;
+            /**
+             * Is Awarded
+             * @description Shu oy mukofotlari berilgan
+             */
+            is_awarded: boolean;
             /** Prizes */
             prizes: number[];
             /** Items */
@@ -2730,6 +3092,11 @@ export interface components {
             object_type: string;
             /** Object Id */
             object_id: string;
+            /**
+             * Object Label
+             * @description O'qiladigan nom. Eski yozuvlarda bo'sh
+             */
+            object_label: string;
             /** Before */
             before: unknown;
             /** After */
@@ -2808,7 +3175,7 @@ export interface components {
             verification: components["schemas"]["Verification"];
             /** Telegram Phone */
             telegram_phone: string;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["ApplicationStatus"];
             /** Assigned To Id */
             assigned_to_id: string | null;
             /** Assigned To Name */
@@ -2861,7 +3228,7 @@ export interface components {
             verification: components["schemas"]["Verification"];
             /** Telegram Phone */
             telegram_phone: string;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["ApplicationStatus"];
             /** Assigned To Id */
             assigned_to_id: string | null;
             /** Assigned To Name */
@@ -2924,13 +3291,18 @@ export interface components {
              * Comment
              * @default
              */
-            comment: string;
+            comment?: string;
         };
         /**
          * RejectReason
          * @enum {string}
          */
         RejectReason: "not_usta" | "wrong_data" | "duplicate" | "unreachable" | "other";
+        /**
+         * UserStatus
+         * @enum {string}
+         */
+        UserStatus: "active" | "blocked";
         /** PagedStaffUstaOut */
         PagedStaffUstaOut: {
             /** Items */
@@ -2981,7 +3353,7 @@ export interface components {
             orders_count: number;
             /** Sales Amount */
             sales_amount: number;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["UserStatus"];
             /**
              * Created At
              * Format: date-time
@@ -3031,7 +3403,7 @@ export interface components {
             orders_count: number;
             /** Sales Amount */
             sales_amount: number;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["UserStatus"];
             /**
              * Created At
              * Format: date-time
@@ -3088,7 +3460,10 @@ export interface components {
             /** Count */
             count: number;
         };
-        /** StaffLeadOut */
+        /**
+         * StaffLeadOut
+         * @description Saytdan kelgan so'rovda usta maydonlari null.
+         */
         StaffLeadOut: {
             /**
              * Id
@@ -3104,26 +3479,37 @@ export interface components {
             client_name: string;
             /** Client Phone */
             client_phone: string;
-            status: components["schemas"]["Status"];
-            source: components["schemas"]["Source"];
+            /** Category Id */
+            category_id: string | null;
+            /** Category Name */
+            category_name: string | null;
+            /** @description `completed`: zakazi bajarilgan, o'zi qo'yiladi */
+            status: components["schemas"]["LeadStatus"];
+            source: components["schemas"]["LeadSource"];
             /** Note */
             note: string;
             /** Orders Count */
             orders_count: number;
+            /** @description Shu mijoz yozuvi bo'yicha oxirgi zakaz */
+            order: components["schemas"]["LeadOrderOut"] | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /**
-             * Usta Id
-             * Format: uuid
-             */
-            usta_id: string;
+            /** Usta Id */
+            usta_id: string | null;
             /** Usta Name */
-            usta_name: string;
+            usta_name: string | null;
             /** Usta Phone */
-            usta_phone: string;
+            usta_phone: string | null;
+            /**
+             * Context
+             * @description 3D konfiguratorda tanlangani
+             */
+            context: {
+                [key: string]: unknown;
+            };
         };
         /** LeadPatch */
         LeadPatch: {
@@ -3180,7 +3566,7 @@ export interface components {
              * Include Open Orders
              * @default false
              */
-            include_open_orders: boolean;
+            include_open_orders?: boolean;
         };
         /** OrderOut */
         OrderOut: {
@@ -3208,7 +3594,7 @@ export interface components {
             usta_name: string | null;
             /** Categories */
             categories: string[];
-            status: components["schemas"]["modules__crm__models__SalesOrder__Status"];
+            status: components["schemas"]["OrderStatus"];
             /**
              * Payment Status
              * @enum {string}
@@ -3228,7 +3614,7 @@ export interface components {
             cashback_id: string | null;
             /** Cashback Amount */
             cashback_amount: number | null;
-            cashback_status: components["schemas"]["modules__loyalty__models__CashbackAccrual__Status"] | null;
+            cashback_status: components["schemas"]["CashbackStatus"] | null;
             /** Completed At */
             completed_at: string | null;
             /**
@@ -3244,16 +3630,6 @@ export interface components {
             /** Count */
             count: number;
         };
-        /**
-         * Status
-         * @enum {string}
-         */
-        modules__crm__models__SalesOrder__Status: "draft" | "confirmed" | "in_production" | "completed" | "cancelled" | "returned";
-        /**
-         * Status
-         * @enum {string}
-         */
-        modules__loyalty__models__CashbackAccrual__Status: "needs_approval" | "pending" | "available" | "cancelled" | "reversed";
         /** OrderDetailOut */
         OrderDetailOut: {
             /**
@@ -3280,7 +3656,7 @@ export interface components {
             usta_name: string | null;
             /** Categories */
             categories: string[];
-            status: components["schemas"]["modules__crm__models__SalesOrder__Status"];
+            status: components["schemas"]["OrderStatus"];
             /**
              * Payment Status
              * @enum {string}
@@ -3300,7 +3676,7 @@ export interface components {
             cashback_id: string | null;
             /** Cashback Amount */
             cashback_amount: number | null;
-            cashback_status: components["schemas"]["modules__loyalty__models__CashbackAccrual__Status"] | null;
+            cashback_status: components["schemas"]["CashbackStatus"] | null;
             /** Completed At */
             completed_at: string | null;
             /**
@@ -3391,7 +3767,7 @@ export interface components {
             items: components["schemas"]["ReturnItem"][];
             /** Amount */
             amount: number;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["ReturnStatus"];
             /** Reason */
             reason: string;
             /** Document Ref */
@@ -3407,15 +3783,15 @@ export interface components {
             created_at: string;
         };
         /**
+         * ReturnStatus
+         * @enum {string}
+         */
+        ReturnStatus: "requested" | "approved" | "rejected";
+        /**
          * Unit
          * @enum {string}
          */
         Unit: "m2" | "dona" | "metr";
-        /**
-         * Status
-         * @enum {string}
-         */
-        modules__crm__models__OrderReturn__Status: "requested" | "approved" | "rejected";
         /**
          * OrderIn
          * @description Mijoz uch yo'ldan biri bilan beriladi: lead_id, client_id yoki telefon va ism.
@@ -3440,12 +3816,12 @@ export interface components {
              * @description Yetkazish va o'rnatish
              * @default 0
              */
-            service_amount: number;
+            service_amount?: number;
             /**
              * Note
              * @default
              */
-            note: string;
+            note?: string;
             /** Items */
             items: components["schemas"]["OrderItemIn"][];
         };
@@ -3470,7 +3846,7 @@ export interface components {
              * Cashback Eligible
              * @default true
              */
-            cashback_eligible: boolean;
+            cashback_eligible?: boolean;
         };
         /** OrderPatch */
         OrderPatch: {
@@ -3510,7 +3886,7 @@ export interface components {
              * Reason
              * @default
              */
-            reason: string;
+            reason?: string;
         };
         /** PagedReturnOut */
         PagedReturnOut: {
@@ -3529,7 +3905,7 @@ export interface components {
              * Document Ref
              * @default
              */
-            document_ref: string;
+            document_ref?: string;
         };
         /** CashbackLineOut */
         CashbackLineOut: {
@@ -3586,7 +3962,7 @@ export interface components {
             coin_amount: number;
             /** Ball Amount */
             ball_amount: number;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["CashbackStatus"];
             /**
              * Release At
              * Format: date-time
@@ -3706,8 +4082,8 @@ export interface components {
             gift_name: string;
             /** Image Url */
             image_url: string | null;
-            source: components["schemas"]["Source"];
-            status: components["schemas"]["Status"];
+            source: components["schemas"]["ClaimSource"];
+            status: components["schemas"]["ClaimStatus"];
             /** Coin Spent */
             coin_spent: number;
             /** Reason */
@@ -3807,7 +4183,7 @@ export interface components {
              * Description
              * @default
              */
-            description: string;
+            description?: string;
             /** Image Id */
             image_id?: string | null;
             /**
@@ -3819,12 +4195,12 @@ export interface components {
              * Stock
              * @default 0
              */
-            stock: number;
+            stock?: number;
             /**
              * Is Active
              * @default true
              */
-            is_active: boolean;
+            is_active?: boolean;
         };
         /** GiftPatch */
         GiftPatch: {
@@ -3867,6 +4243,46 @@ export interface components {
             /** Usta Count */
             usta_count: number;
         };
+        /** CategoryRateIn */
+        CategoryRateIn: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /**
+             * Rate Bps
+             * @description Bazis punkt: 250 = 2,5%
+             */
+            rate_bps: number;
+        };
+        /** LevelRowIn */
+        LevelRowIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Min Ball */
+            min_ball: number;
+            /**
+             * Rate Bps
+             * @description Bazis punkt: 250 = 2,5%
+             */
+            rate_bps: number;
+            /** Gift Ids */
+            gift_ids: string[];
+            /**
+             * Category Rates
+             * @description Ro'yxatda yo'q tur uchun asosiy foiz ishlaydi
+             */
+            category_rates: components["schemas"]["CategoryRateIn"][];
+        };
+        /** LevelsIn */
+        LevelsIn: {
+            /** Levels */
+            levels: components["schemas"]["LevelRowIn"][];
+        };
         /** LevelIn */
         LevelIn: {
             /** Name */
@@ -3882,12 +4298,12 @@ export interface components {
              * Color
              * @default
              */
-            color: string;
+            color?: string;
             /**
              * Gift Ids
              * @default []
              */
-            gift_ids: string[];
+            gift_ids?: string[];
         };
         /** LevelPatch */
         LevelPatch: {
@@ -3923,7 +4339,7 @@ export interface components {
         PromocodeOut: {
             /** Code */
             code: string;
-            type: components["schemas"]["Type"];
+            type: components["schemas"]["PromoType"];
             /**
              * Value
              * @description Coin, bazis punkt yoki spin soni
@@ -3945,14 +4361,14 @@ export interface components {
              * Max Per Usta
              * @default 1
              */
-            max_per_usta: number;
+            max_per_usta?: number;
             /** @default all */
-            audience: components["schemas"]["Audience"];
+            audience?: components["schemas"]["Audience"];
             /**
              * Is Active
              * @default true
              */
-            is_active: boolean;
+            is_active?: boolean;
             /**
              * Id
              * Format: uuid
@@ -3970,7 +4386,7 @@ export interface components {
         PromocodeIn: {
             /** Code */
             code: string;
-            type: components["schemas"]["Type"];
+            type: components["schemas"]["PromoType"];
             /**
              * Value
              * @description Coin, bazis punkt yoki spin soni
@@ -3992,14 +4408,14 @@ export interface components {
              * Max Per Usta
              * @default 1
              */
-            max_per_usta: number;
+            max_per_usta?: number;
             /** @default all */
-            audience: components["schemas"]["Audience"];
+            audience?: components["schemas"]["Audience"];
             /**
              * Is Active
              * @default true
              */
-            is_active: boolean;
+            is_active?: boolean;
         };
         /** PromocodePatch */
         PromocodePatch: {
@@ -4093,12 +4509,12 @@ export interface components {
              * New Usta Spins
              * @default 1
              */
-            new_usta_spins: number;
+            new_usta_spins?: number;
             /**
              * Spin Ttl Days
              * @default 30
              */
-            spin_ttl_days: number;
+            spin_ttl_days?: number;
             /** Segments */
             segments: components["schemas"]["SegmentIn"][];
         };
@@ -4110,7 +4526,7 @@ export interface components {
              * @description Coin, spin soni yoki sovg'aning so'mdagi narxi
              * @default 0
              */
-            value: number;
+            value?: number;
             /** Gift Id */
             gift_id?: string | null;
             /**
@@ -4132,18 +4548,6 @@ export interface components {
             name: string;
             /** Coins */
             coins: number;
-        };
-        /** CategoryOut */
-        CategoryOut: {
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
-            /** Code */
-            code: string;
-            /** Name */
-            name: string;
         };
         /** CategoryIn */
         CategoryIn: {
@@ -4188,7 +4592,7 @@ export interface components {
             full_name: string;
             /** Totp Enabled */
             totp_enabled: boolean;
-            status: components["schemas"]["Status"];
+            status: components["schemas"]["UserStatus"];
             /** Last Login */
             last_login: string | null;
             /**
@@ -4220,7 +4624,7 @@ export interface components {
              * @enum {string}
              */
             role?: "operator" | "admin";
-            status?: components["schemas"]["Status"];
+            status?: components["schemas"]["UserStatus"];
             /** Password */
             password?: string;
         };
@@ -4301,6 +4705,50 @@ export interface operations {
             };
         };
     };
+    modules_loyalty_api_public_levels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLevelOut"][];
+                };
+            };
+        };
+    };
+    modules_crm_api_create_public_lead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicLeadIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicLeadOut"];
+                };
+            };
+        };
+    };
     modules_identity_api_csrf: {
         parameters: {
             query?: never;
@@ -4357,6 +4805,50 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OtpVerifyIn"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    modules_identity_api_telegram_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramLoginOut"];
+                };
+            };
+        };
+    };
+    modules_identity_api_telegram_verify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramVerifyIn"];
             };
         };
         responses: {
@@ -4568,7 +5060,9 @@ export interface operations {
     modules_crm_api_usta_leads: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["LeadStatus"] | null;
+                category_id?: string | null;
+                search?: string | null;
                 limit?: number;
                 offset?: number;
             };
@@ -4613,6 +5107,67 @@ export interface operations {
             };
         };
     };
+    modules_catalog_api_usta_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"][];
+                };
+            };
+        };
+    };
+    modules_identity_api_notifications: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxOut"];
+                };
+            };
+        };
+    };
+    modules_identity_api_read_notifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     modules_loyalty_api_usta_levels: {
         parameters: {
             query?: never;
@@ -4636,7 +5191,7 @@ export interface operations {
     modules_loyalty_api_usta_cashbacks: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["CashbackStatus"] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -4682,7 +5237,8 @@ export interface operations {
     modules_loyalty_api_wallet_entries: {
         parameters: {
             query?: {
-                kind?: components["schemas"]["Kind"] | null;
+                kind?: components["schemas"]["CoinKind"] | null;
+                direction?: ("in" | "out") | null;
                 limit?: number;
                 offset?: number;
             };
@@ -4753,7 +5309,7 @@ export interface operations {
     modules_rewards_api_usta_claims: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["ClaimStatus"] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -4935,6 +5491,9 @@ export interface operations {
         parameters: {
             query?: {
                 period?: string | null;
+                search?: string;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -5136,9 +5695,11 @@ export interface operations {
     modules_applications_api_list_applications: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["ApplicationStatus"] | null;
                 verification?: components["schemas"]["Verification"] | null;
+                region?: string | null;
                 search?: string | null;
+                ordering?: "created_at" | "-created_at" | "first_name" | "-first_name" | "verification" | "-verification";
                 limit?: number;
                 offset?: number;
             };
@@ -5305,8 +5866,8 @@ export interface operations {
                 search?: string | null;
                 level_id?: string | null;
                 region?: string | null;
-                status?: components["schemas"]["Status"] | null;
-                ordering?: "-created_at" | "created_at" | "-ball" | "-coin_balance" | "-sales_amount" | "-orders_count";
+                status?: components["schemas"]["UserStatus"] | null;
+                ordering?: "first_name" | "-first_name" | "level" | "-level" | "ball" | "-ball" | "coin_balance" | "-coin_balance" | "sales_amount" | "-sales_amount" | "orders_count" | "-orders_count" | "created_at" | "-created_at";
                 limit?: number;
                 offset?: number;
             };
@@ -5483,9 +6044,12 @@ export interface operations {
     modules_crm_api_list_leads: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["LeadStatus"] | null;
+                source?: components["schemas"]["LeadSource"] | null;
                 usta_id?: string | null;
+                category_id?: string | null;
                 search?: string | null;
+                ordering?: "client_name" | "-client_name" | "status" | "-status" | "created_at" | "-created_at";
                 limit?: number;
                 offset?: number;
             };
@@ -5607,7 +6171,7 @@ export interface operations {
     modules_crm_api_list_orders: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["OrderStatus"] | null;
                 usta_id?: string | null;
                 client_id?: string | null;
                 category_id?: string | null;
@@ -5615,6 +6179,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
                 search?: string | null;
+                ordering?: "number" | "-number" | "client_name" | "-client_name" | "total_amount" | "-total_amount" | "created_at" | "-created_at";
                 limit?: number;
                 offset?: number;
             };
@@ -5766,7 +6331,7 @@ export interface operations {
     modules_crm_api_list_returns: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["ReturnStatus"] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -5864,7 +6429,7 @@ export interface operations {
     modules_loyalty_api_staff_cashbacks: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
+                status?: components["schemas"]["CashbackStatus"] | null;
                 usta_id?: string | null;
                 limit?: number;
                 offset?: number;
@@ -6027,9 +6592,11 @@ export interface operations {
     modules_rewards_api_list_claims: {
         parameters: {
             query?: {
-                status?: components["schemas"]["Status"] | null;
-                source?: components["schemas"]["Source"] | null;
+                status?: components["schemas"]["ClaimStatus"] | "open" | null;
+                source?: components["schemas"]["ClaimSource"] | null;
                 usta_id?: string | null;
+                search?: string | null;
+                ordering?: "usta_name" | "-usta_name" | "gift_name" | "-gift_name" | "coin_spent" | "-coin_spent" | "created_at" | "-created_at";
                 limit?: number;
                 offset?: number;
             };
@@ -6247,6 +6814,26 @@ export interface operations {
             };
         };
     };
+    modules_rewards_api_delete_gift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gift_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     modules_rewards_api_update_gift: {
         parameters: {
             query?: never;
@@ -6283,6 +6870,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffLevelOut"][];
+                };
+            };
+        };
+    };
+    modules_rewards_api_update_levels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LevelsIn"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -6349,7 +6960,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string | null;
-                type?: components["schemas"]["Type"] | null;
+                type?: components["schemas"]["PromoType"] | null;
                 is_active?: boolean | null;
                 limit?: number;
                 offset?: number;

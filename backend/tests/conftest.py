@@ -1,9 +1,11 @@
 import itertools
+import threading
 import uuid
 
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
+from django.db import connection
 from django.test import Client
 
 from modules.catalog.models import ProductCategory
@@ -163,3 +165,23 @@ def release(db):
         return accrual
 
     return run
+
+
+def run_together(actions):
+    """Amallarni bir vaqtda boshlaydi: natijalar, HTTP javob bo'lsa holat kodlari qaytadi."""
+    barrier, results = threading.Barrier(len(actions)), []
+
+    def run(action):
+        try:
+            barrier.wait()
+            result = action()
+            results.append(getattr(result, "status_code", result))
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=run, args=(action,)) for action in actions]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return results

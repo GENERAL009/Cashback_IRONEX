@@ -1,23 +1,29 @@
 "use client";
 
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
+import { uploadImage } from "@/lib/api/media";
+import type { Media } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { readImage } from "@/lib/read-image";
+import { errorText } from "@/lib/use-action";
 
-/** Rasm tanlash maydoni. Qiymat: rasm manzili yoki bo'sh satr */
-export function ImageUpload({ label, value, onChange, error }: { label: string; value: string; onChange: (src: string) => void; error?: string }) {
+/** Rasm tanlanishi bilan serverga yuklanadi. Forma faqat uning raqamini saqlaydi. */
+export function ImageUpload({ label, src, onChange, error }: { label: string; src: string | null; onChange: (image: Media) => void; error?: string }) {
   const id = useId();
   const [failure, setFailure] = useState("");
+  const [uploading, setUploading] = useState(false);
   const message = failure || error;
 
   async function onFile(file: File | undefined) {
     if (!file) return;
+    setUploading(true);
+    setFailure("");
     try {
-      onChange(await readImage(file));
-      setFailure("");
+      onChange(await uploadImage(file));
     } catch (reason) {
-      setFailure((reason as Error).message);
+      setFailure(errorText(reason));
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -31,17 +37,18 @@ export function ImageUpload({ label, value, onChange, error }: { label: string; 
           message ? "border-error" : "border-line-strong",
         )}
       >
-        {/* Yuklangan rasm data manzilida, next/image uni optimizatsiya qila olmaydi */}
+        {/* Kichik oldindan ko'rinish, server uni allaqachon kichraytirgan */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {value && <img src={value} alt="" className="absolute inset-0 size-full object-cover" />}
-        <span className={cn("flex items-center gap-2 rounded-sm px-3 py-2 text-small font-medium", value ? "absolute bottom-2 right-2 bg-black/85" : "text-muted")}>
-          <ImagePlus className="size-4.5 text-gold" aria-hidden />
-          {value ? "Almashtirish" : "Rasm tanlang"}
+        {src && <img src={src} alt="" className="absolute inset-0 size-full object-cover" />}
+        <span className={cn("flex items-center gap-2 rounded-sm px-3 py-2 text-small font-medium", src ? "absolute bottom-2 right-2 bg-black/85" : "text-muted")}>
+          {uploading ? <LoaderCircle className="size-4.5 animate-spin text-gold" aria-hidden /> : <ImagePlus className="size-4.5 text-gold" aria-hidden />}
+          {uploading ? "Yuklanmoqda" : src ? "Almashtirish" : "Rasm tanlang"}
         </span>
         <input
           id={id}
           type="file"
           accept="image/jpeg,image/png,image/webp"
+          disabled={uploading}
           aria-label={label}
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? `${id}-note` : undefined}

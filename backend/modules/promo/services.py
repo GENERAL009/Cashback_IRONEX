@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from modules.audit.services import record
 from modules.core import ratelimit
+from modules.core.db import unique_or
 from modules.core.errors import AppError
 from modules.core.services import get_setting
 from modules.loyalty import services as loyalty
@@ -115,8 +116,6 @@ def save_promocode(*, actor, promocode_id: UUID | None, changes: dict) -> Promoc
     fields = ("code", "type", "value", "max_total", "max_per_usta", "audience", "is_active")
     if promocode_id is None:
         promocode, before = Promocode(), None
-        if Promocode.objects.filter(code=changes["code"]).exists():
-            raise AppError("promo_exists", "Bunday kod bor")
     else:
         promocode = Promocode.objects.select_for_update().filter(pk=promocode_id).first()
         if promocode is None:
@@ -136,7 +135,8 @@ def save_promocode(*, actor, promocode_id: UUID | None, changes: dict) -> Promoc
             raise AppError("rate_out_of_range", f"Foiz {maximum / 100:g}% dan oshmasin", 422)
     if promocode.type == Promocode.Type.SPIN and promocode.value > 100:
         raise AppError("too_many_spins", "Bitta kodga 100 tadan ko'p spin berilmaydi", 422)
-    promocode.save()
+    with unique_or("promo_exists", "Bunday kod bor"):
+        promocode.save()
     after = {field: getattr(promocode, field) for field in fields}
     action = "promocode.updated" if before else "promocode.created"
     record(actor=actor, action=action, obj=promocode, before=before, after=after)

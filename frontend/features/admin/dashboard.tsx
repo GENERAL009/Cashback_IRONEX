@@ -7,60 +7,90 @@ import { LevelBadge } from "@/components/brand/level";
 import { Card } from "@/components/ui/card";
 import { type Column, DataTable } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
+import { QueryView } from "@/components/ui/query-view";
 import { StatCard } from "@/components/ui/stat-card";
+import { ListSkeleton } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { type RankedUsta, rankUstas } from "@/features/leaderboard/ranking";
-import { DEMO_NOW } from "@/lib/demo/data";
-import { monthlySales, salesYear } from "@/lib/demo/data/orders";
-import { CURRENT_MONTH } from "@/lib/demo/data/ustas";
-import { useDemo } from "@/lib/demo/store";
-import { ORDER_STATUS, PRODUCTS } from "@/lib/domain/labels";
-import { orderCoins, SOM_PER_BALL } from "@/lib/domain/rules";
-import type { Order } from "@/lib/domain/types";
+import { $api } from "@/lib/api/query";
+import type { Dashboard, Order } from "@/lib/api/types";
+import { ORDER_STATUS } from "@/lib/domain/labels";
 import { formatDate, formatNumber, shortName } from "@/lib/format";
 import { SalesChart } from "./sales-chart";
 
-const TOP_COLUMNS: Column<RankedUsta>[] = [
-  { key: "name", header: "Ism", cell: ({ usta, rank }) => <span className="font-medium"><span className="num mr-2.5 text-muted">{rank}</span>{shortName(usta.name)}</span> },
-  { key: "level", header: "Daraja", cell: ({ usta }) => <LevelBadge level={usta.level} /> },
-  { key: "orders", header: "Buyurtmalar", align: "right", from: "sm", cell: ({ orders }) => <span className="num">{orders}</span> },
-  { key: "sales", header: "Savdo, so'm", align: "right", cell: ({ ball }) => <span className="num font-medium">{formatNumber(ball * SOM_PER_BALL)}</span> },
+type Pending = Dashboard["pending"];
+type TopUsta = Dashboard["top_ustas"][number];
+
+/** Asosiy uchlikdan tashqari, faqat ish bo'lganda ko'rinadigan navbatlar */
+const QUEUES: { key: keyof Pending; label: string; href: string }[] = [
+  { key: "leads", label: "Yangi mijozlar", href: "/admin/mijozlar" },
+  { key: "returns", label: "Qaytarish so'rovlari", href: "/admin/zakazlar?tab=qaytarish" },
+  { key: "gifts_to_prepare", label: "Tayyorlanadigan sovg'alar", href: "/admin/sovgalar" },
+  { key: "gifts_overdue", label: "Olib ketilmagan sovg'alar", href: "/admin/sovgalar" },
+];
+
+const TOP_COLUMNS: Column<TopUsta>[] = [
+  { key: "name", header: "Ism", cell: (usta) => <span className="font-medium">{shortName(usta.name)}</span> },
+  { key: "level", header: "Daraja", cell: (usta) => <LevelBadge name={usta.level} /> },
+  { key: "orders", header: "Buyurtmalar", align: "right", from: 450, cell: (usta) => <span className="num">{usta.orders_count}</span> },
+  { key: "sales", header: "Savdo, so'm", align: "right", cell: (usta) => <span className="num font-medium">{formatNumber(usta.sales_amount)}</span> },
 ];
 
 const ORDER_COLUMNS: Column<Order>[] = [
   { key: "number", header: "Raqam", cell: (order) => <span className="num font-medium">{order.number}</span> },
-  { key: "client", header: "Mijoz", cell: (order) => order.clientName },
-  { key: "product", header: "Mahsulot", from: "md", cell: (order) => PRODUCTS[order.product] },
-  { key: "status", header: "Holat", from: "sm", cell: (order) => <StatusBadge tone={ORDER_STATUS[order.status].tone}>{ORDER_STATUS[order.status].text}</StatusBadge> },
-  { key: "amount", header: "Summa, so'm", align: "right", cell: (order) => <span className="num">{formatNumber(order.amount)}</span> },
-  { key: "coins", header: "Cashback", align: "right", from: "lg", cell: (order) => <CoinAmount amount={orderCoins(order)} /> },
+  { key: "client", header: "Mijoz", cell: (order) => order.client_name },
+  { key: "product", header: "Mahsulot", from: 590, cell: (order) => order.categories.join(", ") },
+  { key: "status", header: "Holat", from: 590, cell: (order) => <StatusBadge {...ORDER_STATUS[order.status]} /> },
+  { key: "amount", header: "Summa, so'm", align: "right", cell: (order) => <span className="num">{formatNumber(order.total_amount)}</span> },
+  { key: "coins", header: "Cashback", align: "right", from: 700, cell: (order) => order.cashback_amount === null ? <span className="text-muted">Yozilmagan</span> : <CoinAmount amount={order.cashback_amount} /> },
 ];
 
 const allLink = (href: string) => <Link href={href} className="inline-flex min-h-11 items-center text-small font-semibold text-gold-light hover:underline">Hammasi</Link>;
 
+function Queues({ pending }: { pending: Pending }) {
+  const waiting = QUEUES.filter(({ key }) => pending[key] > 0);
+  if (waiting.length === 0) return null;
+  return (
+    <ul className="mt-4 flex flex-wrap gap-2.5">
+      {waiting.map(({ key, label, href }) => (
+        <li key={key}>
+          <Link href={href} className="inline-flex min-h-11 items-center gap-2.5 rounded-md border border-line bg-card px-3.5 transition-colors hover:border-gold/60">
+            {label}<strong className="num text-gold-light">{pending[key]}</strong>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function AdminDashboard() {
-  const applications = useDemo((state) => state.applications);
-  const approvals = useDemo((state) => state.approvals);
-  const claims = useDemo((state) => state.claims);
-  const ustas = useDemo((state) => state.ustas);
-  const orders = useDemo((state) => state.orders);
+  const dashboard = $api.useQuery("get", "/api/v1/staff/dashboard");
+  const orders = $api.useQuery("get", "/api/v1/staff/orders", { params: { query: { ordering: "-created_at", limit: 5 } } });
 
   return (
     <>
-      <PageHeader title="Bosh panel" subtitle={<span className="num">{formatDate(DEMO_NOW)}</span>} />
-      <div className="grid gap-4 sm:grid-cols-3 lg:gap-6">
-        <StatCard icon={FileText} label="Yangi arizalar" value={String(applications.filter((item) => item.status === "new").length)} href="/admin/invoice" />
-        <StatCard icon={BadgePercent} label="Cashback tasdig'i" value={String(approvals.filter((item) => item.status === "waiting").length)} href="/admin/cashback" />
-        <StatCard icon={Gift} label="Sovg'a so'rovlari" value={String(claims.filter((item) => item.status === "requested").length)} href="/admin/sovgalar" />
-      </div>
-      <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-[1.35fr_1fr]">
-        <SalesChart data={monthlySales} year={salesYear} />
-        <Card title="Oyning eng faol ustalari" action={allLink("/admin/reyting")} flush>
-          <DataTable caption="Oyning eng faol ustalari" columns={TOP_COLUMNS} rows={rankUstas(ustas, CURRENT_MONTH).slice(0, 5)} rowKey={({ usta }) => usta.id} footer={false} />
-        </Card>
-      </div>
+      <PageHeader title="Bosh panel" subtitle={<span className="num">{formatDate(new Date().toISOString())}</span>} />
+      <QueryView query={dashboard}>
+        {({ pending, sales_by_month: sales, top_ustas: ustas }) => (
+          <>
+            <div className="grid gap-4 sm:grid-cols-3 lg:gap-6">
+              <StatCard icon={FileText} label="Yangi arizalar" value={formatNumber(pending.applications)} href="/admin/invoice" />
+              <StatCard icon={BadgePercent} label="Cashback tasdig'i" value={formatNumber(pending.cashbacks)} href="/admin/cashback" />
+              <StatCard icon={Gift} label="Sovg'a so'rovlari" value={formatNumber(pending.gift_claims)} href="/admin/sovgalar" />
+            </div>
+            <Queues pending={pending} />
+            <div className="mt-4 grid gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-[1.35fr_1fr]">
+              <SalesChart data={sales} />
+              <Card title="Oyning eng faol ustalari" action={allLink("/admin/reyting")} flush>
+                <DataTable caption="Oyning eng faol ustalari" columns={TOP_COLUMNS} rows={ustas} rowKey={(usta) => usta.usta_id} footer={false} emptyTitle="Bu oyda hali savdo yo'q" emptyText="Zakaz bajarilgach, usta shu yerda ko'rinadi." />
+              </Card>
+            </div>
+          </>
+        )}
+      </QueryView>
       <Card title="So'nggi zakazlar" action={allLink("/admin/zakazlar")} className="mt-4 lg:mt-6" flush>
-        <DataTable caption="So'nggi zakazlar" columns={ORDER_COLUMNS} rows={orders.slice(0, 5)} rowKey={(order) => order.id} footer={false} />
+        <QueryView query={orders} skeleton={<ListSkeleton />}>
+          {({ items }) => <DataTable caption="So'nggi zakazlar" columns={ORDER_COLUMNS} rows={items} rowKey={(order) => order.id} footer={false} emptyTitle="Hali zakaz yo'q" emptyText="Zakazlar bo'limida birinchi zakazni yarating." />}
+        </QueryView>
       </Card>
     </>
   );

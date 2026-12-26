@@ -6,27 +6,35 @@ import { UstaHeader } from "@/components/layout/usta-header";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/field";
-import { redeemPromo } from "@/lib/demo/actions";
-import type { Promocode } from "@/lib/domain/types";
+import { api, unwrap } from "@/lib/api/client";
+import { useIdempotent } from "@/lib/api/idempotency";
+import { $api } from "@/lib/api/query";
+import type { RedeemResult } from "@/lib/api/types";
 import { formatNumber, formatRate } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { useForm } from "@/lib/use-form";
 
-function resultText(promo: Promocode) {
-  if (promo.type === "coin") return `Hamyoningizga ${formatNumber(promo.value)} coin tushdi.`;
-  if (promo.type === "spin") return `Ruletkada ${promo.value} ta qo'shimcha spin ochildi.`;
-  return `Keyingi bitta zakazga +${formatRate(promo.value)} cashback qo'shiladi.`;
+const MIN_CODE = 7;
+
+function resultText({ type, value }: RedeemResult) {
+  if (type === "coin") return `Hamyoningizga ${formatNumber(value)} coin tushdi.`;
+  if (type === "spin") return `Ruletkada ${value} ta qo'shimcha spin ochildi.`;
+  return `Keyingi bitta zakazga +${formatRate(value)} cashback qo'shiladi.`;
 }
 
 export function PromoRedeem() {
   const { values, errors, set, handle } = useForm({ code: "" }, ({ code }): { code?: string } =>
-    code.trim().length < 7 ? { code: "Kodni to'liq kiriting" } : {});
-  const [redeemed, setRedeemed] = useState<Promocode | null>(null);
+    code.trim().length < MIN_CODE ? { code: "Kodni to'liq kiriting" } : {});
+  const { data: boost } = $api.useQuery("get", "/api/v1/usta/promocodes/active");
+  const [redeemed, setRedeemed] = useState<{ code: string; result: RedeemResult } | null>(null);
   const { run, pending } = useAction();
+  const send = useIdempotent();
 
-  const submit = handle(({ code }) => run(async () => {
+  const submit = handle(({ code: typed }) => run(async () => {
+    const code = typed.trim().toUpperCase();
     setRedeemed(null);
-    setRedeemed(await redeemPromo(code));
+    const result = await send((header) => unwrap(api.POST("/api/v1/usta/promocodes/redeem", { params: { header }, body: { code } })));
+    setRedeemed({ code, result });
     set("code", "");
   }));
 
@@ -43,9 +51,12 @@ export function PromoRedeem() {
         {redeemed && (
           <div role="status" className="animate-rise rounded-lg border border-gold/50 bg-gold/10 p-5">
             <p className="font-bold text-gold-light">{redeemed.code} qabul qilindi</p>
-            <p className="mt-1">{resultText(redeemed)}</p>
-            {redeemed.type === "spin" && <ButtonLink href="/kabinet/ruletka" className="mt-4">Ruletkaga o'tish</ButtonLink>}
+            <p className="mt-1">{resultText(redeemed.result)}</p>
+            {redeemed.result.type === "spin" && <ButtonLink href="/kabinet/ruletka" className="mt-4">Ruletkaga o'tish</ButtonLink>}
           </div>
+        )}
+        {boost && boost.rate_boost_bps > 0 && !redeemed && (
+          <p className="rounded-lg border border-line bg-card p-4">Faol promokod: keyingi zakazingizga <strong className="text-gold-light">+{formatRate(boost.rate_boost_bps)}</strong> cashback qo'shiladi.</p>
         )}
         <p className="text-small text-muted">Kodlar IRONEX Telegram kanalida va aksiyalarda beriladi. Bitta kod odatda bir marta ishlaydi.</p>
       </div>

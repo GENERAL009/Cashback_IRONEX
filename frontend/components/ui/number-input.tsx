@@ -1,6 +1,6 @@
 "use client";
 
-import { type ComponentProps, useState } from "react";
+import { type ChangeEvent, type ComponentProps, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import { Input } from "./field";
@@ -49,35 +49,90 @@ export function NumberCell({ label, value, onChange, invalid, className = "text-
   );
 }
 
-const rateText = (bps: number | null) => (bps === null ? "" : String(bps / 100).replace(".", ","));
+const decimalText = (value: number | null) => (value === null ? "" : String(value).replace(".", ","));
 
-function parseRate(text: string) {
+function parseDecimal(text: string) {
   const value = Number.parseFloat(text.replace(",", "."));
-  return Number.isNaN(value) ? null : Math.round(value * 100);
+  return Number.isNaN(value) ? null : value;
 }
 
-/** Foiz katagi: "2,5" yoziladi, 250 bazis punkt saqlanadi */
-export function RateCell({ label, value, onChange, invalid, className = "text-right", ...props }: CellProps & NumberProps) {
-  // Yozish paytida "2," kabi oraliq matn yo'qolib qolmasin
+/** O'nlik son matni. Yozish paytida "2," kabi oraliq matn yo'qolmaydi. */
+function useDecimalText({ value, onChange }: NumberProps) {
   const [draft, setDraft] = useState<string | null>(null);
+  return {
+    inputMode: "decimal" as const,
+    value: draft ?? decimalText(value),
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      const text = event.target.value.replace(/[^\d.,]/g, "").replace(".", ",").slice(0, 7);
+      setDraft(text);
+      onChange(parseDecimal(text));
+    },
+    onBlur: () => setDraft(null),
+  };
+}
+
+type DecimalProps = Omit<ComponentProps<typeof Input>, keyof NumberProps | "min" | "max"> & {
+  value: number; onChange: (value: number) => void; min: number; max: number;
+};
+
+/** Metrdagi o'lcham: "1,07". Yozilayotganda chegaradan chiqqan son e'tiborsiz qoladi, hisob buzilmaydi. */
+export function DecimalInput({ value, onChange, min, max, ...props }: DecimalProps) {
+  const [typed, setTyped] = useState<number | null>(value);
+  const isInside = (number: number | null) => number !== null && number >= min && number <= max;
+  const text = useDecimalText({
+    value,
+    onChange: (next) => {
+      setTyped(next);
+      if (next !== null && isInside(next)) onChange(next);
+    },
+  });
+  return (
+    <Input
+      autoComplete="off"
+      {...props}
+      {...text}
+      className="num"
+      onFocus={() => setTyped(value)}
+      onBlur={() => {
+        if (typed !== null && !isInside(typed)) onChange(Math.min(Math.max(typed, min), max));
+        text.onBlur();
+      }}
+    />
+  );
+}
+
+/** Bo'sh qoldirsa bo'ladigan o'lcham. Bo'sh yoki nol: null */
+export function OptionalDecimalInput({ value, onChange, max, ...props }: Omit<ComponentProps<typeof Input>, keyof NumberProps | "max"> & NumberProps & { max: number }) {
+  const text = useDecimalText({ value, onChange: (next) => onChange(next ? Math.min(next, max) : null) });
+  return <Input autoComplete="off" {...props} {...text} className="num" />;
+}
+
+/** Foiz: "2,5" yoziladi, 250 bazis punkt saqlanadi */
+function useRateText({ value, onChange }: NumberProps) {
+  return useDecimalText({
+    value: value === null ? null : value / 100,
+    onChange: (next) => onChange(next === null ? null : Math.round(next * 100)),
+  });
+}
+
+export function RateCell({ label, value, onChange, invalid, className = "text-right", ...props }: CellProps & NumberProps) {
+  const text = useRateText({ value, onChange });
   return (
     <span className="relative block">
       <input
         type="text"
-        inputMode="decimal"
         aria-label={label}
         aria-invalid={invalid || undefined}
         {...props}
+        {...text}
         className={cn(CELL, "pr-6.5", invalid ? "border-error" : "border-line", className)}
-        value={draft ?? rateText(value)}
-        onChange={(event) => {
-          const text = event.target.value.replace(/[^\d.,]/g, "").replace(".", ",").slice(0, 5);
-          setDraft(text);
-          onChange(parseRate(text));
-        }}
-        onBlur={() => setDraft(null)}
       />
       <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-small text-muted" aria-hidden>%</span>
     </span>
   );
+}
+
+export function RateInput({ label, value, onChange, ...props }: Omit<ComponentProps<typeof Input>, keyof NumberProps> & NumberProps) {
+  const text = useRateText({ value, onChange });
+  return <Input label={`${label}, %`} autoComplete="off" {...props} {...text} className="num" />;
 }

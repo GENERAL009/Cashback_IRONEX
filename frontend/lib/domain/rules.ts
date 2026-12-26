@@ -1,36 +1,20 @@
 /**
- * Ekranda ko'rsatish uchun hisob-kitoblar. Haqiqiy hisobni server bajaradi,
+ * Ekranda oldindan ko'rsatish uchun hisob-kitoblar. Haqiqiy hisobni server bajaradi,
  * qoidalar bir xil: docs/02-biznes-qoidalar.md va backend/modules/loyalty/rules.py.
  */
-import type { Level, LevelKey, Order, OrderStatus, ProductKey, RouletteConfig, RouletteSegment } from "./types";
+import type { OrderStatus, PrizeType, UstaMe } from "@/lib/api/types";
 
-export const MAX_RATE_BPS = 1000;
 export const SOM_PER_BALL = 10_000;
+/** Ruletka ehtimollari shu yig'indiga teng bo'ladi: 100% */
+export const FULL_WEIGHT = 10_000;
 
 export function coinsFor(amount: number, rateBps: number) {
   return Math.floor((amount * rateBps) / 10_000);
 }
 
-export function rateFor(level: Level, product?: ProductKey) {
-  const rate = (product && level.productRates[product]) ?? level.rateBps;
-  return Math.min(rate, MAX_RATE_BPS);
-}
-
-export function findLevel(levels: Level[], key: LevelKey) {
-  const level = levels.find((item) => item.key === key);
-  if (!level) throw new Error(`Bosqich topilmadi: ${key}`);
-  return level;
-}
-
-export function levelProgress(levels: Level[], key: LevelKey, ball: number) {
-  const current = findLevel(levels, key);
-  const next = levels[levels.indexOf(current) + 1] ?? null;
-  return {
-    current,
-    next,
-    remaining: next ? Math.max(0, next.minBall - ball) : 0,
-    percent: next ? Math.min(100, Math.floor((ball / next.minBall) * 100)) : 100,
-  };
+/** Keyingi bosqich yo'lining necha foizi o'tilgan */
+export function levelPercent({ ball, next_level }: Pick<UstaMe, "ball" | "next_level">) {
+  return next_level ? Math.min(100, Math.floor((ball / next_level.min_ball) * 100)) : 100;
 }
 
 const ORDER_FLOW: Record<OrderStatus, OrderStatus[]> = {
@@ -39,48 +23,38 @@ const ORDER_FLOW: Record<OrderStatus, OrderStatus[]> = {
   in_production: ["completed", "cancelled"],
   completed: [],
   cancelled: [],
+  returned: [],
 };
 
-export function nextOrderStatuses(status: OrderStatus) {
-  return ORDER_FLOW[status];
+export const nextOrderStatuses = (status: OrderStatus) => ORDER_FLOW[status];
+
+type Prize = { prize_type: PrizeType; value: number; weight: number };
+
+/** Yutgan sektor raqami. Faqat adminkadagi sinov uchun: ustaning yutug'ini server tanlaydi. */
+export function pickPrize(prizes: Prize[]) {
+  let point = Math.random() * prizes.reduce((sum, { weight }) => sum + weight, 0);
+  return Math.max(0, prizes.findIndex(({ weight }) => (point -= weight) < 0));
 }
 
-export function orderCoins(order: Order) {
-  return order.status === "cancelled" ? 0 : coinsFor(order.amount, order.rateBps);
+/** 1 spinning o'rtacha narxi, so'mda. "Yana spin" qayta aylantirish sifatida hisobga olinadi (docs 2.10). */
+export function averageSpinCost(prizes: Prize[]) {
+  const sum = (kind: (type: PrizeType) => boolean) =>
+    prizes.reduce((total, { prize_type, value, weight }) => total + (kind(prize_type) ? value * weight : 0), 0);
+  const again = sum((type) => type === "spin");
+  return again < FULL_WEIGHT ? Math.round(sum((type) => type !== "spin") / (FULL_WEIGHT - again)) : 0;
 }
 
-export function totalProbability(config: RouletteConfig) {
-  return config.segments.reduce((sum, segment) => sum + segment.probability, 0);
-}
-
-/** Ehtimol bo'yicha sektor tanlaydi. Qoldig'i tugagan sovrin qatnashmaydi. */
-export function pickSegment(segments: RouletteSegment[]) {
-  const available = segments.filter((segment) => segment.remaining !== 0);
-  let point = Math.random() * available.reduce((sum, segment) => sum + segment.probability, 0);
-  return available.find((segment) => (point -= segment.probability) < 0) ?? available[0];
-}
-
-/** 1 spinning o'rtacha narxi. "Yana spin" qayta aylantirish sifatida hisobga olinadi (docs 2.10). */
-export function averageSpinCost(config: RouletteConfig) {
-  const cost = config.segments.reduce(
-    (sum, segment) => sum + (segment.prize === "spin" ? 0 : (segment.value * segment.probability) / 100),
-    0,
-  );
-  const again = config.segments
-    .filter((segment) => segment.prize === "spin")
-    .reduce((sum, segment) => sum + segment.probability / 100, 0);
-  return again < 1 ? Math.round(cost / (1 - again)) : 0;
-}
+export type LevelRates = { name: string; min_ball: number; rate_bps: number | null; category_rates: Record<string, number | null> };
 
 /** Bosqichlar jadvalidagi birinchi xato yoki null */
-export function validateLevels(levels: Level[]) {
+export function validateLevels(levels: LevelRates[], maxRateBps: number) {
   for (const [index, level] of levels.entries()) {
-    if (index > 0 && level.minBall <= levels[index - 1].minBall) {
+    if (index > 0 && level.min_ball <= levels[index - 1].min_ball) {
       return `${level.name}: kerakli ball ${levels[index - 1].name} dan katta bo'lsin`;
     }
-    const rates = [level.rateBps, ...Object.values(level.productRates)];
-    if (rates.some((rate) => rate !== null && (rate < 0 || rate > MAX_RATE_BPS || !Number.isFinite(rate)))) {
-      return `${level.name}: foiz 0 dan ${MAX_RATE_BPS / 100}% gacha bo'lsin`;
+    if (level.rate_bps === null) return `${level.name}: asosiy foizni kiriting`;
+    if ([level.rate_bps, ...Object.values(level.category_rates)].some((rate) => rate !== null && rate > maxRateBps)) {
+      return `${level.name}: foiz ${maxRateBps / 100}% dan oshmasin`;
     }
   }
   return null;

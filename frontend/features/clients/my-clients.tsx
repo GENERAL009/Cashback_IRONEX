@@ -1,31 +1,30 @@
 "use client";
 
+import { keepPreviousData } from "@tanstack/react-query";
 import { UsersRound } from "lucide-react";
 import { useState } from "react";
 import { UstaHeader } from "@/components/layout/usta-header";
 import { Card } from "@/components/ui/card";
-import { FilterSelect } from "@/components/ui/filter-select";
+import { CompactSelect } from "@/components/ui/compact-select";
 import { SearchBar } from "@/components/ui/search-bar";
+import { ServerList } from "@/components/ui/server-list";
 import { EmptyState } from "@/components/ui/states";
-import { CLIENT_STATUS } from "@/lib/domain/labels";
+import { $api } from "@/lib/api/query";
+import type { Lead, LeadStatus } from "@/lib/api/types";
+import { LEAD_STATUS, optionsOf } from "@/lib/domain/labels";
+import { useList } from "@/lib/use-list";
 import { ClientDetails } from "./client-details";
 import { NewClientButton } from "./client-form";
 import { ClientRow } from "./client-row";
-import { useMyClients } from "./use-my-clients";
 
-const STATUS_OPTIONS = Object.entries(CLIENT_STATUS).map(([value, { text }]) => ({ value, label: text }));
+const STATUS_OPTIONS = optionsOf(LEAD_STATUS);
 
 export function MyClients() {
-  const all = useMyClients();
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
-
-  const text = query.trim().toLowerCase();
-  const digits = query.replace(/\D/g, "");
-  const visible = all.filter(({ client }) =>
-    (!status || client.status === status) &&
-    (!text || client.name.toLowerCase().includes(text) || (digits.length > 2 && client.phone.includes(digits))));
+  const [status, setStatus] = useState<LeadStatus | "">("");
+  const [opened, setOpened] = useState<Lead | null>(null);
+  const { state, params } = useList({ filters: { status } });
+  const query = $api.useQuery("get", "/api/v1/usta/leads", { params: { query: params } }, { placeholderData: keepPreviousData });
+  const filtered = Boolean(status || state.search);
 
   return (
     <>
@@ -33,20 +32,26 @@ export function MyClients() {
       <div className="space-y-4 pt-1">
         <NewClientButton label="Yangi mijoz" className="w-full sm:w-auto" />
         <div className="flex flex-wrap gap-3">
-          <SearchBar label="Ism yoki telefon" value={query} onChange={setQuery} />
-          <FilterSelect label="Holat" allLabel="Barcha holatlar" options={STATUS_OPTIONS} value={status} onChange={setStatus} />
+          <SearchBar label="Ism yoki telefon" value={state.search} onChange={state.setSearch} />
+          <CompactSelect label="Holat" emptyLabel="Barcha holatlar" options={STATUS_OPTIONS} value={status} onChange={setStatus} />
         </div>
         <Card flush>
-          {visible.length ? (
-            <ul className="divide-y divide-line">
-              {visible.map(({ client, coins }) => (
-                <li key={client.id}><ClientRow client={client} coins={coins} onOpen={() => setOpenId(client.id)} /></li>
-              ))}
-            </ul>
-          ) : <EmptyState icon={UsersRound} title="Mijoz topilmadi" text="Qidiruvni o'zgartiring yoki yangi mijoz yozdiring." />}
+          <ServerList
+            query={query}
+            list={state}
+            empty={filtered
+              ? <EmptyState icon={UsersRound} title="Mijoz topilmadi" text="Qidiruv yoki filtrni o'zgartirib ko'ring." />
+              : <EmptyState icon={UsersRound} title="Hali mijoz yo'q" text="Birinchi mijozingizni yozdiring, zakazi bajarilsa cashback olasiz." />}
+          >
+            {(leads) => (
+              <ul className="divide-y divide-line">
+                {leads.map((lead) => <li key={lead.id}><ClientRow lead={lead} onOpen={() => setOpened(lead)} /></li>)}
+              </ul>
+            )}
+          </ServerList>
         </Card>
       </div>
-      <ClientDetails item={all.find(({ client }) => client.id === openId)} onClose={() => setOpenId(null)} />
+      {opened && <ClientDetails lead={opened} onClose={() => setOpened(null)} />}
     </>
   );
 }

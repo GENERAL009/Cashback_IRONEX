@@ -1,6 +1,7 @@
 from django.db import transaction
 
 from modules.audit.services import record
+from modules.core.db import unique_or
 from modules.core.errors import AppError
 
 from .models import MediaAsset, ProductCategory
@@ -38,9 +39,8 @@ def save_category(*, actor, category: ProductCategory | None, changes: dict) -> 
     before = None if created else {"code": category.code, "name": category.name}
     for field, value in changes.items():
         setattr(category, field, value)
-    if ProductCategory.objects.filter(code=category.code).exclude(pk=category.pk).exists():
-        raise AppError("category_exists", "Bu kodli mahsulot turi bor")
-    category.save()
+    with unique_or("category_exists", "Bu kodli mahsulot turi bor"):
+        category.save()
     after = {"code": category.code, "name": category.name}
     action = "category.created" if created else "category.updated"
     record(actor=actor, action=action, obj=category, before=before, after=after)

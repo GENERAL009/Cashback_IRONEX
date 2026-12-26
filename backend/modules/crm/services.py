@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from modules.audit.services import record
 from modules.core import ratelimit
+from modules.core.db import unique_or
 from modules.core.errors import AppError
 from modules.core.request import client_ip
 from modules.core.services import get_setting
@@ -63,10 +64,9 @@ def _new_referral_code(first_name: str) -> str:
 @transaction.atomic
 def create_usta(*, phone: str, application_id: UUID | None = None, **profile) -> Usta:
     """Foydalanuvchi, profil va bo'sh hamyon birga yaratiladi (docs 3.3)."""
-    if User.objects.filter(phone=phone).exists():
-        raise AppError("phone_exists", "Bu telefon bilan foydalanuvchi bor")
     full_name = f"{profile['first_name']} {profile['last_name']}"
-    user = User.objects.create_user(phone, role=User.Role.USTA, full_name=full_name)
+    with unique_or("phone_exists", "Bu telefon bilan foydalanuvchi bor"):
+        user = User.objects.create_user(phone, role=User.Role.USTA, full_name=full_name)
     level = loyalty.first_level()
     usta = Usta.objects.create(
         user=user,
@@ -200,7 +200,7 @@ def create_lead(
     *, usta: Usta, phone: str, full_name: str, note: str = "", category_id: UUID | None = None
 ) -> Lead:
     # Raqamlarni birma-bir kiritib, kim mijoz ekanini tekshirib chiqishga qarshi
-    ratelimit.hit(f"lead:{usta.pk}", 30, 3600)
+    ratelimit.hit(f"lead:{usta.pk}", 30, 3600, strict=False)
     category_model = Lead._meta.get_field("category").related_model
     if category_id and not category_model.objects.filter(pk=category_id).exists():
         raise AppError("category_not_found", "Mahsulot turi topilmadi", 404)
@@ -220,8 +220,8 @@ def create_public_lead(*, phone: str, full_name: str, note: str, context: dict) 
 
     U avval biror ustaga biriktirilgan bo'lsa, zakaz baribir o'sha ustaga yoziladi.
     """
-    ratelimit.hit(f"public-lead-ip:{client_ip()}", 30, 3600)
-    ratelimit.hit(f"public-lead-phone:{phone}", 5, 3600)
+    ratelimit.hit(f"public-lead-ip:{client_ip()}", 30, 3600, strict=False)
+    ratelimit.hit(f"public-lead-phone:{phone}", 5, 3600, strict=False)
     client, _ = Client.objects.get_or_create(phone=phone, defaults={"full_name": full_name})
     lead = Lead.objects.create(
         client=client, source=Lead.Source.CONFIGURATOR_3D, note=note, context=context

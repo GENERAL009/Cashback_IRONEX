@@ -6,30 +6,32 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { UstaHeader } from "@/components/layout/usta-header";
 import { Card } from "@/components/ui/card";
+import { QueryView } from "@/components/ui/query-view";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs } from "@/components/ui/tabs";
-import { ME_ID } from "@/lib/demo/data";
-import { useDemo } from "@/lib/demo/store";
+import { useMe } from "@/lib/api/query";
+import type { Claim } from "@/lib/api/types";
 import { CLAIM_STATUS } from "@/lib/domain/labels";
 import { formatDate } from "@/lib/format";
 import { CoinShop } from "./coin-shop";
 import { LevelGifts } from "./level-gifts";
+import { useClaims } from "./use-claims";
 
-function MyClaims() {
-  const claims = useDemo((state) => state.claims).filter((claim) => claim.ustaId === ME_ID);
-  const gifts = useDemo((state) => state.gifts);
-  if (claims.length === 0) return null;
+/** So'ralmagan bosqich sovg'asi yuqoridagi ro'yxatda "Olish" tugmasi bilan turadi, bu yerda takrorlanmaydi */
+function MyClaims({ claims }: { claims: Claim[] }) {
+  const mine = claims.filter((claim) => claim.source !== "level" || claim.status !== "unlocked");
+  if (mine.length === 0) return null;
   return (
     <Card title="Sovg'alarim" className="mt-6" flush>
       <ul className="divide-y divide-line">
-        {claims.map((claim) => (
+        {mine.map((claim) => (
           <li key={claim.id}>
             <Link href={`/kabinet/sovgalar/${claim.id}`} className="flex min-h-16 items-center gap-3 px-4 py-2 hover:bg-surface sm:px-5">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{gifts.find((gift) => gift.id === claim.giftId)?.name ?? "Sovg'a"}</span>
-                <span className="num text-small text-muted">{formatDate(claim.createdAt)}</span>
+                <span className="block truncate font-medium">{claim.gift_name}</span>
+                <span className="num text-small text-muted">{formatDate(claim.requested_at ?? claim.created_at)}</span>
               </span>
-              <StatusBadge tone={CLAIM_STATUS[claim.status].tone}>{CLAIM_STATUS[claim.status].text}</StatusBadge>
+              <StatusBadge {...CLAIM_STATUS[claim.status]} />
               <ChevronRight className="size-4.5 text-muted" aria-hidden />
             </Link>
           </li>
@@ -43,6 +45,8 @@ type Tab = "levels" | "shop";
 
 export function Gifts({ initialTab }: { initialTab: Tab }) {
   const [tab, setTab] = useState(initialTab);
+  const me = useMe();
+  const claims = useClaims();
   const router = useRouter();
   return (
     <>
@@ -56,9 +60,11 @@ export function Gifts({ initialTab }: { initialTab: Tab }) {
         }}
         tabs={[{ key: "levels", label: "Bosqich sovg'alari" }, { key: "shop", label: "Coin do'koni" }]}
       >
-        {tab === "levels" ? <LevelGifts /> : <CoinShop />}
+        <QueryView query={me}>
+          {(data) => tab === "levels" ? <LevelGifts me={data} claims={claims} /> : <CoinShop balance={data.coin_balance} />}
+        </QueryView>
       </Tabs>
-      <MyClaims />
+      <MyClaims claims={claims} />
     </>
   );
 }

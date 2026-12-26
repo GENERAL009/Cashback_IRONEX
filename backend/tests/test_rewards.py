@@ -2,7 +2,7 @@ import threading
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import connection
+from django.db import connection, transaction
 
 from modules.loyalty.models import Level, Wallet
 from modules.loyalty.services import post_coins
@@ -10,7 +10,7 @@ from modules.notifications.models import Notification
 from modules.notifications.services import dispatch_next
 from modules.rewards.models import Gift, GiftClaim, LevelGift
 from modules.rewards.services import level_gift_unlocker
-from tests.conftest import Api
+from tests.conftest import Api, run_together
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 32
 
@@ -186,24 +186,6 @@ def test_same_key_in_parallel_buys_once(usta, seeded):
     assert balance(usta) == 900
 
 
-def run_together(actions):
-    barrier, results = threading.Barrier(len(actions)), []
-
-    def run(action):
-        try:
-            barrier.wait()
-            results.append(action().status_code)
-        finally:
-            connection.close()
-
-    threads = [threading.Thread(target=run, args=(action,)) for action in actions]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-    return results
-
-
 def test_delete_gift(admin_api, operator_api):
     unused = Gift.objects.create(name="Etik", stock=1)
     assert operator_api.client.delete(f"/api/v1/staff/gifts/{unused.pk}").status_code == 403
@@ -301,3 +283,58 @@ def test_login_code_is_not_in_inbox(usta, usta_api):
     Api().post("/auth/otp/request", {"phone": usta.user.phone})
     assert usta_api.get("/usta/notifications")["count"] == 0
     assert Notification.objects.get().text == ""
+
+
+def test_open_claims_filter(usta, operator_api, seeded):
+    gift = Gift.objects.create(name="Etik", stock=1)
+    for status in GiftClaim.Status.values:
+        GiftClaim.objects.create(usta=usta, gift=gift, source="shop", status=status)
+
+    def statuses(query):
+        items = operator_api.get(f"/staff/gift-claims?{query}")["items"]
+        return sorted(item["status"] for item in items)
+
+    assert statuses("status=open") == ["approved", "ready", "requested"]
+    assert statuses("status=approved") == ["approved"]
+    assert len(statuses("")) == len(GiftClaim.Status.values)
+    error = operator_api.get("/staff/gift-claims?status=yopiq", status=422)["error"]
+    assert error["code"] == "validation_error"
+    assert "status" in str(error["fields"])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_gifts_are_locked_in_one_order(usta):
+    """Bosqichdan tushganda sovg'alar pk tartibida qulflanadi, aks holda ikki usta deadlock bo'ladi.
+
+    Birinchi sovg'a band, demak amal kutib turibdi. Shu payt ikkinchisi bo'sh bo'lishi kerak.
+    """
+    gifts = [Gift.objects.create(name=name, stock=1, reserved=1) for name in ("Etik", "Pech")]
+    level_ids = [level.pk for level in Level.objects.exclude(position=1)[:2]]
+    # Muqobil berilgani uchun so'rovlar tartibi sovg'alar tartibiga teskari
+    for level_id, gift, given in zip(level_ids, gifts, reversed(gifts), strict=True):
+        GiftClaim.objects.create(
+            usta=usta,
+            gift=gift,
+            substitute=given,
+            source="level",
+            source_id=level_id,
+            status="approved",
+            is_reserved=True,
+        )
+
+    def revoke():
+        with transaction.atomic():
+            level_gift_unlocker.revoke(usta.pk, level_ids)
+        connection.close()
+
+    thread = threading.Thread(target=revoke)
+    with transaction.atomic(), connection.cursor() as cursor:
+        Gift.objects.select_for_update().get(pk=gifts[0].pk)
+        thread.start()
+        waiting = 0
+        while not waiting:
+            cursor.execute("SELECT count(*) FROM pg_locks WHERE NOT granted")
+            [waiting] = cursor.fetchone()
+        Gift.objects.select_for_update(nowait=True).get(pk=gifts[1].pk)
+    thread.join()
+    assert [gift.reserved for gift in Gift.objects.all()] == [0, 0]

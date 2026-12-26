@@ -24,9 +24,9 @@ Bo'sh bazaga namuna ma'lumot o'zi yoziladi: 22 usta, bir yillik zakazlar, arizal
 |---|---|---|
 | Admin | `+998900000000` | `ironex-admin` |
 | Operator | `+998900000002` | `ironex-admin` |
-| Usta (Jasur Karimov) | `+998901234567` | Kod kirish sahifasining o'zida ko'rinadi |
+| Usta (Jasur Karimov) | `+998901234567` | Telefon raqam bilan kiriladi, kod sahifaning o'zida ko'rinadi |
 
-SMS provayder hali ulanmagan. Lokal muhitda kod `/auth/otp/request` javobidagi `dev_code` maydonida keladi va worker logiga ham yoziladi. Serverda (`DEBUG=False`) u bo'sh.
+Haqiqiy usta Telegram orqali kiradi ([pastda](#telegram-bot)), SMS kerak emas. Lokal muhitda kod `/auth/otp/request` javobidagi `dev_code` maydonida keladi va worker logiga ham yoziladi. Serverda (`DEBUG=False`) u bo'sh.
 
 Namuna kerak bo'lmasa, birinchi ishga tushirishdan oldin `.env` ga `DEMO_DATA=False` yoziladi. Namuna faqat usta va zakaz yo'q bazaga yoziladi. Bazani o'chirib, namunani yangidan olish (lokal ma'lumotning hammasi o'chadi):
 
@@ -107,6 +107,10 @@ docker compose down                                     to'xtatish, ma'lumot saq
 ## Telegram bot
 
 `.env` dagi `TELEGRAM_BOT_TOKEN` ga BotFather bergan token yoziladi va `docker compose up -d` qayta ishga tushiriladi. Bot nomini tizim o'zi aniqlaydi. Token bo'lmasa, arizalar telefon yo'li bilan qabul qilinadi.
+
+Usta bot orqali kiradi: saytda "Telegram orqali kirish", botda "Raqamni yuborish", keyin "Kabinetga kirish". O'zingiz sinab ko'rish uchun saytda o'z raqamingiz bilan ariza qoldiring, uni botda tasdiqlang va adminkada "Invoice" bo'limida qabul qiling.
+
+Botdagi havola `SITE_URL` dan yasaladi. Lokal muhitda u `http://127.0.0.1:8080`, shuning uchun tugma faqat sayt ishlayotgan kompyuterdagi Telegramda ochiladi. Telegram telefonda bo'lsa, saytda telefon raqam bilan kiring, kod botga keladi. Serverda `SITE_URL` ga saytning https manzili yoziladi.
 
 ## Hozircha yo'q
 

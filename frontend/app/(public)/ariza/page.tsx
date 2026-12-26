@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Usta arizasi" };
 
 export default function Page() {
   return (
-    <FormPage demo title="Usta arizasi" text="Ma'lumotlaringizni kiriting, operator tekshirib kabinetingizni ochadi." back="/">
+    <FormPage title="Usta arizasi" text="Ma'lumotlaringizni kiriting, operator tekshirib kabinetingizni ochadi." back="/">
       <ApplicationForm />
     </FormPage>
   );

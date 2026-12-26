@@ -1,0 +1,134 @@
+# Vaqtinchalik demo: sayt parol ortida, vaqtinchalik HTTPS havola orqali ochiladi.
+# Lokal muhitdan (compose.yaml) alohida: o'z bazasi bor, kod o'zgarsa --build bilan yangilanadi.
+# Ishga tushirish: docker compose -f compose.demo.yaml --env-file .env.demo up -d --build
+name: ironex-demo
+
+x-backend: &backend
+  image: ironex-demo-backend
+  restart: unless-stopped
+  volumes:
+    - media:/app/media
+  environment:
+    # Namuna ma'lumot va usta kirish kodi faqat DEBUG da ishlaydi.
+    # Shu sabab butun sayt Caddy dagi umumiy parol bilan yopilgan, uni olib tashlamang.
+    DEBUG: "True"
+    SECRET_KEY: ${SECRET_KEY:?.env.demo kerak}
+    ALLOWED_HOSTS: localhost,127.0.0.1,api,.trycloudflare.com
+    CSRF_TRUSTED_ORIGINS: https://*.trycloudflare.com,http://localhost:8090,http://127.0.0.1:8090
+    POSTGRES_HOST: db
+    POSTGRES_DB: ironex
+    POSTGRES_USER: ironex
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env.demo kerak}
+    CELERY_BROKER_URL: redis://redis:6379/0
+    CACHE_URL: redis://redis:6379/1
+    DEV_ADMIN_PHONE: "+998900000000"
+    DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:?.env.demo kerak}
+    DEMO_DATA: "True"
+    STAFF_TOTP_REQUIRED: "False"
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate --url http://proxy:80
+    restart: unless-stopped
+    depends_on:
+      - proxy
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # Parol ochiq holda faylda turmasin: Caddy ga hash beriladi
+    command: sh -c 'GATE_HASH="$$(caddy hash-password --plaintext "$$GATE_PASSWORD")" exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile'
+    environment:
+      GATE_PASSWORD: ${GATE_PASSWORD:?.env.demo kerak}
+    ports:
+      - "127.0.0.1:8090:80"
+    volumes:
+      - ./infra/Caddyfile.demo:/etc/caddy/Caddyfile:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.demo
+    image: ironex-demo-web
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:3000/"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+    depends_on:
+      api:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    command: python manage.py runserver --noreload 0.0.0.0:8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    <<: *backend
+    command: celery -A config worker --loglevel info --concurrency 2
+
+  beat:
+    <<: *backend
+    command: celery -A config beat --loglevel info --schedule /tmp/celerybeat-schedule
+
+  migrate:
+    <<: *backend
+    build: ./backend
+    restart: "no"
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed && python manage.py seed_demo --auto"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ironex
+      POSTGRES_USER: ironex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env.demo kerak}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ironex -d ironex"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  db-data:
+  redis-data:
+  media:

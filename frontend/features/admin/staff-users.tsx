@@ -1,102 +1,116 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { keepPreviousData } from "@tanstack/react-query";
+import { Ban, CircleCheck, KeyRound, PencilLine, Plus } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
-import { type Column, DataTable } from "@/components/ui/data-table";
-import { Input, PhoneInput, Select } from "@/components/ui/field";
-import { Modal } from "@/components/ui/modal";
+import { type Column, ServerTable } from "@/components/ui/data-table";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { PhoneLink } from "@/components/ui/phone-link";
+import { SearchBar } from "@/components/ui/search-bar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs } from "@/components/ui/tabs";
-import { addStaff, setStaffStatus } from "@/lib/demo/actions";
-import { useDemo } from "@/lib/demo/store";
-import { STAFF_ROLE, USTA_STATUS } from "@/lib/domain/labels";
-import type { AuditEntry, StaffUser } from "@/lib/domain/types";
+import { Toolbar } from "@/components/ui/toolbar";
+import { api } from "@/lib/api/client";
+import { $api } from "@/lib/api/query";
+import { useSession } from "@/lib/api/session";
+import type { StaffRole, StaffUser } from "@/lib/api/types";
+import { STAFF_ROLE, USER_STATUS } from "@/lib/domain/labels";
 import { formatDateTime } from "@/lib/format";
-import { toOptions } from "@/lib/search";
-import { useAction } from "@/lib/use-action";
-import { isPhone, PHONE_ERROR, useForm } from "@/lib/use-form";
+import { useList } from "@/lib/use-list";
+import { AuditLog } from "./audit-log";
+import { StaffFormModal } from "./staff-form";
 
-const EMPTY = { name: "", phone: "", role: "operator" as StaffUser["role"] };
+/** Tizim o'rnatilganda ochilgan birinchi adminning ismi bo'lmasligi mumkin */
+const nameOf = ({ full_name }: StaffUser) => full_name || "Ismsiz xodim";
 
-function validate({ name, phone }: typeof EMPTY) {
-  return {
-    ...(name.trim().length < 3 && { name: "Ism va familiyani kiriting" }),
-    ...(!isPhone(phone) && { phone: PHONE_ERROR }),
-  };
-}
+type Dialog = { kind: "edit" | "status" | "totp"; user: StaffUser };
 
-function StaffFormModal({ onClose }: { onClose: () => void }) {
-  const { values, errors, set, handle } = useForm(EMPTY, validate);
-  const { run, pending } = useAction();
-  const submit = handle(async (input) => {
-    if (await run(() => addStaff({ ...input, name: input.name.trim() }), "Xodim qo'shildi")) onClose();
-  });
+function StatusDialog({ user, onClose }: { user: StaffUser; onClose: () => void }) {
+  const blocking = user.status === "active";
   return (
-    <Modal open onClose={onClose} title="Yangi xodim" size="sm" footer={<><Button variant="ghost" onClick={onClose}>Bekor qilish</Button><Button loading={pending} onClick={() => submit()}>Qo'shish</Button></>}>
-      <form onSubmit={submit} noValidate className="space-y-4">
-        <Input label="Ism va familiya" value={values.name} error={errors.name} onChange={(event) => set("name", event.target.value)} />
-        <PhoneInput label="Telefon" value={values.phone} error={errors.phone} onChange={(phone) => set("phone", phone)} />
-        <Select label="Roli" options={toOptions(STAFF_ROLE)} value={values.role} hint={values.role === "admin" ? "Foiz, ruletka va promokodlarni o'zgartira oladi" : "Ariza, zakaz va sovg'alar bilan ishlaydi"} onChange={(event) => set("role", event.target.value as StaffUser["role"])} />
-        <button type="submit" hidden aria-hidden />
-      </form>
-    </Modal>
+    <ConfirmationDialog
+      open
+      onClose={onClose}
+      title={blocking ? "Xodimni bloklaysizmi?" : "Xodimni faollashtirasizmi?"}
+      description={blocking ? `${nameOf(user)} adminkaga kira olmaydi, ochiq sessiyalari yopiladi.` : `${nameOf(user)} yana adminkaga kira oladi.`}
+      confirmLabel={blocking ? "Bloklash" : "Faollashtirish"}
+      danger={blocking}
+      success={blocking ? "Xodim bloklandi" : "Xodim faollashtirildi"}
+      onConfirm={() => api.PATCH("/api/v1/staff/users/{user_id}", { params: { path: { user_id: user.id } }, body: { status: blocking ? "blocked" : "active" } })}
+    />
   );
 }
 
-const AUDIT_COLUMNS: Column<AuditEntry>[] = [
-  { key: "time", header: "Vaqt", sort: (entry) => entry.createdAt, cell: (entry) => <span className="num text-muted">{formatDateTime(entry.createdAt)}</span> },
-  { key: "actor", header: "Xodim", from: "sm", sort: (entry) => entry.actor, cell: (entry) => entry.actor },
-  { key: "action", header: "Amal", cell: (entry) => <span className="font-medium">{entry.action}</span> },
-  { key: "object", header: "Nima", from: "md", wrap: true, cell: (entry) => <span className="text-muted">{entry.object}</span> },
-];
+function TotpDialog({ user, onClose }: { user: StaffUser; onClose: () => void }) {
+  return (
+    <ConfirmationDialog
+      open
+      onClose={onClose}
+      title="Ikkinchi kodni o'chirasizmi?"
+      description={`${nameOf(user)} telefonini yo'qotgan bo'lsa kerak bo'ladi. U autentifikatorni qaytadan ulaydi.`}
+      confirmLabel="O'chirish"
+      danger
+      success="Ikkinchi kod o'chirildi"
+      onConfirm={() => api.POST("/api/v1/staff/users/{user_id}/reset-totp", { params: { path: { user_id: user.id } } })}
+    />
+  );
+}
 
 function StaffTable() {
-  const staff = useDemo((state) => state.staff);
-  const [changing, setChanging] = useState<StaffUser | null>(null);
-  const blocking = changing?.status === "active";
+  const { user: me } = useSession();
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const { state, params } = useList();
+  const query = $api.useQuery("get", "/api/v1/staff/users", { params: { query: params } }, { placeholderData: keepPreviousData });
+  const close = () => setDialog(null);
 
   const columns: Column<StaffUser>[] = [
-    { key: "name", header: "Xodim", sort: (user) => user.name, cell: (user) => <span className="flex items-center gap-3 font-medium"><Avatar name={user.name} className="size-9 text-small" />{user.name}</span> },
-    { key: "phone", header: "Telefon", from: "md", cell: (user) => <PhoneLink phone={user.phone} /> },
-    { key: "role", header: "Roli", from: "sm", sort: (user) => user.role, cell: (user) => STAFF_ROLE[user.role] },
-    { key: "status", header: "Holat", cell: (user) => <StatusBadge tone={USTA_STATUS[user.status].tone}>{USTA_STATUS[user.status].text}</StatusBadge> },
-    { key: "actions", header: "", align: "right", cell: (user) => <Button size="sm" variant={user.status === "active" ? "danger" : "secondary"} onClick={() => setChanging(user)}>{user.status === "active" ? "Bloklash" : "Faollashtirish"}</Button> },
+    { key: "name", header: "Xodim", cell: (user) => <span className="flex items-center gap-3 font-medium"><Avatar name={nameOf(user)} className="size-9 text-small" />{nameOf(user)}</span> },
+    { key: "phone", header: "Telefon", from: 700, cell: (user) => <PhoneLink phone={user.phone} /> },
+    { key: "role", header: "Roli", from: 590, cell: (user) => STAFF_ROLE[user.role as StaffRole] },
+    { key: "totp", header: "Ikkinchi kod", from: 760, cell: (user) => <span className={user.totp_enabled ? "text-success" : "text-muted"}>{user.totp_enabled ? "Yoqilgan" : "Yoqilmagan"}</span> },
+    { key: "login", header: "Oxirgi kirish", from: 960, cell: (user) => <span className="num text-muted">{user.last_login ? formatDateTime(user.last_login) : "Kirmagan"}</span> },
+    { key: "status", header: "Holat", cell: (user) => <StatusBadge {...USER_STATUS[user.status]} /> },
+    {
+      key: "actions", header: "", align: "right", cell: (user) => (
+        <DropdownMenu
+          label={`${nameOf(user)}: amallar`}
+          items={[
+            { label: "Tahrirlash", icon: PencilLine, onSelect: () => setDialog({ kind: "edit", user }) },
+            ...(user.totp_enabled ? [{ label: "Ikkinchi kodni o'chirish", icon: KeyRound, onSelect: () => setDialog({ kind: "totp", user }) }] : []),
+            // Admin o'zini bloklab, tizimdan chiqib qolmasin
+            ...(user.id === me?.id ? [] : [user.status === "active"
+              ? { label: "Bloklash", icon: Ban, danger: true, onSelect: () => setDialog({ kind: "status", user }) }
+              : { label: "Faollashtirish", icon: CircleCheck, onSelect: () => setDialog({ kind: "status", user }) }]),
+          ]}
+        />
+      ),
+    },
   ];
 
   return (
     <Card flush>
-      <DataTable caption="Xodimlar" columns={columns} rows={staff} rowKey={(user) => user.id} />
-      <ConfirmationDialog
-        open={changing !== null}
-        onClose={() => setChanging(null)}
-        title={blocking ? "Xodimni bloklaysizmi?" : "Xodimni faollashtirasizmi?"}
-        description={blocking ? `${changing?.name} adminkaga kira olmaydi, ochiq sessiyalari yopiladi.` : `${changing?.name} yana adminkaga kira oladi.`}
-        confirmLabel={blocking ? "Bloklash" : "Faollashtirish"}
-        danger={blocking}
-        success={blocking ? "Xodim bloklandi" : "Xodim faollashtirildi"}
-        onConfirm={() => setStaffStatus(changing!.id, blocking ? "blocked" : "active")}
-      />
+      <Toolbar><SearchBar label="Ism yoki telefon" value={state.search} onChange={state.setSearch} /></Toolbar>
+      <ServerTable caption="Xodimlar" query={query} list={state} columns={columns} rowKey={(user) => user.id} />
+      {dialog?.kind === "edit" && <StaffFormModal user={dialog.user} onClose={close} />}
+      {dialog?.kind === "status" && <StatusDialog user={dialog.user} onClose={close} />}
+      {dialog?.kind === "totp" && <TotpDialog user={dialog.user} onClose={close} />}
     </Card>
   );
 }
 
 export function StaffUsers() {
-  const audit = useDemo((state) => state.audit);
   const [tab, setTab] = useState<"staff" | "audit">("staff");
   const [adding, setAdding] = useState(false);
   return (
     <>
       <PageHeader title="Xodimlar" actions={<Button onClick={() => setAdding(true)}><Plus className="size-4.5" aria-hidden />Yangi xodim</Button>} />
       <Tabs label="Xodimlar bo'limi" value={tab} onChange={setTab} tabs={[{ key: "staff", label: "Xodimlar" }, { key: "audit", label: "Amallar jurnali" }]}>
-        {tab === "staff"
-          ? <StaffTable />
-          : <Card flush><DataTable caption="Amallar jurnali" columns={AUDIT_COLUMNS} rows={audit} rowKey={(entry) => entry.id} /></Card>}
+        {tab === "staff" ? <StaffTable /> : <AuditLog />}
       </Tabs>
       {adding && <StaffFormModal onClose={() => setAdding(false)} />}
     </>

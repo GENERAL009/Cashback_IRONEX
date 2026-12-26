@@ -123,7 +123,8 @@ class LevelGiftUnlocker:
     """loyalty bosqich o'zgarganda, o'z tranzaksiyasi ichida chaqiradi."""
 
     def unlock(self, usta_id: UUID, level_ids: list[UUID]) -> None:
-        for level_gift in LevelGift.objects.filter(level_id__in=level_ids):
+        # Tartib muhim: yangi so'rov sovg'a qatorini ham qulflaydi (revoke dagi izohga qarang)
+        for level_gift in LevelGift.objects.filter(level_id__in=level_ids).order_by("gift_id"):
             claim, created = GiftClaim.objects.get_or_create(
                 usta_id=usta_id,
                 gift_id=level_gift.gift_id,
@@ -138,12 +139,19 @@ class LevelGiftUnlocker:
                 claim.save()
 
     def revoke(self, usta_id: UUID, level_ids: list[UUID]) -> None:
-        claims = GiftClaim.objects.select_for_update(of=("self",)).filter(
-            usta_id=usta_id,
-            source=Source.LEVEL,
-            source_id__in=level_ids,
-            status__in=[Status.UNLOCKED, Status.REQUESTED, Status.APPROVED, Status.READY],
+        claims = list(
+            GiftClaim.objects.select_for_update(of=("self",))
+            .select_related("gift", "substitute")
+            .filter(
+                usta_id=usta_id,
+                source=Source.LEVEL,
+                source_id__in=level_ids,
+                status__in=[Status.UNLOCKED, Status.REQUESTED, Status.APPROVED, Status.READY],
+            )
         )
+        # Sovg'alar doim bir xil tartibda qulflanadi: aks holda bosqichdan bir vaqtda tushgan ikki
+        # usta bir-birini kutib qoladi (deadlock)
+        lock_available([claim.actual_gift.pk for claim in claims if claim.is_reserved])
         for claim in claims:
             _release(claim)
             _reset(claim, Status.CANCELLED, "Ball kamayib, bosqich o'zgardi")
@@ -154,7 +162,7 @@ level_gift_unlocker = LevelGiftUnlocker()
 
 
 def lock_available(gift_ids: list[UUID]) -> set[UUID]:
-    """Ruletka tanlovidan oldin: omborda bor sovg'alar, qatorlari qulflangan holda."""
+    """Omborda bor sovg'alar. Hammasining qatori bir xil tartibda qulflanadi."""
     gifts = Gift.objects.select_for_update().filter(pk__in=gift_ids).order_by("pk")
     return {gift.pk for gift in gifts if gift.available > 0}
 

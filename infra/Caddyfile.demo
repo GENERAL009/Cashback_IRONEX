@@ -1,0 +1,18 @@
+{
+	admin off
+}
+
+:80 {
+	# Butun sayt, API ham, umumiy parol ortida
+	basic_auth {
+		ironex {$GATE_HASH}
+	}
+	header X-Robots-Tag "noindex, nofollow"
+
+	@backend path /api/* /django-admin/* /static/*
+	reverse_proxy @backend api:8000 {
+		# Tunnel orqali kelgan mijozning haqiqiy IP si: urinish limitlari har kimga alohida
+		header_up X-Forwarded-For {header.Cf-Connecting-Ip}
+	}
+	reverse_proxy web:3000
+}

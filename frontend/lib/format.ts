@@ -13,6 +13,13 @@ export function formatNumber(value: number) {
   return value < 0 ? `−${digits}` : digits;
 }
 
+/** 1234.5 -> "1 234,5". Oxiridagi nollar yozilmaydi. */
+export function formatDecimal(value: number, digits = 2) {
+  const [whole, fraction] = value.toFixed(digits).split(".");
+  const tail = fraction?.replace(/0+$/, "");
+  return formatNumber(Number(whole)) + (tail ? `,${tail}` : "");
+}
+
 export function formatSigned(value: number) {
   return value > 0 ? `+${formatNumber(value)}` : formatNumber(value);
 }
@@ -22,10 +29,10 @@ export function formatMillions(value: number) {
   return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "").replace(".", ",")}${NBSP}mln`;
 }
 
-/** Grafik va jamlama uchun: 742 000 000 -> "742 mln", 6 811 000 000 -> "6,8 mlrd" */
+/** Grafik va jamlama uchun: 742 000 000 -> "742 mln", 6 811 000 000 -> "6,81 mlrd" */
 export function formatCompact(value: number) {
   if (value < 1_000_000_000) return formatMillions(value);
-  return `${(value / 1_000_000_000).toFixed(1).replace(/\.0$/, "").replace(".", ",")}${NBSP}mlrd`;
+  return `${Number((value / 1_000_000_000).toFixed(2)).toString().replace(".", ",")}${NBSP}mlrd`;
 }
 
 /** 250 -> "2,5%" */
@@ -39,7 +46,8 @@ export function formatPhone(phone: string) {
   return match ? ["+998", ...match.slice(1)].join(NBSP) : phone;
 }
 
-function tashkent(iso: string) {
+/** getUTC* usullari Toshkent vaqtini beradigan sana */
+export function tashkent(iso: string) {
   return new Date(new Date(iso).getTime() + TASHKENT_OFFSET_MS);
 }
 
@@ -60,16 +68,17 @@ export function formatDateTime(iso: string) {
 }
 
 /** Bugungi yozuvda faqat soat, eskisida sana ham ko'rinadi */
-export function formatRecent(iso: string, now: string) {
-  return formatDate(iso) === formatDate(now) ? formatTime(iso) : `${formatDate(iso).slice(0, 5)}, ${formatTime(iso)}`;
+export function formatRecent(iso: string) {
+  return formatDate(iso) === formatDate(new Date().toISOString()) ? formatTime(iso) : `${formatDate(iso).slice(0, 5)}, ${formatTime(iso)}`;
+}
+
+/** "Bekzod Rahimov" -> "Bekzod R." */
+export function shortName(name: string) {
+  const [first, last] = name.split(" ");
+  return last ? `${first} ${last[0]}.` : first;
 }
 
 export function initials(name: string) {
   return name.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase();
 }
 
-/** Reytingda familiya qisqartiriladi: "Bekzod Rahimov" -> "Bekzod R." */
-export function shortName(name: string) {
-  const [first, last] = name.split(" ");
-  return last ? `${first} ${last[0]}.` : first;
-}

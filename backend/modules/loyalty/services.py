@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import BigIntegerField, Count, OuterRef, Prefetch, Subquery, Sum
+from django.db.models import BigIntegerField, Count, Max, OuterRef, Prefetch, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
@@ -465,7 +465,8 @@ def save_level(*, actor, level_id: UUID | None, changes: dict) -> Level:
     if level_id is None:
         if rate_bps is None:
             raise AppError("rate_missing", "Bosqich foizini kiriting", 422)
-        position = max((item.position for item in levels.values()), default=0) + 1
+        # Qulfdan keyin o'qiladi: kutib turganimizda boshqa admin bosqich qo'shgan bo'lishi mumkin
+        position = (Level.objects.aggregate(last=Max("position"))["last"] or 0) + 1
         level, before = Level(position=position), None
     else:
         level = levels.get(level_id)

@@ -73,7 +73,9 @@ Texnik qoidalar:
 - Bazada tokenning o'zi emas, xeshi saqlanadi. Token bir marta ishlaydi.
 - `contact.user_id` xabar yuborgan odamning ID siga teng bo'lishi shart. Aks holda usta boshqa odamning kontaktini yuborgan bo'lishi mumkin. Bu maydon ixtiyoriy, kelmasa ham rad etiladi.
 - Bitta Telegram akkaunt faqat bitta ustaga ulanadi.
-- Muddati o'tgan token bilan kirgan ustaga bot yangi havola taklif qiladi. Ariza hali ko'rib chiqilmagan bo'lsa, belgisi "Telegram tasdiqlangan" ga yangilanadi.
+- Havola muddati o'tgan bo'lsa ham bot raqamni so'raydi. Raqam ko'rib chiqilmagan arizaga mos kelsa, uning belgisi "Telegram tasdiqlangan" ga yangilanadi.
+- Raqam allaqachon tasdiqlangan ustaniki bo'lsa, bot unga kabinetga kirish havolasini beradi ([3.4](#34-tizimga-kirish)).
+- Havola haqiqiymi yoki yo'qmi, bot aytmaydi. Aks holda birovning raqami bilan ariza qoldirib, uning tizimda borligini bilib olish mumkin bo'lardi.
 
 ## 3.3. Invoice: operator tekshiruvi
 
@@ -107,25 +109,36 @@ stateDiagram-v2
 
 ## 3.4. Tizimga kirish
 
+Usta Telegram bot orqali kiradi. SMS kod keyinga qoldirilgan `[T-10]`.
+
 ```mermaid
-flowchart TD
-    A[Usta telefonini kiritadi] --> B{Tasdiqlangan ustami}
-    B -->|Yo'q| C[Bir xil javob: kod yuborildi]
-    B -->|Ha| D{Telegram ulanganmi}
-    D -->|Ha| E[Kod bot orqali]
-    D -->|Yo'q| F[Kod SMS orqali]
-    E --> G[Usta 6 xonali kodni kiritadi]
-    F --> G
-    G --> H{Kod to'g'rimi}
-    H -->|Ha| I[Kabinet ochiladi]
-    H -->|Yo'q, 5 martagacha| G
+sequenceDiagram
+    actor U as Usta
+    participant W as Sayt
+    participant T as Telegram bot
+    participant S as Server
+    U->>W: Telegram orqali kirish
+    W-->>U: Bot ochiladi (havola hammaga bir xil)
+    U->>T: Start tugmasi
+    alt Telegram ulanmagan
+        T-->>U: Raqamni yuborish tugmasi
+        U->>T: Kontaktini yuboradi
+        T->>S: Kontakt egasi va raqamni tekshiradi, Telegramni ulaydi
+    end
+    S-->>T: Bir martalik havola, 5 daqiqa
+    T-->>U: Kabinetga kirish tugmasi
+    U->>W: Havola ochiladi
+    W->>S: Token tekshiriladi
+    S-->>W: Sessiya, kabinet ochiladi
 ```
 
-- Kod 5 daqiqa yashaydi. Bir raqamga daqiqada 1 ta, soatda 5 ta kod.
-- Bot xabari yetmasa (usta botni bloklagan), SMS yuboriladi.
-- SMS provayder `[T-10]`: Eskiz yoki Play Mobile nomzod. Narx va shartnomani tanlashdan oldin solishtirish kerak.
-- Lokal muhitda (`DEBUG=True`) kod javobning o'zida ham qaytadi, SMS provayder kerak emas. Serverda bu maydon doim bo'sh.
-- Telefon orqali kirgan ustaga kabinetda "Telegramni ulash" taklifi ko'rinadi.
+- Saytdagi havolada brauzerga bog'liq hech narsa yo'q, sessiya faqat bot bergan havola ochilgan brauzerda boshlanadi. Shuning uchun birov saytdagi havolani ustaga yuborsa, usta kontaktini bergan taqdirda ham begona brauzer kabinetga kirmaydi.
+- Kirish havolasi 5 daqiqa va bir marta ishlaydi. Token manzilning `#` qismida turadi: server logiga va havola ko'rinishini yuklaydigan Telegram serveriga tushmaydi. Bazada saqlanmaydi, keshda faqat xeshi turadi.
+- Telegrami ulangan ustadan raqam qayta so'ralmaydi: `/start` yoki `/kirish` ning o'zi yetarli.
+- Bloklangan ustaga havola berilmaydi. Ro'yxatda yo'q raqam egasiga ariza sahifasi taklif qilinadi.
+- **Boshqa qurilmada kirish** (masalan, Telegram telefonda, sayt kompyuterda): usta saytda raqamini yozadi, 6 xonali kod botga keladi. Kod 5 daqiqa yashaydi, 5 ta urinish. Bir raqamga daqiqada 1 ta, soatda 5 ta kod. Javob raqam tizimda bo'lmasa ham bir xil.
+- SMS provayder `[T-10]`: hozircha ulanmaydi. Kerak bo'lsa, nomzodlar Eskiz va Play Mobile. Ungacha Telegrami ulanmagan ustaga SMS bormaydi.
+- Lokal muhitda (`DEBUG=True`) kod javobning o'zida ham qaytadi, namuna ustalar bilan shunday kiriladi. Serverda bu maydon doim bo'sh.
 - Admin va operator login, parol va autentifikator ilovasidagi kod (TOTP) bilan kiradi.
 
 ## 3.5. Yangi usta ruletkasi

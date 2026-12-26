@@ -1,5 +1,4 @@
-export type PartKey = "roof" | "walls" | "fence";
-export type ProfileKey = "trapetsiya" | "tolqin" | "cherepitsa";
+import type { PartKey } from "./project";
 
 /** Ekrandagi taxminiy ko'rinish. Aniq rang RAL katalogidan olinadi. */
 export const COLORS = [
@@ -16,31 +15,22 @@ export const COLORS = [
 ] as const;
 
 export type Ral = (typeof COLORS)[number]["ral"];
-
-/** Narx 1 m² uchun, so'm. Namuna qiymatlar: haqiqiysi keyin katalogdan keladi. */
-export const PROFILES: Record<ProfileKey, { name: string; price: number; parts: PartKey[] }> = {
-  trapetsiya: { name: "Trapetsiya", price: 150_000, parts: ["roof", "walls", "fence"] },
-  tolqin: { name: "To'lqin", price: 155_000, parts: ["roof", "walls", "fence"] },
-  cherepitsa: { name: "Metall cherepitsa", price: 175_000, parts: ["roof"] },
-};
-
-export const PARTS: Record<PartKey, string> = { roof: "Tom", walls: "Devor", fence: "Panjara" };
-
-export type PartConfig = { ral: Ral; profile: ProfileKey; area: number | null; included: boolean };
-export type HouseConfig = Record<PartKey, PartConfig>;
-
-export const DEFAULT_CONFIG: HouseConfig = {
-  roof: { ral: "RAL 7024", profile: "trapetsiya", area: 160, included: true },
-  walls: { ral: "RAL 1014", profile: "trapetsiya", area: 135, included: false },
-  fence: { ral: "RAL 7024", profile: "trapetsiya", area: 60, included: false },
-};
-
 export const colorOf = (ral: Ral) => COLORS.find((color) => color.ral === ral)!;
 
-export function partPrice({ profile, area }: PartConfig) {
-  return (area ?? 0) * PROFILES[profile].price;
-}
+export type ProfileKey = "trapetsiya" | "tolqin" | "cherepitsa";
 
-export function estimate(config: HouseConfig) {
-  return Object.values(config).reduce((sum, part) => sum + (part.included ? partPrice(part) : 0), 0);
-}
+/** Narx 1 pogon metr uchun, so'm. Namuna qiymatlar: haqiqiysi kelgach, shu yerda almashtiriladi. */
+export const PROFILES: Record<ProfileKey, { name: string; product: string; price: number; parts: PartKey[] }> = {
+  trapetsiya: { name: "Trapetsiya", product: "Profnastil", price: 80_000, parts: ["roof", "walls", "fence"] },
+  tolqin: { name: "To'lqin", product: "Profnastil", price: 80_000, parts: ["roof", "walls", "fence"] },
+  cherepitsa: { name: "Metall cherepitsa", product: "Metall cherepitsa", price: 80_000, parts: ["roof"] },
+};
+
+export type ExtraKey = "gutter" | "pipe" | "screw";
+
+/** Har tomga kerak bo'ladigan qo'shimcha mahsulotlar. Narxlar ham namuna. */
+export const EXTRAS: Record<ExtraKey, { name: string; price: number }> = {
+  gutter: { name: "Tarnov (3 m)", price: 110_000 },
+  pipe: { name: "Quvur (3 m)", price: 100_000 },
+  screw: { name: "Samorezlar", price: 500 },
+};

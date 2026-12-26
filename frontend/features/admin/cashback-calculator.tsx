@@ -5,24 +5,26 @@ import { CoinIcon } from "@/components/brand/coin";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/field";
 import { NumberInput } from "@/components/ui/number-input";
-import { PRODUCT_OPTIONS } from "@/features/clients/client-form";
-import { coinsFor, findLevel, rateFor, SOM_PER_BALL } from "@/lib/domain/rules";
-import type { Level, LevelKey, ProductKey } from "@/lib/domain/types";
+import { coinsFor, SOM_PER_BALL } from "@/lib/domain/rules";
 import { formatNumber, formatRate } from "@/lib/format";
+import type { LevelDraft } from "./level-settings";
+import { toOptions, useCategories } from "./lists";
 
 /** Saqlanmagan foizlar bilan ham hisoblaydi: admin natijani oldindan ko'radi */
-export function CashbackCalculator({ levels }: { levels: Level[] }) {
+export function CashbackCalculator({ levels }: { levels: LevelDraft[] }) {
+  const categories = useCategories();
   const [amount, setAmount] = useState<number | null>(24_000_000);
-  const [levelKey, setLevelKey] = useState<LevelKey>("kumush");
-  const [product, setProduct] = useState<ProductKey | "">("");
-  const rate = rateFor(findLevel(levels, levelKey), product || undefined);
+  const [levelId, setLevelId] = useState((levels.at(1) ?? levels[0])?.id ?? "");
+  const [categoryId, setCategoryId] = useState("");
+  const level = levels.find(({ id }) => id === levelId);
+  const rate = level?.category_rates[categoryId] ?? level?.rate_bps ?? 0;
 
   return (
     <Card title="Hisoblab ko'rish" className="border-t-2 border-t-gold">
       <div className="space-y-4">
         <NumberInput label="Zakaz summasi, so'm" value={amount} onChange={setAmount} />
-        <Select label="Usta bosqichi" options={levels.map(({ key, name }) => ({ value: key, label: name }))} value={levelKey} onChange={(event) => setLevelKey(event.target.value as LevelKey)} />
-        <Select label="Mahsulot" placeholder="Asosiy foiz bo'yicha" options={PRODUCT_OPTIONS} value={product} onChange={(event) => setProduct(event.target.value as ProductKey | "")} />
+        <Select label="Usta bosqichi" options={toOptions(levels)} value={levelId} onChange={(event) => setLevelId(event.target.value)} />
+        <Select label="Mahsulot" placeholder="Asosiy foiz bo'yicha" options={toOptions(categories)} value={categoryId} onChange={(event) => setCategoryId(event.target.value)} />
         <output className="block rounded-md border border-gold/45 bg-gold/8 p-4 text-center">
           <span className="block text-muted">{formatRate(rate)} cashback</span>
           <span className="mt-1.5 flex items-center justify-center gap-2.5">

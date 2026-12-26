@@ -1,49 +1,73 @@
 "use client";
 
-import { ArrowLeft, CheckCheck, LoaderCircle, UserRound } from "lucide-react";
+import { ArrowLeft, FileText, LoaderCircle } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { RoofMark } from "@/components/brand/logo";
-import { DemoNotice } from "@/components/layout/demo-notice";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { cn } from "@/lib/cn";
-import { type ApplicationInput, submitApplication } from "@/lib/demo/actions";
-import { formatPhone } from "@/lib/format";
-import { useAction } from "@/lib/use-action";
-import { draft, useDraft } from "./draft";
+import { ButtonLink } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/states";
+import { $api } from "@/lib/api/query";
+import type { ApplicationStatus } from "@/lib/api/types";
+import { formatTime } from "@/lib/format";
+import { type PendingApplication, usePending } from "./pending";
 
-/** Forma to'ldirilmasdan ochilganda ko'rsatiladigan namuna */
-const SAMPLE: ApplicationInput = { firstName: "Jasur", lastName: "Karimov", phone: "+998901234567", region: "Toshkent viloyati", experience: 6 };
+const CHECK_EVERY_MS = 3000;
+const SENT = "Rahmat! Arizangiz operatorga yuborildi.";
+/** Botda raqam yuborilgach chiqadigan javob */
+const REPLY: Record<ApplicationStatus, string | null> = {
+  awaiting_telegram: null,
+  new: SENT,
+  in_review: SENT,
+  approved: "Tabriklaymiz! Arizangiz tasdiqlandi, kabinetingiz ochildi.",
+  rejected: "Arizangiz rad etildi. Savolingiz bo'lsa, ofisimizga murojaat qiling.",
+};
 
-function Bubble({ mine, time, children }: { mine?: boolean; time: string; children: ReactNode }) {
+function Bubble({ time, children }: { time?: string; children: ReactNode }) {
   return (
-    <div className={cn("w-fit max-w-[85%] animate-rise rounded-lg px-4 pb-2 pt-3", mine ? "ml-auto rounded-br-none bg-gold/20 ring-1 ring-gold/40" : "rounded-bl-none bg-surface")}>
+    <div className="w-fit max-w-[85%] animate-rise rounded-lg rounded-bl-none bg-surface px-4 pb-2 pt-3">
       {children}
-      <p className="mt-1 flex items-center justify-end gap-1 text-small text-muted">
-        <span className="num">{time}</span>
-        {mine && <CheckCheck className="size-3.5 text-gold" aria-label="O'qildi" />}
-      </p>
+      {time && <p className="num mt-1 text-right text-small text-muted">{time}</p>}
     </div>
   );
 }
 
-export function TelegramChat() {
-  const saved = useDraft();
-  const [submitted, setSubmitted] = useState<ApplicationInput | null>(null);
-  const { run, pending } = useAction();
-  const applicant = submitted ?? saved ?? SAMPLE;
-  const sent = submitted !== null;
-
-  async function share() {
-    if (await run(() => submitApplication(applicant, "telegram"))) {
-      setSubmitted(applicant);
-      draft.clear();
-    }
-  }
+function Conversation({ firstName, statusToken, telegramUrl, sentAt }: PendingApplication) {
+  const { data } = $api.useQuery("get", "/api/v1/public/applications/{status_token}", { params: { path: { status_token: statusToken } } }, {
+    refetchInterval: ({ state }) => (state.data?.status === "awaiting_telegram" ? CHECK_EVERY_MS : false),
+  });
+  const reply = telegramUrl ? data && REPLY[data.status] : SENT;
 
   return (
+    <>
+      <main className="flex flex-1 flex-col gap-3 bg-[radial-gradient(circle_at_1px_1px,var(--color-surface)_1px,transparent_0)] bg-[length:22px_22px] p-4" aria-live="polite">
+        <Bubble time={formatTime(sentAt)}>Assalomu alaykum, {firstName}! Arizangizni tasdiqlash uchun telefon raqamingizni yuboring.</Bubble>
+        {telegramUrl && !reply && (
+          <>
+            <ButtonLink href={telegramUrl} target="_blank" size="lg" className="max-w-[85%]">Raqamimni yuborish</ButtonLink>
+            <p className="flex max-w-[85%] items-start gap-2 text-small text-muted">
+              <LoaderCircle className="mt-0.5 size-4 shrink-0 animate-spin" aria-hidden />
+              Telegram ochiladi. Botda "Boshlash" ni bosib, raqamingizni yuboring. Bu sahifa o'zi yangilanadi.
+            </p>
+          </>
+        )}
+        {reply && <Bubble>{reply}</Bubble>}
+        {!telegramUrl && <p className="mx-auto max-w-sm rounded-md bg-card px-4 py-3 text-center text-small text-muted">Telegram bot hozircha ulanmagan. Operator raqamingizga qo'ng'iroq qilib tasdiqlaydi.</p>}
+      </main>
+      {reply && (
+        <footer className="border-t border-line bg-card p-4">
+          {data?.status === "approved"
+            ? <ButtonLink href="/kabinet" size="lg" block>Kabinetga kirish</ButtonLink>
+            : <ButtonLink href="/" size="lg" block>Saytga qaytish</ButtonLink>}
+        </footer>
+      )}
+    </>
+  );
+}
+
+export function TelegramChat() {
+  const pending = usePending();
+  return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col border-line sm:border-x">
-      <DemoNotice />
       <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-line bg-card px-2">
         <Link href="/ariza" aria-label="Orqaga" className="grid size-11 place-items-center rounded-md hover:bg-surface hover:text-gold"><ArrowLeft className="size-5.5" /></Link>
         <span className="grid size-10 place-items-center rounded-full border border-gold/50 bg-black"><RoofMark className="w-6" /></span>
@@ -52,32 +76,11 @@ export function TelegramChat() {
           <p className="text-small text-muted">bot</p>
         </div>
       </header>
-      <main className="flex flex-1 flex-col gap-3 bg-[radial-gradient(circle_at_1px_1px,var(--color-surface)_1px,transparent_0)] bg-[length:22px_22px] p-4" aria-live="polite">
-        <p className="mx-auto rounded-sm bg-card px-3 py-1 text-small text-muted">Bot oynasining namunasi</p>
-        <Bubble time="14:32">
-          Assalomu alaykum, {applicant.firstName}! Arizangizni tasdiqlash uchun telefon raqamingizni yuboring.
-        </Bubble>
-        {!sent && <Button size="lg" loading={pending} onClick={share} className="max-w-[85%]">Raqamimni yuborish</Button>}
-        {pending && <p className="flex items-center gap-2 text-small text-muted"><LoaderCircle className="size-4 animate-spin" aria-hidden />Raqam tekshirilmoqda</p>}
-        {sent && (
-          <>
-            <Bubble mine time="14:33">
-              <span className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-full bg-gold text-on-gold"><UserRound className="size-5" aria-hidden /></span>
-                <span>
-                  <span className="block font-semibold">{applicant.firstName}</span>
-                  <span className="num text-small">{formatPhone(applicant.phone)}</span>
-                </span>
-              </span>
-            </Bubble>
-            <Bubble time="14:33">Rahmat! Arizangiz operatorga yuborildi.</Bubble>
-          </>
-        )}
-      </main>
-      {sent && (
-        <footer className="border-t border-line bg-card p-4">
-          <ButtonLink href="/" size="lg" block>Saytga qaytish</ButtonLink>
-        </footer>
+      {pending && <Conversation {...pending} />}
+      {pending === null && (
+        <main className="my-auto">
+          <EmptyState icon={FileText} title="Avval ariza to'ldiring" text="Tasdiqlash ariza yuborilgandan keyin boshlanadi." action={<ButtonLink href="/ariza">Ariza to'ldirish</ButtonLink>} />
+        </main>
       )}
     </div>
   );

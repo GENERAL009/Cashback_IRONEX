@@ -58,6 +58,14 @@ class OtpRequestOut(Schema):
     dev_code: str | None = Field(description="Faqat DEBUG=True da kod, serverda doim null")
 
 
+class TelegramLoginOut(Schema):
+    url: str | None = Field(description="Bot havolasi. Bot ulanmagan bo'lsa null")
+
+
+class TelegramVerifyIn(Schema):
+    token: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
 class TotpSetupOut(Schema):
     secret: str
     otpauth_url: str
@@ -98,6 +106,24 @@ def otp_request(request, data: OtpRequestIn):
 def otp_verify(request, data: OtpVerifyIn):
     """Kod to'g'ri bo'lsa sessiya ochiladi. Bitta kodga 5 ta urinish."""
     user = services.verify_otp(data.phone, data.code)
+    login(request, user)
+    return user
+
+
+@router.get("/telegram", response=TelegramLoginOut)
+def telegram_login(request):
+    """Usta uchun asosiy kirish yo'li: bot raqamni so'raydi va bir martalik havola beradi."""
+    return {"url": services.telegram_login_url()}
+
+
+@router.post("/telegram/verify", response=MeOut)
+@decorate_view(csrf_protect)
+def telegram_verify(request, data: TelegramVerifyIn):
+    """Bot bergan `/kirish/telegram#<token>` havolasidagi token. 5 daqiqa, bir marta ishlaydi.
+
+    Eskirgan yoki ishlatilgan bo'lsa, 401 `invalid_link`.
+    """
+    user = services.verify_login_link(data.token)
     login(request, user)
     return user
 

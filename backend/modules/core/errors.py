@@ -1,8 +1,13 @@
 """Barcha API xatolari bitta ko'rinishda qaytadi: docs/06-api.md, 6.1."""
 
+import logging
+
 from django.http import Http404
 from ninja import NinjaAPI
 from ninja.errors import AuthenticationError, HttpError, ValidationError
+from redis.exceptions import RedisError
+
+logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -27,6 +32,13 @@ def register_error_handlers(api: NinjaAPI) -> None:
     @api.exception_handler(AppError)
     def app_error(request, exc):
         return respond(request, exc.status, exc.code, exc.message, exc.fields)
+
+    @api.exception_handler(RedisError)
+    def redis_down(request, exc):
+        """Zakaz, cashback va sovg'a Redisga bog'liq emas. Kirish va kodlar uni kutadi."""
+        logger.error("Redis ishlamayapti: %s", exc)
+        message = "Xizmat vaqtincha ishlamayapti. Birozdan keyin qayta urinib ko'ring"
+        return respond(request, 503, "service_unavailable", message)
 
     @api.exception_handler(AuthenticationError)
     def unauthenticated(request, exc):

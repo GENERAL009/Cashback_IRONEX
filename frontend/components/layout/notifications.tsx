@@ -4,19 +4,22 @@ import { Bell } from "lucide-react";
 import { useState } from "react";
 import { IconButton } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { EmptyState } from "@/components/ui/states";
-import { markNotificationsRead } from "@/lib/demo/actions";
-import { useDemo } from "@/lib/demo/store";
+import { QueryView } from "@/components/ui/query-view";
+import { EmptyState, ListSkeleton } from "@/components/ui/states";
+import { $api } from "@/lib/api/query";
 import { formatDateTime } from "@/lib/format";
 
+const CHECK_EVERY_MS = 60_000;
+
 export function Notifications() {
-  const notifications = useDemo((state) => state.notifications);
+  const query = $api.useQuery("get", "/api/v1/usta/notifications", { params: { query: { limit: 20 } } }, { refetchInterval: CHECK_EVERY_MS });
+  const read = $api.useMutation("post", "/api/v1/usta/notifications/read", { onSuccess: () => query.refetch() });
   const [open, setOpen] = useState(false);
-  const unread = notifications.filter((item) => !item.read).length;
+  const unread = query.data?.unread_count ?? 0;
 
   function close() {
     setOpen(false);
-    markNotificationsRead();
+    if (unread > 0) read.mutate({});
   }
 
   return (
@@ -28,20 +31,22 @@ export function Notifications() {
         )}
       </IconButton>
       <Modal open={open} onClose={close} title="Xabarlar">
-        {notifications.length === 0 ? <EmptyState icon={Bell} title="Xabar yo'q" /> : (
-          <ul className="-my-3 divide-y divide-line">
-            {notifications.map((item) => (
-              <li key={item.id} className="py-3">
-                <p className="flex items-center gap-2 font-semibold">
-                  {!item.read && <span className="size-2 rounded-full bg-gold" aria-label="Yangi" />}
-                  {item.title}
-                </p>
-                <p className="text-muted">{item.text}</p>
-                <p className="num mt-1 text-small text-muted">{formatDateTime(item.createdAt)}</p>
-              </li>
-            ))}
-          </ul>
-        )}
+        <QueryView query={query} skeleton={<ListSkeleton rows={3} />}>
+          {({ items }) => items.length === 0 ? <EmptyState icon={Bell} title="Xabar yo'q" /> : (
+            <ul className="-my-3 divide-y divide-line">
+              {items.map((item) => (
+                <li key={item.id} className="py-3">
+                  <p className="flex items-center gap-2 font-semibold">
+                    {!item.is_read && <span className="size-2 shrink-0 rounded-full bg-gold" role="img" aria-label="Yangi" />}
+                    {item.title}
+                  </p>
+                  {item.text && <p className="text-muted">{item.text}</p>}
+                  <p className="num mt-1 text-small text-muted">{formatDateTime(item.created_at)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </QueryView>
       </Modal>
     </>
   );

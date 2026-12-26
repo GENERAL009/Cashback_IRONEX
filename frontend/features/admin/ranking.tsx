@@ -3,80 +3,132 @@
 import { ChartNoAxesColumn, ClipboardList, Coins, Wrench } from "lucide-react";
 import { useState } from "react";
 import { LevelBadge } from "@/components/brand/level";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { CompactSelect } from "@/components/ui/compact-select";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { type Column, DataTable } from "@/components/ui/data-table";
-import { FilterSelect } from "@/components/ui/filter-select";
-import { Modal } from "@/components/ui/modal";
 import { PageHeader } from "@/components/ui/page-header";
+import { QueryView } from "@/components/ui/query-view";
 import { SearchBar } from "@/components/ui/search-bar";
 import { StatCard } from "@/components/ui/stat-card";
+import { EmptyState } from "@/components/ui/states";
 import { Toolbar } from "@/components/ui/toolbar";
-import { MONTH_OPTIONS } from "@/features/leaderboard/leaderboard";
 import { Podium } from "@/features/leaderboard/podium";
 import { RankChange } from "@/features/leaderboard/rank-change";
-import { type RankedUsta, rankUstas } from "@/features/leaderboard/ranking";
-import { CURRENT_MONTH, type RankingMonth } from "@/lib/demo/data/ustas";
-import { useDemo } from "@/lib/demo/store";
-import { SOM_PER_BALL } from "@/lib/domain/rules";
-import { formatCompact, formatNumber } from "@/lib/format";
+import { api } from "@/lib/api/client";
+import { $api } from "@/lib/api/query";
+import { useSession } from "@/lib/api/session";
+import type { StaffLeaderboard, StaffRankRow } from "@/lib/api/types";
+import { formatCompact, formatNumber, shortName } from "@/lib/format";
+import { monthName, recentPeriods } from "@/lib/period";
 import { matches } from "@/lib/search";
 import { LevelDistribution } from "./level-distribution";
-import { UstaDetails } from "./usta-details";
+import { useLevels } from "./lists";
+import { UstaDetailsModal } from "./usta-details";
+
+const ALL = 500;
+
+const COLUMNS: Column<StaffRankRow>[] = [
+  { key: "rank", header: "O'rin", sort: (row) => row.rank, cell: (row) => <span className={row.rank <= 3 ? "num font-bold text-gold-light" : "num text-muted"}>{row.rank}</span> },
+  { key: "name", header: "Usta", sort: (row) => row.name, cell: (row) => <><span className="block font-medium">{row.name}</span><span className="block text-small text-muted">{row.region}</span></> },
+  { key: "level", header: "Daraja", from: 590, cell: (row) => <LevelBadge name={row.level} color={row.level_color} /> },
+  { key: "orders", header: "Zakaz", align: "right", from: 700, sort: (row) => row.orders_count, cell: (row) => <span className="num">{row.orders_count}</span> },
+  { key: "sales", header: "Savdo, so'm", align: "right", from: 590, sort: (row) => row.sales_amount, cell: (row) => <span className="num">{formatNumber(row.sales_amount)}</span> },
+  { key: "ball", header: "Ball", align: "right", sort: (row) => row.ball, cell: (row) => <span className="num font-bold">{formatNumber(row.ball)}</span> },
+];
+const CHANGE: Column<StaffRankRow> = { key: "change", header: "O'zgarish", align: "right", from: 450, cell: (row) => <RankChange rank={row.rank} previous={row.previous_rank} /> };
+
+function Totals({ items }: { items: StaffRankRow[] }) {
+  const sum = (value: (row: StaffRankRow) => number) => items.reduce((total, row) => total + value(row), 0);
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:gap-6 xl:grid-cols-4">
+      <StatCard icon={Coins} label="Jami ball" value={formatNumber(sum((row) => row.ball))} />
+      <StatCard icon={ClipboardList} label="Zakazlar" value={formatNumber(sum((row) => row.orders_count))} />
+      <StatCard icon={ChartNoAxesColumn} label="Savdo, so'm" value={formatCompact(sum((row) => row.sales_amount))} />
+      <StatCard icon={Wrench} label="Qatnashgan ustalar" value={formatNumber(items.length)} />
+    </div>
+  );
+}
+
+/** Mukofot faqat yopilgan oy uchun, bir marta va admin tasdig'i bilan beriladi */
+function Award({ board: { period, is_closed, is_awarded, prizes, items } }: { board: StaffLeaderboard }) {
+  const { isAdmin } = useSession();
+  const [open, setOpen] = useState(false);
+  if (prizes.length === 0) return <p className="p-4 text-small text-muted">Uchlik mukofoti Sozlamalar, Umumiy bo'limida belgilanadi.</p>;
+  if (is_awarded) return <p className="p-4 text-small text-success">Bu oy mukofotlari berilgan.</p>;
+  if (!is_closed || !isAdmin) return <p className="p-4 text-small text-muted">Mukofot oy yopilgach, admin tasdig'i bilan beriladi.</p>;
+  return (
+    <div className="p-4">
+      <Button block onClick={() => setOpen(true)}>Mukofotlarni berish</Button>
+      <ConfirmationDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={`${monthName(period)} mukofotlari berilsinmi?`}
+        description="Coin g'oliblar hamyoniga darhol tushadi. Bir oy uchun faqat bir marta beriladi."
+        confirmLabel="Berish"
+        success="Mukofotlar berildi"
+        onConfirm={() => api.POST("/api/v1/staff/leaderboard/{period}/award", { params: { path: { period } } })}
+      >
+        <ol className="space-y-1.5">
+          {items.slice(0, prizes.length).map((row) => (
+            <li key={row.usta_id} className="flex justify-between gap-4"><span>{row.rank}. <span className="text-ink">{row.name}</span></span><strong className="num text-gold-light">{formatNumber(prizes[row.rank - 1])}</strong></li>
+          ))}
+        </ol>
+      </ConfirmationDialog>
+    </div>
+  );
+}
+
+function Board({ board, current }: { board: StaffLeaderboard; current: boolean }) {
+  const { data: levels = [] } = useLevels();
+  const [search, setSearch] = useState("");
+  const [level, setLevel] = useState("");
+  const [opened, setOpened] = useState<StaffRankRow | null>(null);
+  const { items, prizes } = board;
+  const visible = items.filter((row) => (!level || row.level === level) && matches(search, [row.name, row.region]));
+
+  return (
+    <>
+      <Totals items={items} />
+      <div className="mt-4 grid items-start gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-[1fr_22rem]">
+        <Card flush>
+          <Toolbar>
+            <SearchBar label="Usta yoki viloyat" value={search} onChange={setSearch} />
+            <CompactSelect label="Daraja" emptyLabel="Barcha darajalar" options={levels.map(({ name }) => ({ value: name, label: name }))} value={level} onChange={setLevel} />
+          </Toolbar>
+          <DataTable caption="Oylik reyting" columns={current ? [...COLUMNS, CHANGE] : COLUMNS} rows={visible} rowKey={(row) => row.usta_id} onSelect={setOpened} />
+        </Card>
+        <div className="space-y-4 lg:space-y-6">
+          <Card title="Eng yaxshi uchlik" flush>
+            {items.length > 0 && <div className="px-4 pt-5"><Podium top={items.slice(0, 3).map((row) => ({ ...row, name: shortName(row.name) }))} prizes={prizes} /></div>}
+            <Award board={board} />
+          </Card>
+          <LevelDistribution levels={levels} />
+        </div>
+      </div>
+      {opened && <UstaDetailsModal usta={{ id: opened.usta_id, name: opened.name }} onClose={() => setOpened(null)} />}
+    </>
+  );
+}
 
 export function RankingAdmin() {
-  const ustas = useDemo((state) => state.ustas);
-  const levels = useDemo((state) => state.levels);
-  const [month, setMonth] = useState<RankingMonth>(CURRENT_MONTH);
-  const [query, setQuery] = useState("");
-  const [level, setLevel] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null);
-
-  const ranking = rankUstas(ustas, month);
-  const current = month === CURRENT_MONTH;
-  const total = ranking.reduce((sum, { ball }) => sum + ball, 0);
-  const orders = ranking.reduce((sum, item) => sum + item.orders, 0);
-  const visible = ranking.filter(({ usta }) => (!level || usta.level === level) && matches(query, [usta.name, usta.region]));
-  const opened = ustas.find((usta) => usta.id === openId);
-
-  const columns: Column<RankedUsta>[] = [
-    { key: "rank", header: "O'rin", sort: ({ rank }) => rank, cell: ({ rank }) => <span className={rank <= 3 ? "num font-bold text-gold-light" : "num text-muted"}>{rank}</span> },
-    { key: "name", header: "Usta", sort: ({ usta }) => usta.name, cell: ({ usta }) => <><span className="block font-medium">{usta.name}</span><span className="block text-small text-muted">{usta.region}</span></> },
-    { key: "level", header: "Daraja", from: "sm", cell: ({ usta }) => <LevelBadge level={usta.level} /> },
-    { key: "orders", header: "Zakaz", align: "right", from: "md", sort: (item) => item.orders, cell: (item) => <span className="num">{item.orders}</span> },
-    { key: "sales", header: "Savdo, so'm", align: "right", from: "md", sort: ({ ball }) => ball, cell: ({ ball }) => <span className="num">{formatNumber(ball * SOM_PER_BALL)}</span> },
-    { key: "ball", header: "Ball", align: "right", sort: ({ ball }) => ball, cell: ({ ball }) => <span className="num font-bold">{formatNumber(ball)}</span> },
-    ...(current ? [{ key: "change", header: "O'zgarish", align: "right", from: "sm", cell: ({ change }) => <RankChange change={change} /> } satisfies Column<RankedUsta>] : []),
-  ];
+  const [months] = useState(() => recentPeriods());
+  const [period, setPeriod] = useState(months[0].value);
+  const query = $api.useQuery("get", "/api/v1/staff/leaderboard", { params: { query: { period, limit: ALL } } });
 
   return (
     <>
       <PageHeader
         title="Reyting"
         subtitle="Ball bajarilgan zakazdan hisoblanadi, uni qo'lda o'zgartirib bo'lmaydi"
-        actions={<FilterSelect label="Oy" options={MONTH_OPTIONS} value={month} onChange={(value) => setMonth(value as RankingMonth)} />}
+        actions={<CompactSelect label="Oy" options={months} value={period} onChange={setPeriod} />}
       />
-      <div className="grid gap-4 sm:grid-cols-2 lg:gap-6 xl:grid-cols-4">
-        <StatCard icon={Coins} label="Jami ball" value={formatNumber(total)} />
-        <StatCard icon={ClipboardList} label="Zakazlar" value={formatNumber(orders)} />
-        <StatCard icon={ChartNoAxesColumn} label="Savdo, so'm" value={formatCompact(total * SOM_PER_BALL)} />
-        <StatCard icon={Wrench} label="Qatnashgan ustalar" value={String(ranking.length)} />
-      </div>
-      <div className="mt-4 grid items-start gap-4 lg:mt-6 lg:gap-6 xl:grid-cols-[1fr_22rem]">
-        <Card flush>
-          <Toolbar>
-            <SearchBar label="Usta yoki viloyat" value={query} onChange={setQuery} />
-            <FilterSelect label="Daraja" allLabel="Barcha darajalar" options={levels.map(({ key, name }) => ({ value: key, label: name }))} value={level} onChange={setLevel} />
-          </Toolbar>
-          <DataTable key={month} caption="Oylik reyting" columns={columns} rows={visible} rowKey={({ usta }) => usta.id} onSelect={({ usta }) => setOpenId(usta.id)} />
-        </Card>
-        <div className="space-y-4 lg:space-y-6">
-          <Card title="Eng yaxshi uchlik" bodyClassName="pb-0 sm:pb-0"><Podium top={ranking.slice(0, 3)} /></Card>
-          <LevelDistribution ustas={ranking.map(({ usta }) => usta)} levels={levels} />
-        </div>
-      </div>
-      <Modal open={opened !== undefined} onClose={() => setOpenId(null)} title={opened?.name ?? ""} size="lg">
-        {opened && <UstaDetails usta={opened} levels={levels} />}
-      </Modal>
+      <QueryView query={query}>
+        {(board) => board.items.length === 0
+          ? <Card><EmptyState icon={ChartNoAxesColumn} title="Bu oyda ball yig'ilmagan" /></Card>
+          : <Board key={period} board={board} current={period === months[0].value} />}
+      </QueryView>
     </>
   );
 }
