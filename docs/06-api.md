@@ -38,6 +38,7 @@ Xato ko'rinishi:
 |---|---|---|
 | POST | `/public/applications` | Ariza. `channel`: `telegram` yoki `phone` |
 | GET | `/public/applications/{status_token}` | Ariza holati |
+| POST | `/public/applications/{status_token}/media` | Bajarilgan ishdan rasm (5 MB) yoki video (50 MB), 5 tagacha. Raqam band bo'lsa yoki son to'lsa ham javob 204, fayl saqlanmaydi |
 | GET | `/public/levels` | Bosqichlar: nomi, chegarasi, foizi |
 | POST | `/public/leads` | 3D konfiguratordan ustasiz mijoz. Tanlangan narsalar `context` da |
 | GET | `/auth/csrf` | CSRF cookie va qiymati |
@@ -63,7 +64,14 @@ POST /api/v1/public/applications
   "region": "Toshkent viloyati",
   "district": "",
   "experience_years": 6,
-  "specialties": ["profnastil", "tom"],
+  "specialties": ["Profnastil", "Shifer"],
+  "age": 34,
+  "team_size": 4,
+  "monthly_objects": 3,
+  "work_areas": "Zangiota, Sirdaryo",
+  "price_per_m2": 45000,
+  "warranty": "Ha, 2 yil",
+  "reference_phones": ["+998901110011"],
   "consent": true,
   "channel": "telegram"
 }

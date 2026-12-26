@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 
 from modules.applications.models import Application, TelegramToken
@@ -11,6 +12,8 @@ from modules.applications.services import (
     open_token,
     release_stale_claims,
 )
+from modules.catalog import services as catalog
+from modules.catalog.models import MediaAsset
 from modules.core.services import set_bot_username
 from modules.crm.models import Usta
 from modules.identity.models import TelegramAccount
@@ -249,3 +252,91 @@ def test_list_ordering_and_region(seeded, operator_api):
     assert names("ordering=-verification") == ["Olim", "Anvar"]
     assert names("region=Samarqand") == ["Olim"]
     operator_api.get("/staff/applications?ordering=phone", status=422)
+
+
+ANSWERS = {
+    "age": 34,
+    "team_size": 4,
+    "monthly_objects": 3,
+    "work_areas": "Zangiota, Sirdaryo",
+    "price_per_m2": 45_000,
+    "warranty": "Ha, 2 yil",
+    "reference_phones": ["+998901110011", "+998901110022"],
+}
+JPG = b"\xff\xd8\xff" + b"0" * 20
+MP4 = b"\x00\x00\x00\x18ftypmp42" + b"0" * 20
+HEIC = b"\x00\x00\x00\x18ftypheic" + b"0" * 20
+
+
+def send_media(response, content, status=204):
+    path = f"/api/v1/public/applications/{response['status_token']}/media"
+    result = Api().client.post(path, {"file": SimpleUploadedFile("ish.bin", content)})
+    assert result.status_code == status, result.content.decode()
+    return result.json()["error"]["code"] if status != 204 else None
+
+
+def detail(api):
+    return api.get(f"/staff/applications/{Application.objects.get().pk}")
+
+
+def test_operator_sees_work_answers(seeded, operator_api):
+    apply(**ANSWERS)
+    assert ANSWERS.items() <= detail(operator_api).items()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"age": 15},
+        {"team_size": 0},
+        {"price_per_m2": 0},
+        {"reference_phones": ["123"]},
+        {"reference_phones": ["+998901110011"] * 3},
+    ],
+)
+def test_wrong_work_answers(seeded, answer):
+    body = FORM | {"channel": "phone"} | answer
+    assert Api().error("post", "/public/applications", body, status=422) == "validation_error"
+
+
+def test_application_media(seeded, operator_api):
+    response = apply()
+    send_media(response, JPG)
+    send_media(response, MP4)
+    media = detail(operator_api)["media"]
+    assert [item["kind"] for item in media] == ["image", "video"]
+    assert [item["url"].rsplit(".")[-1] for item in media] == ["jpg", "mp4"]
+
+
+def test_wrong_media_is_rejected(seeded, monkeypatch):
+    response = apply()
+    assert send_media(response, b"<svg onload=alert(1)>", 422) == "invalid_media"
+    assert send_media(response, HEIC, 422) == "invalid_media"
+    monkeypatch.setattr(catalog, "MAX_VIDEO_BYTES", 10)
+    assert send_media(response, MP4, 422) == "file_too_large"
+    assert send_media({"status_token": "yolgon"}, JPG, 404) == "not_found"
+    assert not MediaAsset.objects.exists()
+
+
+def test_extra_media_is_dropped(seeded):
+    response = apply()
+    for _ in range(6):
+        send_media(response, JPG)
+    assert Application.objects.get().media.count() == 5
+
+
+def test_media_does_not_reveal_phone(seeded, usta):
+    """Band raqamga ham javob bir xil, lekin fayl saqlanmaydi va begona arizaga qo'shilmaydi."""
+    apply()
+    for phone in (usta.user.phone, PHONE):
+        response = apply(phone=phone)
+        send_media(response, JPG)
+        assert send_media(response, b"matn", 422) == "invalid_media"
+    assert not MediaAsset.objects.exists()
+
+
+def test_closed_application_takes_no_media(seeded):
+    response = apply()
+    Application.objects.update(status="rejected")
+    send_media(response, JPG)
+    assert not MediaAsset.objects.exists()

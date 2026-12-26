@@ -7,6 +7,9 @@ from modules.core.errors import AppError
 from .models import MediaAsset, ProductCategory
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_VIDEO_BYTES = 50 * 1024 * 1024
+# HEIC va AVIF rasm, M4A ovoz ham MP4 kabi "ftyp" bilan boshlanadi
+NOT_VIDEO_BRANDS = (b"heic", b"heix", b"hevc", b"mif1", b"msf1", b"avif", b"avis", b"M4A ")
 
 
 def _image_extension(head: bytes) -> str | None:
@@ -20,16 +23,55 @@ def _image_extension(head: bytes) -> str | None:
     return None
 
 
+def _video_extension(head: bytes) -> str | None:
+    if head[4:8] == b"ftyp" and head[8:12] not in NOT_VIDEO_BRANDS:
+        return "mov" if head[8:12] == b"qt  " else "mp4"
+    if head.startswith(b"\x1a\x45\xdf\xa3"):
+        return "webm"
+    return None
+
+
+def _read_head(file) -> bytes:
+    head = file.read(12)
+    file.seek(0)
+    return head
+
+
+def _save_asset(file, extension: str, kind: str, uploaded_by: str | None) -> MediaAsset:
+    asset = MediaAsset(kind=kind, meta={"size": file.size, "uploaded_by": uploaded_by})
+    asset.file.save(f"{asset.pk}.{extension}", file)
+    return asset
+
+
 def save_image(*, actor, file) -> MediaAsset:
     if file.size > MAX_IMAGE_BYTES:
         raise AppError("file_too_large", "Rasm 5 MB dan oshmasin", 422)
-    extension = _image_extension(file.read(12))
-    file.seek(0)
+    extension = _image_extension(_read_head(file))
     if extension is None:
         raise AppError("invalid_image", "Faqat JPG, PNG yoki WEBP rasm yuklang", 422)
-    asset = MediaAsset(meta={"size": file.size, "uploaded_by": str(actor.pk)})
-    asset.file.save(f"{asset.pk}.{extension}", file)
-    return asset
+    uploaded_by = str(actor.pk) if actor else None
+    return _save_asset(file, extension, MediaAsset.Kind.IMAGE, uploaded_by)
+
+
+def check_public_media(file) -> None:
+    """Saqlamasdan tekshiradi: ariza topilmaganda ham javob bir xil bo'lishi uchun."""
+    head = _read_head(file)
+    if _video_extension(head):
+        if file.size > MAX_VIDEO_BYTES:
+            raise AppError("file_too_large", "Video 50 MB dan oshmasin", 422)
+    elif not _image_extension(head):
+        raise AppError("invalid_media", "Faqat rasm (JPG, PNG, WEBP) yoki video yuklang", 422)
+    elif file.size > MAX_IMAGE_BYTES:
+        raise AppError("file_too_large", "Rasm 5 MB dan oshmasin", 422)
+
+
+def save_public_media(file) -> MediaAsset:
+    """Kirmagan odam yuborgan rasm yoki video."""
+    check_public_media(file)
+    extension = _video_extension(_read_head(file))
+    if extension:
+        return _save_asset(file, extension, MediaAsset.Kind.VIDEO, None)
+    return save_image(actor=None, file=file)
 
 
 @transaction.atomic

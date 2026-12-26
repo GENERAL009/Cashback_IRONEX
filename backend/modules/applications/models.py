@@ -3,6 +3,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models import Q
 
+from modules.catalog.models import MediaAsset
 from modules.core.models import BaseModel, EditableModel
 from modules.core.phone import validate_phone
 
@@ -44,6 +45,17 @@ class Application(EditableModel):
     district = models.CharField(max_length=100, blank=True)
     experience_years = models.PositiveSmallIntegerField(default=0)
     specialties = ArrayField(models.CharField(max_length=32), default=list, blank=True)
+    # Ish haqidagi savollar. Bo'sh qiymat: savollar qo'shilishidan oldingi ariza
+    age = models.PositiveSmallIntegerField(null=True, blank=True)
+    team_size = models.PositiveSmallIntegerField(null=True, blank=True)
+    monthly_objects = models.PositiveSmallIntegerField(null=True, blank=True)
+    work_areas = models.CharField(max_length=255, blank=True)
+    price_per_m2 = models.PositiveIntegerField(null=True, blank=True)
+    warranty = models.CharField(max_length=100, blank=True)
+    reference_phones = ArrayField(
+        models.CharField(max_length=13, validators=[validate_phone]), default=list, blank=True
+    )
+    media = models.ManyToManyField(MediaAsset, blank=True, related_name="+")
     channel = models.CharField(max_length=16, choices=Channel)
     verification = models.CharField(max_length=16, choices=Verification, default=Verification.NONE)
     telegram_id = models.BigIntegerField(null=True, blank=True)

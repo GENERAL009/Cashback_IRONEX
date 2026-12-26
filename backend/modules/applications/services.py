@@ -12,6 +12,7 @@ from django.utils import timezone
 from redis.exceptions import RedisError
 
 from modules.audit.services import record
+from modules.catalog.services import check_public_media, save_public_media
 from modules.core import crypto, ratelimit
 from modules.core.errors import AppError
 from modules.core.phone import normalize_phone
@@ -31,6 +32,7 @@ Status = Application.Status
 Verification = Application.Verification
 ACTIVE = (Status.AWAITING_TELEGRAM, Status.NEW, Status.IN_REVIEW)
 NO_ANSWER_LIMIT = 3
+MAX_MEDIA = 5
 
 
 def _confirm_minutes() -> int:
@@ -139,12 +141,33 @@ def _to_new(application: Application) -> None:
     publish("application.new", application_id=str(application.pk))
 
 
-def public_status(token: str) -> str:
-    """Ariza egasi ko'radigan holat. `new` va `in_review` farqlanmaydi: ikkalasi kutilmoqda."""
+def _read_status_token(token: str) -> dict:
     try:
-        body = json.loads(crypto.decrypt(token) or "")
+        return json.loads(crypto.decrypt(token) or "")
     except ValueError:
         raise AppError("not_found", "Topilmadi", 404) from None
+
+
+@transaction.atomic
+def add_media(*, token: str, file) -> None:
+    """Bajarilgan ishlardan rasm yoki video.
+
+    Raqam band bo'lgani uchun ariza yaratilmagan yoki fayllar soni to'lgan bo'lsa, fayl jimgina
+    tashlab yuboriladi: xato qaytsa, raqam tizimda borligi bilinib qolardi (docs 3.1).
+    """
+    ratelimit.hit(f"apply-media-ip:{client_ip()}", 60, 3600, strict=False)
+    body = _read_status_token(token)
+    check_public_media(file)
+    application = (
+        Application.objects.select_for_update().filter(pk=body["id"], status__in=ACTIVE).first()
+    )
+    if application and application.media.count() < MAX_MEDIA:
+        application.media.add(save_public_media(file))
+
+
+def public_status(token: str) -> str:
+    """Ariza egasi ko'radigan holat. `new` va `in_review` farqlanmaydi: ikkalasi kutilmoqda."""
+    body = _read_status_token(token)
     application = Application.objects.filter(pk=body["id"]).first()
     if application:
         status = application.status

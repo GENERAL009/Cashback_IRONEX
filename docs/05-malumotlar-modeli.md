@@ -52,6 +52,13 @@ erDiagram
         string district
         int experience_years
         string specialties
+        int age
+        int team_size
+        int monthly_objects
+        string work_areas
+        int price_per_m2 "so'm"
+        string warranty
+        string reference_phones "2 tagacha"
         string channel "telegram, phone"
         string verification "none, telegram_ok, phone_mismatch"
         bigint telegram_id "tasdiqlangan bo'lsa"
@@ -78,6 +85,8 @@ erDiagram
 ```
 
 `APPLICATION.status`: `awaiting_telegram`, `new`, `in_review`, `approved`, `rejected`.
+
+Arizadagi ish rasmlari va videolari `media_asset` da turadi, arizaga `application_media` orqali bog'lanadi (5 tagacha).
 
 ## 5.3. Mijoz va zakaz
 

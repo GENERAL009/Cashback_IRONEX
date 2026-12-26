@@ -20,6 +20,18 @@ async function shrink(file: File) {
   return new Promise<Blob>((resolve) => canvas.toBlob((blob) => resolve(blob!), "image/jpeg", 0.88));
 }
 
+/** Ariza yuborilgach, unga ish rasmi yoki videosini qo'shadi. Video o'z holicha ketadi. */
+export async function uploadApplicationMedia(statusToken: string, file: File) {
+  const form = new FormData();
+  if (file.type.startsWith("video/")) form.append("file", file);
+  else form.append("file", await shrink(file), "image.jpg");
+  await api.POST("/api/v1/public/applications/{status_token}/media", {
+    params: { path: { status_token: statusToken } },
+    body: form as unknown as { file: string },
+    bodySerializer: (body) => body as unknown as FormData,
+  });
+}
+
 export async function uploadImage(file: File) {
   const form = new FormData();
   form.append("file", await shrink(file), "image.jpg");
