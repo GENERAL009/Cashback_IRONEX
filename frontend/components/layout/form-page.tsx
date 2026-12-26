@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 
-/** Ariza va kirish sahifalari: chapda forma, keng ekranda o'ngda tom surati. */
+/** Ariza va kirish sahifalari: chapda forma, keng ekranda o'ngda tomli uy surati. */
 export function FormPage({ title, text, back, children }: { title: string; text?: string; back: string; children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,34rem)_1fr]">
@@ -23,7 +23,7 @@ export function FormPage({ title, text, back, children }: { title: string; text?
         {/* Forma uzun bo'lsa ham surat ekran balandligida qoladi, cho'zilib xiralashmaydi */}
         <div className="sticky top-0 h-dvh">
           {/* Telefonda surat ko'rinmaydi: `1px` eng kichik nusxani tanlatadi */}
-          <Image src="/images/roof-closeup.webp" alt="" fill sizes="(min-width: 1024px) 60vw, 1px" loading="eager" className="object-cover" />
+          <Image src="/images/house-tall.webp" alt="" fill sizes="(min-width: 1024px) 60vw, 1px" loading="eager" className="object-cover" />
           <div className="absolute inset-0 bg-linear-to-r from-black/70 to-transparent" />
         </div>
       </div>
