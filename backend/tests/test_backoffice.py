@@ -21,60 +21,57 @@ from modules.rewards.models import GiftClaim
 from tests.conftest import Api
 
 
-def test_dashboard(usta, make_order, operator_api):
-    make_order(usta, amount=60_000_000)
-    make_order(amount=5_000_000)
+def test_dashboard(usta, make_order, operator_api, grant):
+    make_order(amount=65_000_000)
+    grant(usta, 300_000)
+    grant(usta, -50_000)
     data = operator_api.get("/staff/dashboard")
-    assert data["pending"]["cashbacks"] == 1
-    assert data["month"]["sales_amount"] == 65_000_000
-    assert data["month"]["usta_sales_amount"] == 60_000_000
-    assert len(data["sales_by_month"]) == 12
-    assert data["sales_by_month"][-1] == {
-        "month": f"{timezone.localdate():%Y-%m}",
-        "amount": 65_000_000,
-        "usta_amount": 60_000_000,
-        "orders": 2,
-    }
+    assert (data["month"]["sales_amount"], data["month"]["coins_given"]) == (65_000_000, 250_000)
+    assert data["totals"]["coin_balance"] == 250_000
+    assert len(data["coins_by_month"]) == 12
+    month = f"{timezone.localdate():%Y-%m}"
+    assert data["coins_by_month"][-1] == {"month": month, "coins": 250_000}
+    assert data["coins_by_month"][0]["coins"] == 0
     top = data["top_ustas"][0]
-    assert (top["name"], top["orders_count"], top["level"]) == ("Jasur Karimov", 1, "Bronza")
+    assert (top["name"], top["coins"]) == ("Jasur Karimov", 250_000)
 
 
-def test_statistics(usta, make_order, operator_api, release):
-    release(make_order(usta))
+def test_statistics(usta, make_order, operator_api, grant):
+    make_order()
     make_order(category="stellaj", amount=1_000_000)
+    grant(usta, 200_000)
+    grant(usta, 50_000)
     data = operator_api.get("/staff/statistics")
-    assert data["sales"]["average_order"] == 5_500_000
+    assert data["sales"] == {"amount": 11_000_000, "orders": 2, "average_order": 5_500_000}
     assert [row["name"] for row in data["sales_by_category"]] == ["Profnastil", "Stellaj"]
     assert data["sales_by_day"][0]["orders"] == 2
-    assert data["coins"] == {"cashback": 200_000}
-    assert data["sales_by_region"][0]["region"] == "Toshkent viloyati"
+    assert data["coins"] == {"grant": 250_000}
+    assert data["coin_grants"] == {"count": 2, "ustas": 1, "coins": 250_000}
     operator_api.get("/staff/statistics?date_from=2027-02-01&date_to=2027-01-01", status=422)
 
 
-def test_usta_list(usta, make_usta, make_order, operator_api):
+def test_usta_list(usta, make_usta, operator_api, grant):
     make_usta("Olim", "Aliyev", region="Samarqand")
-    make_order(usta)
-    top = operator_api.get("/staff/ustas?ordering=-sales_amount")["items"][0]
-    assert (top["first_name"], top["sales_amount"], top["coin_pending"]) == (
-        "Jasur",
-        10_000_000,
-        200_000,
-    )
-    assert operator_api.get("/staff/ustas?search=olim aliyev")["count"] == 1
-    assert operator_api.get("/staff/ustas?region=Samarqand")["count"] == 1
+    grant(usta, 100)
+
+    def names(query):
+        return [row["first_name"] for row in operator_api.get(f"/staff/ustas?{query}")["items"]]
+
+    for ordering in ("-coins_granted", "-window_coins", "-coin_balance", "first_name"):
+        assert names(f"ordering={ordering}") == ["Jasur", "Olim"], ordering
+    assert names("search=olim aliyev") == names("region=Samarqand") == ["Olim"]
     detail = operator_api.get(f"/staff/ustas/{usta.pk}")
-    assert (detail["clients_count"], detail["rate_bps"]) == (1, 200)
+    assert (detail["window_coins"], detail["next_level"]["remaining"]) == (100, 999_900)
 
 
-def test_settings(admin_api, operator_api, usta, make_order):
-    body = {"cashback_hold_days": 3, "operator_approval_limit": 100}
+def test_settings(admin_api, operator_api):
+    body = {"new_usta_days": 10, "level_drop_days": 15}
     operator_api.patch("/staff/settings", body, status=403)
-    assert admin_api.patch("/staff/settings", body)["cashback_hold_days"] == 3
-    assert get_setting("client_attribution_days") == 180
-    assert make_order(usta)["cashback_status"] == "needs_approval"
-    admin_api.patch("/staff/settings", {"max_rate_bps": 9_000}, status=422)
+    assert admin_api.patch("/staff/settings", body)["new_usta_days"] == 10
+    assert get_setting("level_drop_days") == 15
+    admin_api.patch("/staff/settings", {"level_drop_days": 0}, status=422)
     log = admin_api.get("/staff/audit-log?action=setting.")["items"]
-    assert {"cashback_hold_days": 7} in [row["before"] for row in log]
+    assert {"new_usta_days": 30} in [row["before"] for row in log]
 
 
 def test_failed_messages_can_be_retried(admin_api, monkeypatch):
@@ -114,7 +111,7 @@ def test_audit_keeps_ip(admin, admin_api, make_order):
 
 
 def test_audit_has_readable_names(usta, admin_api, make_order):
-    order = make_order(usta)
+    order = make_order()
     admin_api.post(f"/staff/ustas/{usta.pk}/block", {"reason": "Tekshiruv"})
     log = admin_api.get("/staff/audit-log?limit=100")["items"]
     labels = {row["action"]: row["object_label"] for row in log}
@@ -159,14 +156,15 @@ def check_demo(now):
         ranks = {row["full_name"]: row for row in compute(month_start(timezone.localdate()))}
         for row in USTAS:
             usta = ustas[row.name]
-            assert (usta.ball, usta.coin_balance) == (row.ball, row.balance), row.name
+            opening = usta.coins_granted - row.coins  # eski daftardan o'tgan mayda qoldiq
+            assert usta.coin_balance == row.balance and 0 <= opening < 250_000, row.name
             if usta.user.is_active:
-                assert ranks[row.name]["ball"] == row.month_ball, row.name
+                assert ranks[row.name]["coins"] == row.month_coins, row.name
         jasur = ustas["Jasur Karimov"]
-        assert (jasur.coin_pending, jasur.level.name) == (600_000, "Kumush")
+        assert (jasur.coins_granted, jasur.level.name) == (3_990_000, "Kumush")
         assert ranks["Jasur Karimov"]["rank"] == 4
         pending = dashboard()["pending"]
-    assert (pending["applications"], pending["cashbacks"], pending["gift_claims"]) == (12, 3, 5)
+    assert (pending["applications"], pending["leads"], pending["gift_claims"]) == (12, 4, 5)
     assert find_wallet_mismatches() == []
     assert not OutboxEvent.objects.exists()
 
@@ -186,8 +184,7 @@ def test_demo_data(seeded, settings):
     ready = jasur.get("/usta/gift-claims?status=ready")["items"][0]
     assert (ready["gift_name"], ready["pickup_code"]) == ("Elektr choynak", "482916")
     assert ready["pickup_address"] == "IRONEX ofisi"
-    olim = jasur.get("/usta/leads?search=Olim")["items"][0]
-    assert (olim["status"], olim["order"]["cashback_amount"]) == ("completed", 600_000)
+    assert jasur.get("/usta/wallet/entries")["items"][0]["amount"] == 475_000
     assert jasur.get("/usta/notifications")["unread_count"] == 2
     assert jasur.get("/usta/me")["spins_available"] == 1
 

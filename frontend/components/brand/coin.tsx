@@ -18,7 +18,7 @@ export function CoinAmount({ amount, className }: { amount: number; className?: 
 }
 
 /** Asosiy balans: sahifadagi eng katta raqam */
-export function CoinBalance({ balance, pending }: { balance: number; pending: number }) {
+export function CoinBalance({ balance }: { balance: number }) {
   return (
     <div className="flex items-center gap-4 sm:gap-6">
       <Image src="/images/coin.webp" alt="" width={128} height={128} preload className="size-19 shrink-0 sm:size-28" />
@@ -27,7 +27,6 @@ export function CoinBalance({ balance, pending }: { balance: number; pending: nu
         <p className="figure text-[2.4rem] font-extrabold leading-none tracking-tight min-[380px]:text-[2.7rem] sm:text-6xl">
           {formatNumber(balance)}
         </p>
-        <p className="mt-2 text-muted">Kutilmoqda: <span className="num font-semibold text-ink">{formatNumber(pending)}</span></p>
       </div>
     </div>
   );

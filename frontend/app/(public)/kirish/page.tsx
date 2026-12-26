@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FormPage } from "@/components/layout/form-page";
-import { Login } from "@/features/auth/login";
+import { UstaLogin } from "@/features/auth/usta-login";
 
 export const metadata: Metadata = { title: "Kirish" };
 
 export default function Page() {
   return (
-    <FormPage title="Kirish" back="/">
-      <Suspense><Login /></Suspense>
+    <FormPage title="Kabinetga kirish" back="/">
+      <Suspense><UstaLogin /></Suspense>
     </FormPage>
   );
 }

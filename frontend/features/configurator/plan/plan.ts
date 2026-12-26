@@ -23,7 +23,11 @@ export const SHAPES: Record<ShapeKey, { name: string; points: Polygon }> = {
 export const WALL_LIMIT = { min: 1, max: 50_000 };
 const MAX_WALLS = 40;
 
-export const planOf = (shape: ShapeKey): Plan => ({ points: SHAPES[shape].points, closed: true, gables: [], shed: false });
+/** To'rtburchak uy ikki qiyalikli tom bilan ochiladi, qolgan shakllar to'rt qiyalikli */
+export function planOf(shape: ShapeKey): Plan {
+  const plan: Plan = { points: SHAPES[shape].points, closed: true, gables: [], shed: false };
+  return shape === "rect" ? withSlopes(plan, 2) : plan;
+}
 export const EMPTY_PLAN: Plan = { points: [], closed: false, gables: [], shed: false };
 
 const isStraight = (p: Point, q: Point, r: Point) => (p[0] === q[0] && q[0] === r[0]) || (p[1] === q[1] && q[1] === r[1]);

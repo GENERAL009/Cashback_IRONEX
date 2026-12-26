@@ -13,8 +13,3 @@ def normalize_phone(raw: str) -> str:
     phone = "+" + digits
     validate_phone(phone)
     return phone
-
-
-def mask_phone(phone: str) -> str:
-    """Loglar uchun: +998 90 *** ** 67"""
-    return f"{phone[:4]} {phone[4:6]} *** ** {phone[-2:]}"

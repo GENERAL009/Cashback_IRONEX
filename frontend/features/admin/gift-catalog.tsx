@@ -4,7 +4,6 @@ import { keepPreviousData } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { CoinAmount } from "@/components/brand/coin";
-import { LevelBadge } from "@/components/brand/level";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
@@ -22,7 +21,6 @@ import { formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { useList } from "@/lib/use-list";
 import { GiftFormModal } from "./gift-form";
-import { useLevels } from "./lists";
 
 export function GiftCatalog() {
   const { isAdmin } = useSession();
@@ -31,7 +29,6 @@ export function GiftCatalog() {
   const { run, pending } = useAction();
   const { state, params } = useList();
   const query = $api.useQuery("get", "/api/v1/staff/gifts", { params: { query: params } }, { placeholderData: keepPreviousData });
-  const { data: levels = [] } = useLevels();
 
   const setActive = (gift: StaffGift, is_active: boolean) => run(
     () => api.PATCH("/api/v1/staff/gifts/{gift_id}", { params: { path: { gift_id: gift.id } }, body: { is_active } }),
@@ -48,12 +45,6 @@ export function GiftCatalog() {
       ),
     },
     { key: "price", header: "Narxi", align: "right", from: 590, cell: (gift) => gift.coin_price === null ? <span className="text-muted">Do'konda yo'q</span> : <CoinAmount amount={gift.coin_price} /> },
-    {
-      key: "level", header: "Bosqich", from: 700, cell: (gift) => {
-        const level = levels.find(({ gifts }) => gifts.some(({ id }) => id === gift.id));
-        return level ? <LevelBadge name={level.name} color={level.color} /> : <span className="text-muted">Yo'q</span>;
-      },
-    },
     { key: "stock", header: "Omborda", align: "right", from: 340, cell: (gift) => <><span className={gift.available > 0 ? "num" : "text-error"}>{gift.available > 0 ? formatNumber(gift.available) : "Tugadi"}</span>{gift.reserved > 0 && <span className="num block text-small text-muted">{gift.reserved} tasi band</span>}</> },
     { key: "active", header: "Faol", from: 700, cell: (gift) => <Toggle label={gift.name} hideLabel checked={gift.is_active} disabled={pending || !isAdmin} onChange={(active) => setActive(gift, active)} /> },
   ];
@@ -83,7 +74,7 @@ export function GiftCatalog() {
         open={deleting !== null}
         onClose={() => setDeleting(null)}
         title="Sovg'ani o'chirasizmi?"
-        description={`${deleting?.name} katalogdan butunlay o'chadi. Ustalar so'ragan yoki bosqichga biriktirilgan sovg'a o'chmaydi, uni "Faol" tugmasi bilan yashirish mumkin.`}
+        description={`${deleting?.name} katalogdan butunlay o'chadi. Ustalar so'ragan sovg'a o'chmaydi, uni "Faol" tugmasi bilan yashirish mumkin.`}
         confirmLabel="O'chirish"
         danger
         success="Sovg'a o'chirildi"

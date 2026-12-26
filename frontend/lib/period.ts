@@ -14,6 +14,13 @@ export function recentPeriods(count = 12): Option[] {
   });
 }
 
+/** Oyning birinchi va oxirgi kuni, sana filtri uchun. Bo'sh qiymat: barcha oylar */
+export function monthRange(period: string) {
+  if (!period) return { date_from: "", date_to: "" };
+  const [year, month] = period.split("-").map(Number);
+  return { date_from: `${period}-01`, date_to: `${period}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}` };
+}
+
 export const monthName = (period: string) => MONTHS[Number(period.slice(5, 7)) - 1];
 
 /** Oy tugashiga qolgan to'liq kunlar */

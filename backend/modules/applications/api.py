@@ -2,22 +2,28 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
+from django.contrib.auth import login
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.views.decorators.csrf import csrf_protect
 from ninja import File, Router, Schema, Status, UploadedFile
+from ninja.decorators import decorate_view
 from ninja.pagination import paginate
 from pydantic import Field, StringConstraints, field_validator
 
 from modules.catalog.api import MediaOut
 from modules.catalog.models import MediaAsset
-from modules.core.ordering import by_choice, sort
+from modules.core.ordering import sort
 from modules.core.schemas import Name, OptionalName, Phone
+from modules.crm.models import Usta
+from modules.identity.api import MeOut
 from modules.identity.permissions import staff_only
 
 from . import services
 from .models import Application
 
 public_router = Router()
+auth_router = Router()
 staff_router = Router(auth=staff_only)
 
 Specialty = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)]
@@ -43,7 +49,6 @@ class ApplicationIn(Schema):
         [], max_length=2, description="Oxirgi buyurtmachilar, ularning roziligi bilan"
     )
     consent: bool
-    channel: Application.Channel
     website: str = Field(
         "", description="Bo'sh qoldiring. Yashirin maydon: uni faqat botlar to'ldiradi"
     )
@@ -59,12 +64,11 @@ class ApplicationIn(Schema):
 class ApplicationCreatedOut(Schema):
     status: Application.Status
     status_token: str
-    telegram_url: str | None = Field(description="Telefon yo'lida yoki bot ulanmagan bo'lsa: null")
-    expires_at: datetime | None
 
 
 class ApplicationStatusOut(Schema):
     status: Application.Status
+    reject_reason: str = Field(description="Rad etilmagan bo'lsa, bo'sh")
 
 
 @public_router.post("/applications", response=ApplicationCreatedOut)
@@ -86,8 +90,31 @@ def add_application_media(request, status_token: str, file: File[UploadedFile]):
 
 @public_router.get("/applications/{status_token}", response=ApplicationStatusOut)
 def application_status(request, status_token: str):
-    """awaiting_telegram, new (ko'rib chiqilmoqda), approved yoki rejected."""
-    return {"status": services.public_status(status_token)}
+    """new (ko'rib chiqilmoqda), approved yoki rejected."""
+    return services.public_status(status_token)
+
+
+# --- Kirish -------------------------------------------------------------------------------
+# identity da emas: ariza hali ko'rilmagan bo'lsa, javobda shu aytiladi
+
+
+class OtpVerifyIn(Schema):
+    request_id: UUID
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10)]
+
+
+@auth_router.post("/otp/verify", response=MeOut)
+@decorate_view(csrf_protect)
+def otp_verify(request, data: OtpVerifyIn):
+    """Kod to'g'ri bo'lsa sessiya ochiladi.
+
+    400 `invalid_code` (`error.attempts_left` bilan), `code_expired`, `too_many_attempts`. Kod
+    to'g'ri, lekin kabinet yo'q bo'lsa 403: `application_pending`, `application_rejected`,
+    `not_registered`, `blocked` yoki `password_required` (xodim raqami).
+    """
+    user = services.login_by_code(data.request_id, data.code)
+    login(request, user)
+    return user
 
 
 # --- Invoice bo'limi ----------------------------------------------------------------------
@@ -102,9 +129,9 @@ class ApplicationOut(Schema):
     district: str
     experience_years: int
     specialties: list[str]
-    channel: Application.Channel
-    verification: Application.Verification
-    telegram_phone: str
+    phone_confirmed: bool = Field(
+        description="Raqam egasi kod bilan kirib ko'rgan yoki operator u bilan gaplashgan"
+    )
     status: Application.Status
     assigned_to_id: UUID | None
     assigned_to_name: str | None
@@ -135,6 +162,9 @@ class ApplicationDetailOut(ApplicationOut):
     reference_phones: list[str]
     media: list[ApplicationMediaOut] = Field(description="Bajargan ishlaridan rasm va videolar")
     previous: list[ApplicationOut] = Field(description="Shu raqamdan kelgan oldingi arizalar")
+    existing_usta_id: UUID | None = Field(
+        description="Raqam ro'yxatda bor, qabul qilib bo'lmaydi. Usta saytga kod bilan kiradi"
+    )
 
     @staticmethod
     def resolve_media(application):
@@ -143,6 +173,11 @@ class ApplicationDetailOut(ApplicationOut):
     @staticmethod
     def resolve_previous(application):
         return _applications().filter(phone=application.phone).exclude(pk=application.pk)
+
+    @staticmethod
+    def resolve_existing_usta_id(application):
+        ustas = Usta.objects.filter(user__phone=application.phone)
+        return ustas.values_list("pk", flat=True).first()
 
 
 class ApproveIn(Schema):
@@ -155,11 +190,11 @@ class ApproveIn(Schema):
     district: OptionalName = None
     experience_years: int = Field(None, ge=0, le=70)
     specialties: list[Specialty] = Field(None, max_length=10)
+    phone_confirmed: bool = Field(None, description="Raqam egasi bilan gaplashildi")
 
 
 class ApprovedOut(Schema):
     usta_id: UUID
-    referral_code: str
 
 
 class RejectIn(Schema):
@@ -167,9 +202,7 @@ class RejectIn(Schema):
     comment: str = Field("", max_length=255)
 
 
-ApplicationOrdering = Literal[
-    "created_at", "-created_at", "first_name", "-first_name", "verification", "-verification"
-]
+ApplicationOrdering = Literal["created_at", "-created_at", "first_name", "-first_name"]
 
 
 def _applications():
@@ -181,7 +214,7 @@ def _applications():
 def list_applications(
     request,
     status: Application.Status | None = None,
-    verification: Application.Verification | None = None,
+    phone_confirmed: bool | None = None,
     region: str | None = None,
     search: str | None = None,
     ordering: ApplicationOrdering = "created_at",
@@ -189,8 +222,8 @@ def list_applications(
     applications = _applications()
     if status:
         applications = applications.filter(status=status)
-    if verification:
-        applications = applications.filter(verification=verification)
+    if phone_confirmed is not None:
+        applications = applications.filter(phone_confirmed=phone_confirmed)
     if region:
         applications = applications.filter(region=region)
     if search:
@@ -200,8 +233,7 @@ def list_applications(
                 | Q(last_name__icontains=word)
                 | Q(phone__contains=word)
             )
-    verifications = by_choice("verification", Application.Verification)
-    return sort(applications, ordering, {"verification": verifications})
+    return sort(applications, ordering)
 
 
 @staff_router.get("/applications/{application_id}", response=ApplicationDetailOut)
@@ -228,12 +260,12 @@ def application_no_answer(request, application_id: UUID):
 
 @staff_router.post("/applications/{application_id}/approve", response=ApprovedOut)
 def approve_application(request, application_id: UUID, data: ApproveIn | None = None):
-    """Usta, hamyon, referal kod va ruletka spini birga yaratiladi. Ustaga xabar boradi."""
+    """Usta, hamyon va ruletka spini birga yaratiladi."""
     corrections = data.dict(exclude_unset=True) if data else {}
     usta = services.approve(
         actor=request.auth, application_id=application_id, corrections=corrections
     )
-    return {"usta_id": usta.pk, "referral_code": usta.referral_code}
+    return {"usta_id": usta.pk}
 
 
 @staff_router.post("/applications/{application_id}/reject", response=ApplicationOut)

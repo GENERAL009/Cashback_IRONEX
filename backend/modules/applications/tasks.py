@@ -4,6 +4,5 @@ from . import services
 
 
 @shared_task
-def expire_applications() -> None:
-    services.expire_unconfirmed()
+def release_stale_claims() -> None:
     services.release_stale_claims()

@@ -49,7 +49,7 @@ export function HouseViewer({ onView, isDrawing, className, ...house }: Props) {
   const webgl = useSyncExternalStore(subscribe, hasWebGL, () => null);
   const [showFrame, setShowFrame] = useState(false);
   const [spinning, setSpinning] = useState(false);
-  const total = sheetsOf(model.panels.roof).length;
+  const total = sheetsOf(model.drawnRoof).length;
   const [laid, setLaid] = useLaying(total);
   const stopSpin = useCallback(() => setSpinning(false), []);
   const isLaying = laid !== null;

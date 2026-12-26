@@ -11,7 +11,7 @@ extend-exclude = ["migrations"]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.importlinter]
-root_packages = ["modules", "bot", "config"]
+root_packages = ["modules", "config"]
 
 # Yuqoridagi qatlam pastdagini chaqira oladi, teskarisi mumkin emas.
 # docs/04-arxitektura.md, 4.3

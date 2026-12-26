@@ -4,7 +4,6 @@ import { Plus, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Toggle } from "@/components/ui/field";
 import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { QueryView } from "@/components/ui/query-view";
@@ -17,6 +16,7 @@ import type { Campaign } from "@/lib/api/types";
 import { averageSpinCost, FULL_WEIGHT, pickPrize } from "@/lib/domain/rules";
 import { formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
+import { FeatureSwitch } from "./feature-switch";
 import { useGifts } from "./lists";
 import { type PrizeRow, RoulettePrizes } from "./roulette-prizes";
 
@@ -70,35 +70,24 @@ function RouletteEditor({ campaign }: { campaign?: Campaign }) {
   const [draft, setDraft] = useState<Draft | null>(campaign ? null : EMPTY);
   const { run, pending } = useAction();
   const config = draft ?? toDraft(campaign!);
-  const active = campaign?.is_active ?? false;
 
   const change = (changes: Partial<Draft>) => setDraft({ ...config, ...changes });
   const giftName = (id: string | null) => gifts.find((gift) => gift.id === id)?.name ?? campaign?.segments.find((segment) => segment.gift_id === id)?.gift_name ?? null;
   const prizes = config.segments.map(({ prize_type, value, gift_id }) => ({ prize_type, value, gift_name: giftName(gift_id) }));
 
-  /** Har saqlash yangi versiya: eski yutuqlar qaysi sozlamada bo'lgani tarixda qoladi */
+  /** Har saqlash yangi versiya va endi shu aylanadi: eski yutuqlar qaysi sozlamada bo'lgani tarixda qoladi */
   async function save() {
     const saved = await run(async () => {
       const { id } = await unwrap(api.POST("/api/v1/staff/roulette/campaigns", { body: config }));
-      if (active) await api.POST("/api/v1/staff/roulette/campaigns/{campaign_id}/activate", { params: { path: { campaign_id: id } } });
+      await api.POST("/api/v1/staff/roulette/campaigns/{campaign_id}/activate", { params: { path: { campaign_id: id } } });
     }, "Ruletka saqlandi");
     if (saved) setDraft(null);
   }
 
-  const toggle = (on: boolean) => run(() => {
-    const params = { path: { campaign_id: campaign!.id } };
-    return on
-      ? api.POST("/api/v1/staff/roulette/campaigns/{campaign_id}/activate", { params })
-      : api.POST("/api/v1/staff/roulette/campaigns/{campaign_id}/deactivate", { params });
-  }, on ? "Ruletka yoqildi" : "Ruletka o'chirildi, ustalarning spinlari saqlanadi");
-
   return (
     <>
-      <PageHeader
-        title="Ruletka"
-        subtitle={campaign ? `${campaign.version}-versiya, ${formatNumber(campaign.spins_count)} marta aylantirilgan` : "Hali sozlanmagan"}
-        actions={<Toggle label={active ? "Faol" : "O'chirilgan"} checked={active} disabled={!isAdmin || !campaign || pending} onChange={toggle} />}
-      />
+      <PageHeader title="Ruletka" subtitle={campaign ? `${campaign.version}-versiya, ${formatNumber(campaign.spins_count)} marta aylantirilgan` : "Hali sozlanmagan"} />
+      <FeatureSwitch setting="roulette_enabled" name="Ruletka" hiddenNote="Ustalarning spinlari saqlanib turadi. Yangi ustaga spin berilmaydi." />
       <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 xl:grid-cols-[1fr_1.25fr]">
         <Preview key={config.segments.length} prizes={prizes} rows={config.segments} />
         <Card title="Sovrinlar" flush action={isAdmin && config.segments.length < MAX_ROWS && <Button variant="ghost" size="sm" onClick={() => change({ segments: [...config.segments, NEW_ROW] })}><Plus className="size-4" aria-hidden />Sovrin qo'shish</Button>}>

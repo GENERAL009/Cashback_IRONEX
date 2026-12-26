@@ -1,5 +1,9 @@
 :80 {
 	@backend path /api/* /django-admin/* /static/*
 	reverse_proxy @backend api:8000
+	# SMS yuboradigan telefon kompyuterga IP manzil bilan ulanadi, Django esa uni tanimaydi
+	reverse_proxy /gateway/* api:8000 {
+		header_up Host localhost
+	}
 	reverse_proxy web:3000
 }

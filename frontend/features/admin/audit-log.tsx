@@ -22,9 +22,9 @@ const ACTIONS: Record<string, string> = {
   "usta.updated": "Usta ma'lumotini o'zgartirdi",
   "user.blocked": "Bloklandi",
   "user.unblocked": "Faollashtirildi",
-  "wallet.adjusted": "Coinni tuzatdi",
-  "lead.updated": "Mijoz holatini o'zgartirdi",
-  "client.reassigned": "Mijoz ustasini almashtirdi",
+  "user.password_reset": "Ustaga yangi parol berdi",
+  "coins.granted": "Coin berdi yoki qaytarib oldi",
+  "lead.updated": "So'rov holatini o'zgartirdi",
   "order.created": "Zakaz yaratdi",
   "order.updated": "Zakazni o'zgartirdi",
   "order.status_changed": "Zakaz holatini o'zgartirdi",
@@ -32,8 +32,6 @@ const ACTIONS: Record<string, string> = {
   "return.requested": "Qaytarish so'radi",
   "return.approved": "Qaytarishni tasdiqladi",
   "return.rejected": "Qaytarishni rad etdi",
-  "cashback.approved": "Cashbackni tasdiqladi",
-  "cashback.rejected": "Cashbackni rad etdi",
   "gift.approved": "Sovg'a so'rovini tasdiqladi",
   "gift.rejected": "Sovg'a so'rovini rad etdi",
   "gift.ready": "Sovg'ani tayyor deb belgiladi",
@@ -45,7 +43,7 @@ const ACTIONS: Record<string, string> = {
   "level.created": "Bosqich qo'shdi",
   "level.updated": "Bosqichni o'zgartirdi",
   "level.gifts_updated": "Bosqich sovg'asini o'zgartirdi",
-  "rate.updated": "Cashback foizini o'zgartirdi",
+  "rate.updated": "Mahsulot foizini o'zgartirdi",
   "promocode.created": "Promokod yaratdi",
   "promocode.updated": "Promokodni o'zgartirdi",
   "roulette.created": "Ruletkani sozladi",
@@ -60,6 +58,13 @@ const ACTIONS: Record<string, string> = {
   "user.password_changed": "Parolini almashtirdi",
   "user.totp_enabled": "Ikkinchi kodni yoqdi",
   "user.totp_reset": "Ikkinchi kodni o'chirdi",
+};
+/** Endi bajarilmaydigan, lekin eski yozuvlarda uchraydigan amallar */
+const OLD_ACTIONS: Record<string, string> = {
+  "wallet.adjusted": "Coinni tuzatdi",
+  "client.reassigned": "Mijoz ustasini almashtirdi",
+  "cashback.approved": "Cashbackni tasdiqladi",
+  "cashback.rejected": "Cashbackni rad etdi",
 };
 const OPTIONS: Option[] = Object.entries(ACTIONS).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
 

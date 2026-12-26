@@ -85,9 +85,9 @@ export function ClaimDialog({ action, ...props }: Props & { action: ClaimAction 
         open
         onClose={onClose}
         title={`${claim.gift_name}: tayyor`}
-        description={<>Sovg'a ofisda ekanini tasdiqlang. <strong className="text-ink">{claim.usta_name}</strong> 6 xonali olib ketish kodi va QR oladi.</>}
+        description={<>Sovg'a ofisda ekanini tasdiqlang. <strong className="text-ink">{claim.usta_name}</strong> kabinetida 6 xonali olib ketish kodi va QR ko'radi.</>}
         confirmLabel="Tayyor"
-        success="Olib ketish kodi yuborildi"
+        success="Sovg'a tayyor deb belgilandi"
         onConfirm={() => api.POST("/api/v1/staff/gift-claims/{claim_id}/ready", { params: pathOf(claim) })}
       />
     );

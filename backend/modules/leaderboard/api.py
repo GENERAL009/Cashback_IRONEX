@@ -19,16 +19,16 @@ class RowOut(Schema):
     region: str
     level: str
     level_color: str
-    ball: int
+    coins: int = Field(description="Shu davrda korxonadan olgani")
     is_me: bool
 
 
 class MyRankOut(Schema):
     rank: int | None
     previous_rank: int | None
-    ball: int
+    coins: int
     to_next: int | None = Field(
-        description="Oldingi o'rindagi ustadan farq. Hali ball yo'q bo'lsa: oxirgi o'rindagi ball"
+        description="Oldingi o'rindan farq. Hali coin olmagan bo'lsa: oxirgi o'rindagi coin"
     )
 
 

@@ -10,11 +10,11 @@ flowchart LR
     B --> C[Profnastil turi va RAL rangi]
     C --> D[Maydon va taxminiy narx]
     D --> E[Konfiguratsiya saqlanadi]
-    E --> F[Lead yaratiladi, usta biriktiriladi]
-    F --> G[Oddiy zakaz va cashback oqimi]
+    E --> F[So'rov adminkaga tushadi]
+    F --> G[Operator qo'ng'iroq qiladi, oddiy zakaz]
 ```
 
-Oxirgi ikki qadam MVP da tayyor bo'ladi. 3D faqat lead yaratishning yangi yo'li, cashback qismi o'zgarmaydi.
+Oxirgi ikki qadam MVP da tayyor bo'ladi. So'rov va zakaz ustaga bog'lanmaydi.
 
 ## 7.2. Hozir qilinadigan ishlar
 
@@ -65,4 +65,4 @@ erDiagram
 - **Hajm:** telefon uchun bitta uy 5 MB gacha (maqsad), oddiy va batafsil variantlari bilan.
 - **Zaif telefon:** 3D o'rniga oldindan olingan rasmlar ko'rsatiladi.
 - **Qayta ishlash:** yuklangan modelni siqish alohida Celery navbatida. Serverni band qilsa, alohida servisga chiqadi.
-- **Narx:** 3D dagi summa taxminiy. Yakuniy narxni operator tasdiqlaydi, cashback faqat haqiqiy zakazdan.
+- **Narx:** 3D dagi summa taxminiy. Yakuniy narxni operator tasdiqlaydi.

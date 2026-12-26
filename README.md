@@ -1,6 +1,6 @@
 # IRONEX Cashback
 
-Ustalar uchun cashback tizimi. Dizayn hujjatlari: [docs/README.md](docs/README.md).
+Ustalar uchun mukofot tizimi: coinni korxona admini beradi, usta uni sovg'aga almashtiradi. Dizayn hujjatlari: [docs/README.md](docs/README.md).
 
 ## Ishga tushirish
 
@@ -14,19 +14,19 @@ Birinchi marta paketlar yuklanadi, bu bir necha daqiqa oladi. Baza migratsiyasi 
 
 | Manzil | Nima |
 |---|---|
-| http://localhost:8080 | Sayt |
-| http://localhost:8080/api/v1/docs | API hujjati |
-| http://localhost:8080/django-admin/ | Bazani ko'rish, faqat o'qish uchun |
+| http://localhost | Sayt |
+| http://localhost/api/v1/docs | API hujjati |
+| http://localhost/django-admin/ | Bazani ko'rish, faqat o'qish uchun |
 
 Bo'sh bazaga namuna ma'lumot o'zi yoziladi: 22 usta, bir yillik zakazlar, arizalar, sovg'alar, promokodlar. Kirish uchun:
 
-| Kim | Telefon | Parol yoki kod |
+| Kim | Telefon | Parol |
 |---|---|---|
 | Admin | `+998900000000` | `ironex-admin` |
 | Operator | `+998900000002` | `ironex-admin` |
-| Usta (Jasur Karimov) | `+998901234567` | Telefon raqam bilan kiriladi, kod sahifaning o'zida ko'rinadi |
+| Usta (Jasur Karimov) | `+998901234567` | `ironex-usta` |
 
-Haqiqiy usta Telegram orqali kiradi ([pastda](#telegram-bot)), SMS kerak emas. Lokal muhitda kod `/auth/otp/request` javobidagi `dev_code` maydonida keladi va worker logiga ham yoziladi. Serverda (`DEBUG=False`) u bo'sh.
+Parol bilan `/kirish/xodim` sahifasidan kiriladi. Parol faqat namunadagi ustalarda bor. Haqiqiy usta parolsiz, telefoniga keladigan kod bilan kiradi.
 
 Namuna kerak bo'lmasa, birinchi ishga tushirishdan oldin `.env` ga `DEMO_DATA=False` yoziladi. Namuna faqat usta va zakaz yo'q bazaga yoziladi. Bazani o'chirib, namunani yangidan olish (lokal ma'lumotning hammasi o'chadi):
 
@@ -35,17 +35,41 @@ docker compose down -v
 docker compose up
 ```
 
-Port band bo'lsa yoki Telegram token qo'shmoqchi bo'lsangiz, `.env.example` ni `.env` nomi bilan nusxalab o'zgartiring.
+80-port band bo'lsa, `.env.example` ni `.env` nomi bilan nusxalab, `APP_PORT` ni o'zgartiring.
+
+Shu tarmoqdagi telefon yoki boshqa kompyuterdan `http://<kompyuter IP si>` orqali ochiladi, port yozilmaydi. Buning uchun IP `.env` dagi `ALLOWED_HOSTS` ga qo'shiladi va `docker compose up -d` bajariladi. IP o'zgarsa, `.env` da ham yangilanadi.
+
+## Internetdan ochish (ngrok)
+
+`.env` da `ALLOWED_HOSTS` ga ngrok manzili, `CSRF_TRUSTED_ORIGINS` ga shu manzil `https://` bilan yoziladi. Keyin `docker compose up -d` va `ngrok http 8080`. Havolani bilgan har kim saytni ochadi, shuning uchun avval admin parolini almashtiring.
+
+## Usta kirishi: SMS va Telegram
+
+Kod avval SMS bilan yuboriladi. SMS ketmasa yoki 2 daqiqada kelmasa, sayt Telegram botni ochadi: usta kontaktini yuboradi va kodni shu yerdan oladi. Ikkalasi ham `.env` da sozlanadi. Hech biri sozlanmagan bo'lsa, lokal muhitda kod saytning o'zida ko'rinadi.
+
+**SMS.** Uni SIM kartali Android telefondagi OTP Sender ilovasi yuboradi.
+
+1. Kalit yarating: `docker compose exec api python -c "import secrets; print(secrets.token_urlsafe(32))"`
+2. Uni `.env` ga yozing: `GATEWAY_KEY=...`
+3. `docker compose up -d` ni qayta bajaring.
+4. OTP Sender ga sayt manzilini va shu kalitni kiriting. Telefon sayt manzilini ocha olishi kerak, `localhost` unga ko'rinmaydi. Haqiqiy raqamlar bilan faqat HTTPS manzil ishlating.
+5. Tekshirish: `/api/v1/health` da `gateway_online` `true` bo'ladi.
+
+**Telegram.** @BotFather bergan tokenni `.env` ga `TELEGRAM_BOT_TOKEN=...` deb yozing va `docker compose up -d` ni bajaring. Bot nomini sayt o'zi biladi. Bitta token bir vaqtda faqat bitta joyda ishlaydi: demo va lokal muhitga alohida bot oching.
+
+Kalit va tokenni hech kimga yubormang va git ga qo'shmang.
+
+Internetdagi demo (`compose.demo.yaml`) uchun shu ikki qator `.env.demo` ga yoziladi. U yerda telefon saytning umumiy parolisiz, faqat o'z kaliti bilan ulanadi.
 
 ## Servislar
 
 | Servis | Vazifasi |
 |---|---|
-| `proxy` | Caddy: `/api` ni Django ga, qolganini Next.js ga yo'naltiradi |
+| `proxy` | Caddy: `/api` va `/gateway` ni Django ga, qolganini Next.js ga yo'naltiradi |
 | `web` | Next.js: ochiq sahifalar, usta kabineti, adminka |
 | `api` | Django va Django Ninja |
 | `worker`, `beat` | Celery: fon vazifalari va jadval |
-| `bot` | Telegram bot. Token bo'lmasa kutib turadi |
+| `bot` | Telegram bot: SMS kelmasa, kirish kodini beradi. Token bo'lmasa, kutib turadi |
 | `migrate` | Bir marta ishlab to'xtaydi: migratsiya, boshlang'ich va namuna ma'lumot |
 | `db`, `redis` | PostgreSQL 18, Redis 8 |
 
@@ -55,21 +79,21 @@ Kod o'zgarsa `api` va `web` o'zi yangilanadi. `worker`, `beat` va `bot` uchun: `
 
 ```
 backend/
+  bot/             Telegram bot
   config/          sozlamalar, API yig'ilishi, Celery
   modules/
     core/          umumiy asos: model, xato, telefon, sozlama
     identity/      foydalanuvchi, rol, kirish
     applications/  usta arizalari (Invoice)
-    crm/           usta, mijoz, zakaz
+    crm/           usta, saytdan kelgan so'rov, zakaz
     catalog/       mahsulot, media
-    loyalty/       foiz, bosqich, hamyon, ball
+    loyalty/       coin berish, hamyon, bosqich rangi
     rewards/       sovg'alar
     promo/         promokod, ruletka
     leaderboard/   reyting
-    notifications/ outbox va xabarlar
+    notifications/ outbox, xabarlar, SMS navbati va OTP Sender manzillari
     audit/         jurnal
     backoffice/    bosh panel, statistika, umumiy sozlamalar
-  bot/             aiogram
   tests/
 frontend/
   app/(public)/    landing, ariza, kirish
@@ -87,7 +111,7 @@ infra/             Caddy sozlamasi
 - **Qayta yuborilishi mumkin bo'lgan amal:** `core.idempotency.run_once` ichida bajariladi.
 - **Ro'yxatni saralash:** `core.ordering` dagi `sort` ga ruxsat etilgan maydonlar beriladi.
 - **Enum:** nomi butun loyihada takrorlanmasin (`LeadStatus`, `OrderStatus`), aks holda API sxemasida bir-birini bosib ketadi.
-- **Coin:** faqat `loyalty.services.post_coins` orqali o'zgaradi.
+- **Coin:** faqat `loyalty.services.post_coins` orqali o'zgaradi. Ustaga coinni admin beradi: `loyalty.services.grant_coins`.
 - **Xabar:** asosiy tranzaksiya ichida `notifications.services.publish`, qayta ishlovchi funksiya modulning `handlers.py` faylida `@on_event` bilan yoziladi.
 - **Sahifa:** `app/` ga papka qo'shiladi, menyuga chiqishi uchun `lib/navigation.ts` ga qator yoziladi.
 
@@ -100,22 +124,13 @@ docker compose exec api ruff check .                    kod uslubi
 docker compose exec api python manage.py makemigrations model o'zgargandan keyin
 docker compose exec web npm run typecheck               TypeScript
 docker compose exec web npm run api:types               API o'zgarsa, tiplarni yangilash
-docker compose up --build -V                            paket qo'shilgandan keyin
+docker compose up --build -V --remove-orphans           yangi kod olingandan keyin
 docker compose down                                     to'xtatish, ma'lumot saqlanadi
 ```
-
-## Telegram bot
-
-`.env` dagi `TELEGRAM_BOT_TOKEN` ga BotFather bergan token yoziladi va `docker compose up -d` qayta ishga tushiriladi. Bot nomini tizim o'zi aniqlaydi. Token bo'lmasa, arizalar telefon yo'li bilan qabul qilinadi.
-
-Usta bot orqali kiradi: saytda "Telegram orqali kirish", botda "Raqamni yuborish", keyin "Kabinetga kirish". O'zingiz sinab ko'rish uchun saytda o'z raqamingiz bilan ariza qoldiring, uni botda tasdiqlang va adminkada "Invoice" bo'limida qabul qiling.
-
-Botdagi havola `SITE_URL` dan yasaladi. Lokal muhitda u `http://127.0.0.1:8080`, shuning uchun tugma faqat sayt ishlayotgan kompyuterdagi Telegramda ochiladi. Telegram telefonda bo'lsa, saytda telefon raqam bilan kiring, kod botga keladi. Serverda `SITE_URL` ga saytning https manzili yoziladi.
 
 ## Hozircha yo'q
 
 Bu lokal ishlab chiqish muhiti, internetga shu holatda chiqarilmaydi. Keyingi bosqichlarda qo'shiladi:
 
-- SMS provayder: `modules/notifications/channels.py` dagi `send_sms` funksiyasi. Lokal muhitda matn logga chiqadi, serverda (`DEBUG=False`) xato beradi.
-- Server sozlamasi: HTTPS, gunicorn, Next.js build, bot uchun webhook, S3 fayl ombori.
+- Server sozlamasi: HTTPS, gunicorn, Next.js build, S3 fayl ombori.
 - Mahsulot katalogini boshqarish. Zakaz hozircha mahsulot turi bilan yuritiladi.

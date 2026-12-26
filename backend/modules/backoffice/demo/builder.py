@@ -1,17 +1,17 @@
 """Namuna ma'lumotni haqiqiy servislar orqali, "o'tmishda" bajarib yaratadi.
 
 Avval hamma amal vaqti bilan rejaga yoziladi, keyin tartib bilan bajariladi. Har amal paytida
-`timezone.now` o'sha vaqtni qaytaradi, shuning uchun balans, ball, bosqich, reyting va jurnal
+`timezone.now` o'sha vaqtni qaytaradi, shuning uchun balans, bosqich, reyting va jurnal
 bir-biriga mos chiqadi.
 """
 
-from collections import defaultdict
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX, make_password
 from django.core.files import File
 from django.utils import timezone
 
@@ -22,23 +22,22 @@ from modules.core import crypto
 from modules.core.services import get_setting, update_settings
 from modules.core.timeutils import day_start, month_start, previous_month
 from modules.crm import services as crm
-from modules.crm.models import Lead, Usta
+from modules.crm.models import Client, Lead, Usta
 from modules.identity.models import User
 from modules.leaderboard.services import freeze
 from modules.loyalty import services as loyalty
-from modules.loyalty.models import CashbackAccrual, CoinEntry
-from modules.loyalty.rules import SOM_PER_BALL, coins_for
+from modules.loyalty.models import CoinEntry
 from modules.notifications.models import Notification, OutboxEvent
 from modules.promo import services as promo
 from modules.promo.models import Promocode, SpinGrant, SpinResult
 from modules.rewards import services as rewards
-from modules.rewards.models import Gift, GiftClaim, LevelGift
+from modules.rewards.models import Gift, GiftClaim
 
 from . import data
 
 IMAGES = Path(__file__).parent / "images"
 PRICES = {key: price for key, _, _, price, _ in data.GIFTS if price}
-CHUNK_COINS = 900_000  # tasdiq limitidan past, zakazlar shundan oshmasin
+CHUNK_COINS = 900_000  # bir martada berilgan coin taxminan shundan oshmaydi
 DAY = timedelta(days=1)
 
 
@@ -52,14 +51,31 @@ def clock(moment: datetime) -> Iterator[None]:
         timezone.now = real
 
 
+def demo_phone(name: str) -> str:
+    if name == data.JASUR:
+        return data.JASUR_PHONE
+    index = next(i for i, row in enumerate(data.USTAS) if row.name == name)
+    return f"+99891{2_340_000 + index * 11_173}"
+
+
+def add_missing_passwords() -> None:
+    """Parolli kirishdan oldin yaratilgan namuna bazasi uchun. Haqiqiy ustalarga tegmaydi."""
+    password_hash = make_password(data.USTA_PASSWORD)
+    for row in data.USTAS:
+        User.objects.filter(
+            phone=demo_phone(row.name),
+            full_name=row.name,
+            password__startswith=UNUSABLE_PASSWORD_PREFIX,
+        ).update(password=password_hash)
+
+
 class DemoBuilder:
     def __init__(self, now: datetime | None = None):
         self.now = now or timezone.now()
         self.today = timezone.localdate(self.now)
         self.month = month_start(self.today)
-        self.hold = timedelta(days=get_setting("cashback_hold_days"))
+        self.password_hash = make_password(data.USTA_PASSWORD)  # bittasi hammaga: xeshlash sekin
         self.steps: list[tuple[datetime, int, Callable[[], None]]] = []
-        self.sales = defaultdict(int)  # oy: ustalar olib kelgan savdo
         self.ustas: dict[str, Usta] = {}
         self.gifts: dict[str, Gift] = {}
         self.staff: dict[str, User] = {}
@@ -82,13 +98,11 @@ class DemoBuilder:
         return tidy if start <= tidy < end else moment
 
     def _month_windows(self) -> tuple[tuple[datetime, datetime], tuple[datetime, datetime]]:
-        """Joriy oyda ball ochilgan davr: bugungacha va bugun."""
+        """Joriy oyda coin berilgan davr: bugungacha va bugun."""
         midnight, start = day_start(self.today), day_start(self.month)
         if start == midnight:
             middle = midnight + (self.now - midnight) / 2
             return (midnight, middle), (middle, self.now)
-        if start + self.hold + 2 * DAY < midnight:
-            start += self.hold  # zakazlar ham shu oyda bajarilgan bo'lsin
         return (start, midnight), (midnight, self.now)
 
     def build(self) -> None:
@@ -102,13 +116,13 @@ class DemoBuilder:
                 self._jasur()
             else:
                 self._history(index, row)
+        self._orders()
         self._queues()
-        self._direct_sales()
         for moment, _, action in sorted(self.steps, key=lambda step: step[:2]):
             with clock(moment):
                 action()
         self._finish()
-        # Eski zakazlar haqida operatorga ham, ustaga ham haqiqiy xabar ketmasin
+        # Bir yillik amallar haqida ustalarga birdaniga xabar yig'ilib qolmasin
         OutboxEvent.objects.exclude(pk__in=events).delete()
 
     # --- Asosiy yozuvlar ------------------------------------------------------------------
@@ -128,7 +142,6 @@ class DemoBuilder:
 
     def _catalogue(self) -> None:
         self.categories = dict(ProductCategory.objects.values_list("code", "pk"))
-        self.levels = list(loyalty.list_levels())
         images = {}
         for key, name, image, price, _ in data.GIFTS:
             if image not in images:
@@ -138,9 +151,6 @@ class DemoBuilder:
             self.gifts[key] = Gift.objects.create(
                 name=name, image=images[image], coin_price=price, stock=10_000
             )
-        for level in self.levels:
-            if key := data.LEVEL_GIFTS.get(level.position):
-                LevelGift.objects.create(level_id=level.pk, gift=self.gifts[key])
         campaign = promo.create_campaign(
             actor=self.admin,
             name="Yangi ustalar g'ildiragi",
@@ -157,7 +167,7 @@ class DemoBuilder:
                 for prize, value, weight, remaining, gift in data.WHEEL
             ],
         )
-        promo.set_campaign_active(actor=self.admin, campaign_id=campaign.pk, active=True)
+        promo.activate_campaign(actor=self.admin, campaign_id=campaign.pk)
         self.campaign = campaign
         for code, kind, value, days, total, used, active in data.PROMOCODES:
             Promocode.objects.create(
@@ -177,16 +187,10 @@ class DemoBuilder:
             month = previous_month(month)
         return day_start(month) + timedelta(days=2 + index * 5 % 7, hours=11, minutes=15)
 
-    def _phone(self, name: str) -> str:
-        if name == data.JASUR:
-            return data.JASUR_PHONE
-        index = next(i for i, row in enumerate(data.USTAS) if row.name == name)
-        return f"+99891{2_340_000 + index * 11_173}"
-
     def _register(self, row: data.UstaRow) -> None:
         first_name, last_name = row.name.split()
         usta = crm.create_usta(
-            phone=self._phone(row.name),
+            phone=demo_phone(row.name),
             first_name=first_name,
             last_name=last_name,
             region=row.region,
@@ -194,172 +198,68 @@ class DemoBuilder:
             experience_years=row.experience,
             specialties=["profnastil"],
         )
+        User.objects.filter(pk=usta.user_id).update(password=self.password_hash)
         promo.grant_new_usta_spins(usta.pk)
         self.ustas[row.name] = usta
 
-    # --- Zakaz va cashback ----------------------------------------------------------------
+    # --- Coin berish ----------------------------------------------------------------------
 
-    def _client(self, name: str, number: int) -> tuple[str, str]:
-        """Har ustaning uchta doimiy mijozi bor."""
-        index = next(i for i, row in enumerate(data.USTAS) if row.name == name)
-        number %= 3
-        client = data.CLIENT_NAMES[(index * 3 + number) % len(data.CLIENT_NAMES)]
-        return client, f"+99893{4_410_000 + index * 1000 + number}"
-
-    def order(
-        self,
-        usta: str | None,
-        client: tuple[str, str],
-        amount: int,
-        *,
-        category: str = "profnastil",
-        completed: datetime | None = None,
-        released: datetime | None = None,
-        created: datetime | None = None,
-        status: str = "completed",
-        paid: int = 100,
-    ) -> None:
-        """Zakazni rejaga qo'yadi. `released` berilsa, cashback o'sha paytda ochiladi."""
-        if released:
-            completed = released - self.hold
-        created = created or completed - timedelta(days=2, hours=3)
-        order_id = None
-
-        def create():
-            nonlocal order_id
-            self.documents += 1
-            order_id = crm.create_order(
-                actor=self.operator,
-                client_id=None,
-                client_phone=client[1],
-                client_name=client[0],
-                lead_id=None,
-                usta_id=self.ustas[usta].pk if usta else None,
-                referral_code=None,
-                document_ref=f"SH-{self.documents}",
-                service_amount=0,
-                note="",
-                items=[
-                    {
-                        "category_id": self.categories[category],
-                        "title": category.capitalize(),
-                        "quantity": max(amount // 180_000, 1),
-                        "unit": "dona" if category == "stellaj" else "m2",
-                        "amount": amount,
-                    }
-                ],
-            ).pk
-
-        def move(*statuses: str):
-            for item in statuses:
-                crm.transition_order(actor=self.operator, order_id=order_id, status=item)
-
-        def pay():
-            crm.add_payment(
-                actor=self.operator,
-                order_id=order_id,
-                amount=amount * paid // 100,
-                method="transfer" if amount > 20_000_000 else "cash",
-                paid_at=None,
-            )
-
-        def release():
-            accrual = CashbackAccrual.objects.get(order_id=order_id)
-            if accrual.status == CashbackAccrual.Status.NEEDS_APPROVAL:
-                loyalty.approve_accrual(actor=self.admin, accrual_id=accrual.pk)
-            loyalty.release_accrual(accrual.pk)
-
-        self.at(created, create)
-        if status == "completed":
-            self.at(completed, lambda: move("confirmed", "in_production"))
-            self.at(completed, pay)
-            self.at(completed, lambda: move("completed"))
-            if usta:
-                self.sales[month_start(timezone.localdate(completed))] += amount
-        elif status != "draft":
-            path = {
-                "confirmed": ["confirmed"],
-                "in_production": ["confirmed", "in_production"],
-                "cancelled": ["confirmed", "cancelled"],
-            }[status]
-            self.at(created + timedelta(hours=1), lambda: move(*path))
-            if paid:
-                self.at(created + timedelta(hours=2), pay)
-        if released:
-            self.at(released, release)
-
-    def _level_at(self, ball: int):
-        return [level for level in self.levels if level.min_ball <= ball][-1]
+    def grant(self, usta: str, moment: datetime, amount: int, reason: str) -> None:
+        self.at(
+            moment,
+            lambda: loyalty.grant_coins(
+                actor=self.admin, usta_id=self.ustas[usta].pk, amount=amount, reason=reason
+            ),
+        )
 
     # --- Ustalar tarixi -------------------------------------------------------------------
 
     def _history(self, index: int, row: data.UstaRow) -> None:
-        """Zakazlarni shunday bo'ladiki, ball, oylik ball va balans jadvaldagidek chiqadi."""
-        releases = self._releases(index, row)
-        for number, (moment, amount) in enumerate(releases):
+        """Coin shunday beriladiki, oylik va jami coin bilan balans jadvaldagidek chiqadi."""
+        incomes = self._incomes(index, row)
+        for number, (moment, coins) in enumerate(incomes):
             category = data.CATEGORIES[(index + number) % len(data.CATEGORIES)]
-            client = self._client(row.name, number)
-            self.order(row.name, client, amount, category=category, released=moment)
-        incomes = self._incomes(releases)
-        self._spending(row, incomes)
+            self.grant(row.name, moment, coins, data.GRANT_REASONS[category])
+        self._spending(index, row, incomes)
 
-    def _releases(self, index: int, row: data.UstaRow) -> list[tuple[datetime, int]]:
-        past = self._split((row.ball - row.month_ball) * SOM_PER_BALL, index)
-        start = self._registered(row.months_ago, index) + self.hold + 3 * DAY
+    def _incomes(self, index: int, row: data.UstaRow) -> list[tuple[datetime, int]]:
+        """Coin berilgan vaqtlar va miqdorlar."""
+        past = self._split(row.coins - row.month_coins, index)
+        start = self._registered(row.months_ago, index) + 3 * DAY
         end = day_start(self.month)
-        releases = [
-            # Daraja: oxirgi oylarda zakaz ko'proq, savdo o'sib boradi
+        incomes = [
+            # Daraja: oxirgi oylarda coin ko'proq berilgan, savdo o'sib boradi
             (self._between(start, end, ((number + 0.5) / len(past)) ** 0.6), amount)
             for number, amount in enumerate(past)
         ]
         before, today = self._month_windows()
-        earlier = (row.month_ball - row.today_ball) * SOM_PER_BALL
-        count = max(row.month_orders - bool(row.today_ball), 1)
-        releases += [
+        count = 2 + index % 3
+        incomes += [
             (self._between(*before, (number + 0.3 + index * 0.02) / count), amount)
-            for number, amount in enumerate(self._share(earlier, count))
+            for number, amount in enumerate(self._share(row.month_coins - row.today_coins, count))
         ]
-        if row.today_ball:
-            moment = self._between(*today, 0.3 + index * 0.02)
-            releases.append((moment, row.today_ball * SOM_PER_BALL))
-        return sorted(releases)
+        if row.today_coins:
+            incomes.append((self._between(*today, 0.3 + index * 0.02), row.today_coins))
+        return sorted(incomes)
 
-    def _split(self, total: int, seed: int) -> list[int]:
-        """Summani tasdiq limitidan oshmaydigan zakazlarga bo'ladi."""
-        amounts, done = [], 0
-        while done < total:
-            rate = self._level_at(done // SOM_PER_BALL).rate_bps
-            size = CHUNK_COINS * 10_000 // rate * (10 - (seed + len(amounts)) % 4) // 10
-            amount = min(size // 100_000 * 100_000, total - done)
-            amounts.append(amount)
-            done += amount
+    @staticmethod
+    def _split(total: int, seed: int) -> list[int]:
+        """Coinni bir martada beriladigan bo'laklarga bo'ladi."""
+        amounts = []
+        while rest := total - sum(amounts):
+            size = CHUNK_COINS * (10 - (seed + len(amounts)) % 4) // 10
+            amounts.append(min(size, rest))
         return amounts
 
     @staticmethod
     def _share(total: int, count: int) -> list[int]:
         """Teng bo'lmagan, lekin yig'indisi aniq bo'laklar."""
         weights = [4 + number * 3 % 5 for number in range(count)]
-        amounts = [total * weight // sum(weights) // 100_000 * 100_000 for weight in weights]
-        # Ball har zakazda pastga yaxlitlanadi, 100 000 so'mga karrali summada esa yo'qolmaydi
+        amounts = [total * weight // sum(weights) // 5_000 * 5_000 for weight in weights]
         amounts[-1] += total - sum(amounts)
         return amounts
 
-    def _incomes(self, releases: list[tuple[datetime, int]]) -> list[tuple[datetime, int]]:
-        """Har zakaz bergan coin: foiz zakaz bajarilgan paytdagi bosqichdan olinadi."""
-        return [
-            (
-                moment,
-                coins_for(
-                    amount,
-                    self._level_at(
-                        sum(a for m, a in releases if m < moment - self.hold) // SOM_PER_BALL
-                    ).rate_bps,
-                ),
-            )
-            for moment, amount in releases
-        ]
-
-    def _spending(self, row: data.UstaRow, incomes: list[tuple[datetime, int]]) -> None:
+    def _spending(self, index: int, row: data.UstaRow, incomes: list[tuple[datetime, int]]) -> None:
         """Balans jadvaldagidek bo'lishi uchun qolgan coin sovg'alarga sarflangan bo'ladi."""
         fixed = self._fixed_purchases().get(row.name)
         rest = sum(coins for _, coins in incomes) - row.balance - (PRICES[fixed[0]] if fixed else 0)
@@ -371,15 +271,11 @@ class DemoBuilder:
             rest -= PRICES[key]
         opening = -rest
         if opening:
-            self.at(
-                self._registered(row.months_ago) + timedelta(days=9),
-                lambda: loyalty.adjust_coins(
-                    actor=self.admin,
-                    usta_id=self.ustas[row.name].pk,
-                    amount=opening,
-                    reason="Eski daftardagi qoldiq",
-                    key="demo-opening",
-                ),
+            self.grant(
+                row.name,
+                self._registered(row.months_ago, index) + timedelta(hours=1),
+                opening,
+                "Eski daftardagi qoldiq",
             )
 
         balance = opening
@@ -437,66 +333,38 @@ class DemoBuilder:
     # --- Jasur: mijoz rasmlaridagi usta ---------------------------------------------------
 
     def _jasur(self) -> None:
-        me = data.JASUR
-        registered = self._registered(9, 3)
-        start, end = registered + self.hold + 3 * DAY, day_start(self.month)
-        aliyevlar = ("Aliyevlar", "+998935550101")
-        first = self._between(start, end, 0.05)
-        # Ikkinchisi birinchisi ochilguncha bajarilgan: ikkalasi ham Bronza foizida
-        self.order(me, aliyevlar, 40_000_000, released=first)
-        self.order(me, ("Qurilish MCHJ", "+998935550102"), 42_000_000, released=first + 3 * DAY)
-        self.buy(me, "vacuum", first + 4 * DAY)
-        third = self._between(start, end, 0.4)
-        self.order(me, aliyevlar, 8_400_000, category="gibka", released=third)
-        self.buy(me, "kettle", third + DAY)
-
-        self.at(end - timedelta(days=19, hours=5), self._jasur_spin)
-        self.order(me, ("Rahim", "+998935550103"), 6_600_000, released=end - 12.6 * DAY)
-        self.order(me, ("Shavkat", "+998935550104"), 12_000_000, released=end - 5.5 * DAY)
-
+        me, reasons = data.JASUR, data.GRANT_REASONS
+        start, end = self._registered(9, 3) + 3 * DAY, day_start(self.month)
         before, today = self._month_windows()
-        jahongir, dilshod = self._between(*before, 0.4), self._between(*before, 0.6)
-        kamola = self._between(*today, 0.4)
-        clients = [
-            ("Malika", "+998912223344", "stellaj", "Boshqa joydan oldi", self.ago(21)),
-            ("Jahongir", "+998998765432", "rezka", "Metall listlar", jahongir - 11 * DAY),
-            ("Dilshod", "+998933214567", "profnastil", "Panjara", dilshod - 10 * DAY),
-            ("Kamola", "+998909876543", "profnastil", "Garaj tomi", kamola - 10 * DAY),
-            ("Olim", "+998944443322", "profnastil", "Hovli tomi", self.ago(10)),
-            ("Nodira", "+998901112244", "stellaj", "Ombor uchun 6 ta stellaj", self.ago(3)),
-            ("Aziz", "+998935556677", "profnastil", "Tom uchun, 180 m²", self.ago(2, hours=4)),
-            ("Sardor", "+998977778899", "gibka", "Devor burchaklari", self.ago(1)),
-        ]
-        for name, phone, category, note, moment in clients:
-            self.lead(me, name, phone, category, note, moment)
-        self.lead_status(me, "Malika", "lost", self.ago(18))
-        self.lead_status(me, "Nodira", "contacted", self.ago(2))
+        first, third = self._between(start, end, 0.05), self._between(start, end, 0.4)
+        for moment, coins, category in (
+            (first, 800_000, "profnastil"),
+            (first + 3 * DAY, 840_000, "profnastil"),
+            (third, 210_000, "gibka"),
+            (end - 12.6 * DAY, 165_000, "profnastil"),
+            (end - 5.5 * DAY, 300_000, "profnastil"),
+            (self._between(*before, 0.4), 675_000, "rezka"),
+            (self._between(*before, 0.6), 525_000, "profnastil"),
+            (self._between(*today, 0.4), 475_000, "profnastil"),
+        ):
+            self.grant(me, moment, coins, reasons[category])
 
-        self.order(me, clients[1][:2], 27_000_000, category="rezka", released=jahongir)
+        self.buy(me, "vacuum", first + 4 * DAY)
+        self.buy(me, "kettle", third + DAY)
+        self.at(end - timedelta(days=19, hours=5), self._jasur_spin)
         self.buy(me, "drill", self._between(*before, 0.5))
-        self.order(me, clients[2][:2], 21_000_000, released=dilshod)
         self.at(
             self._between(*before, 0.75),
             lambda: promo.redeem(usta_id=self.ustas[me].pk, code="IRONEX50"),
         )
         self.buy(me, "kettle", self._between(*before, 0.85), status="ready", code="482916")
-        self.order(me, clients[3][:2], 19_000_000, released=kamola)
-        self.order(me, clients[4][:2], 24_000_000, completed=self.ago(5))
-        self.order(
-            me,
-            clients[6][:2],
-            32_000_000,
-            created=self.ago(1, hours=2),
-            status="in_production",
-            paid=40,
-        )
         self.at(
             self.ago(1),
             lambda: promo.grant_spins(self.ustas[me].pk, 1, SpinGrant.Reason.PROMO),
         )
         self.at(self.ago(3), lambda: self._message(me, "leaderboard.progress", read=True))
-        self.at(self.ago(2), lambda: self._message(me, "cashback.pending"))
         self.at(self.ago(1), lambda: self._message(me, "gift.ready"))
+        self.at(self.now, lambda: self._message(me, "coins.granted"))
 
     def _jasur_spin(self) -> None:
         usta = self.ustas[data.JASUR]
@@ -523,153 +391,147 @@ class DemoBuilder:
                 "Sovg'angiz tayyor",
                 "Elektr choynakni IRONEX ofisidan olib ketishingiz mumkin.",
             ),
-            "cashback.pending": (
-                "Cashback kutilmoqda",
-                "Olimning zakazi bajarildi: 600 000 coin 7 kundan keyin ochiladi.",
+            "coins.granted": (
+                "Coin berildi",
+                "Sizga 475 000 coin berildi. Sabab: Profnastil savdosi uchun",
             ),
             "leaderboard.progress": (
-                "3-o'ringacha 400 ball qoldi",
-                "Oy oxirigacha yana bitta zakaz yetadi.",
+                "3-o'ringacha 100 000 coin qoldi",
+                "Oy tugashiga hali vaqt bor.",
             ),
         }[template]
         Notification.objects.create(
             user=self.ustas[usta].user,
-            channel=Notification.Channel.APP,
             template=template,
-            status=Notification.Status.SENT,
             title=title,
             text=text,
             read_at=timezone.now() if read else None,
         )
 
-    # --- Mijozlar va navbatlar ------------------------------------------------------------
+    # --- Zakazlar, so'rovlar va navbatlar -------------------------------------------------
 
-    def lead(self, usta, name, phone, category, note, moment, source=Lead.Source.USTA_FORM):
-        def create():
-            lead = crm.create_lead(
-                usta=self.ustas[usta],
-                phone=phone,
-                full_name=name,
-                note=note,
-                category_id=self.categories[category],
+    def order(
+        self,
+        client: tuple[str, str],
+        category: str,
+        amount: int,
+        created: datetime,
+        *,
+        status: str = "completed",
+        paid: int = 100,
+    ) -> None:
+        def run():
+            self.documents += 1
+            order = crm.create_order(
+                actor=self.operator,
+                client_id=None,
+                client_phone=client[1],
+                client_name=client[0],
+                lead_id=None,
+                document_ref=f"SH-{self.documents}",
+                service_amount=0,
+                note="",
+                items=[
+                    {
+                        "category_id": self.categories[category],
+                        "title": category.capitalize(),
+                        "quantity": max(amount // 180_000, 1),
+                        "unit": "dona" if category == "stellaj" else "m2",
+                        "amount": amount,
+                    }
+                ],
             )
-            Lead.objects.filter(pk=lead.pk).update(source=source)
+            path = {
+                "draft": [],
+                "confirmed": ["confirmed"],
+                "in_production": ["confirmed", "in_production"],
+                "completed": ["confirmed", "in_production", "completed"],
+                "cancelled": ["confirmed", "cancelled"],
+            }[status]
+            if paid:
+                crm.add_payment(
+                    actor=self.operator,
+                    order_id=order.pk,
+                    amount=amount * paid // 100,
+                    method="transfer" if amount > 20_000_000 else "cash",
+                    paid_at=None,
+                )
+            for step in path:
+                crm.transition_order(actor=self.operator, order_id=order.pk, status=step)
 
-        self.at(moment, create)
+        self.at(created, run)
 
-    def lead_status(self, usta: str, client: str, status: str, moment: datetime) -> None:
-        def change():
-            lead = Lead.objects.get(usta=self.ustas[usta], client__full_name=client)
+    def _month_orders(self, month: date, start: datetime, end: datetime, total: int) -> None:
+        count = 12
+        for number, amount in enumerate(self._share(total, count)):
+            seed = month.month * 5 + number
+            name = data.CLIENT_NAMES[seed % len(data.CLIENT_NAMES)]
+            phone = f"+99895{month:%y%m}{number:03d}"
+            category = data.CATEGORIES[seed % len(data.CATEGORIES)]
+            moment = self._between(start, end, (number + 0.5) / count)
+            self.order((name, phone), category, amount, moment)
+
+    def _orders(self) -> None:
+        end = day_start(self.month)
+        self._month_orders(self.month, end, self.now, data.CURRENT_MONTH_SALES)
+        month = self.month
+        for total in reversed(data.MONTHLY_SALES):
+            month = previous_month(month)
+            start = day_start(month)
+            self._month_orders(month, start, end, total)
+            end = start
+        phones = {row[0]: row[1] for row in data.LEADS}
+        for number, (name, category, amount, status, paid, days) in enumerate(data.OPEN_ORDERS):
+            client = name, phones.get(name, f"+99893441{number:04d}")
+            created = self.ago(days, hours=3)
+            self.order(client, category, amount, created, status=status, paid=paid)
+
+    def _lead(self, name, phone, note, status, _):
+        client, _ = Client.objects.get_or_create(phone=phone, defaults={"full_name": name})
+        lead = Lead.objects.create(client=client, note=note)
+        if status in ("contacted", "lost"):
             crm.update_lead(actor=self.operator, lead_id=lead.pk, changes={"status": status})
-
-        self.at(moment, change)
 
     def _queues(self) -> None:
         """Admin panelda ish kutayotgan yozuvlar."""
-        gulnora, bahrom = ("Gulnora", "+998905511200"), ("Bahrom", "+998905520571")
-        zafar, shahnoza = ("Zafar", "+998905529942"), ("Shahnoza", "+998905539313")
-        ravshan, umida = ("Ravshan", "+998905548684"), ("Umida", "+998905558055")
-        referral = Lead.Source.REFERRAL
-        bekzod, anvar, rustam, diyor, timur = (
+        diyor, timur = (
             next(row.name for row in data.USTAS if row.name.startswith(name))
-            for name in ("Bekzod", "Anvar", "Rustam", "Diyor", "Timur")
+            for name in ("Diyor", "Timur")
         )
-        self.lead(bekzod, *gulnora, "profnastil", "", self.ago(9))
-        self.lead(anvar, *bahrom, "gibka", "", self.ago(8), referral)
-        self.lead(diyor, *shahnoza, "stellaj", "", self.ago(7))
-        self.lead(rustam, *zafar, "profnastil", "Angar uchun", self.ago(4))
-        self.lead_status(rustam, "Zafar", "contacted", self.ago(3))
-        self.lead(bekzod, *umida, "profnastil", "", self.ago(3), referral)
-        self.lead(timur, *ravshan, "rezka", "Darvoza uchun", self.ago(0, hours=5))
-
-        # Kunlik limit bir kunda bajarilgan ikki zakazdan oshadi
-        same_day = day_start(self.today - 2 * DAY) + timedelta(hours=11)
-
-        # Cashback kutilmoqda: 1-6 kun oldin bajarilgan
-        for number, row in enumerate(data.USTAS):
-            if row.pending_amount and row.name != data.JASUR:
-                client, category = self._client(row.name, number), "profnastil"
-                completed = self.ago(1 + number % 6)
-                if row.name == diyor:
-                    client, category = shahnoza, "stellaj"
-                elif row.name == anvar:
-                    completed = same_day
-                amount = row.pending_amount
-                self.order(row.name, client, amount, category=category, completed=completed)
-
-        # Admin tasdig'i: limitdan katta, kunlik yig'indi, usta va mijoz telefoni bir xil
-        murod = "Murod Hakimov"
-        self.order(bekzod, gulnora, 31_000_000, completed=self.ago(1))
-        self.order(
-            anvar, bahrom, 29_000_000, category="gibka", completed=same_day + timedelta(hours=1)
-        )
-        self.order(murod, ("Murod", self._phone(murod)), 3_200_000, completed=self.ago(4))
-
-        created = self.ago(1, hours=6)
-        self.order(bekzod, umida, 27_500_000, created=created, status="in_production", paid=50)
-        for number, (name, category, amount, status, paid, days) in enumerate(data.OPEN_ORDERS):
-            self.order(
-                name,
-                self._client(name, number),
-                amount,
-                category=category,
-                created=self.ago(days, hours=3),
-                status=status,
-                paid=paid,
-            )
-
-        self.at(self.ago(1, hours=4), lambda: self._request_level_gift(diyor, "workwear"))
-        self.at(self.ago(2, hours=1), lambda: self._request_level_gift(timur, "screwdriver"))
+        for row in data.LEADS:
+            self.at(self.ago(hours=row[-1]), lambda r=row: self._lead(*r))
+        self.at(self.ago(1, hours=4), lambda: self._request_won_gift(diyor))
+        self.at(self.ago(2, hours=1), lambda: self._request_won_gift(timur))
         self.at(
             self.ago(4),
             lambda: crm.block_usta(
                 actor=self.admin,
                 usta=self.ustas[data.BLOCKED],
                 blocked=True,
-                reason="Boshqa ustaning mijozini o'ziniki deb yozdirgan",
+                reason="Boshqa odam nomidan ariza topshirgan",
             ),
         )
-        for number, row in enumerate(data.APPLICATIONS):
-            moment = self.ago(0, minutes=row[-1])
-            self.at(moment, lambda n=number, r=row: self._application(n, *r))
+        for row in data.APPLICATIONS:
+            self.at(self.ago(0, minutes=row[-1]), lambda r=row: self._application(*r))
 
-    def _request_level_gift(self, usta: str, gift: str) -> None:
-        claim = GiftClaim.objects.get(usta=self.ustas[usta], gift=self.gifts[gift])
-        rewards.request_gift(usta_id=claim.usta_id, claim_id=claim.pk)
+    def _request_won_gift(self, usta: str) -> None:
+        """Ruletkada yutilgan sovg'a, usta uni so'ragan."""
+        usta_id = self.ustas[usta].pk
+        claim = rewards.grant_roulette_gift(
+            usta_id=usta_id, gift_id=self.gifts["screwdriver"].pk, source_id=self.campaign.pk
+        )
+        rewards.request_gift(usta_id=usta_id, claim_id=claim.pk)
 
-    def _application(self, number, first, last, phone, region, experience, verification, _):
-        by_telegram = verification != Application.Verification.NONE
-        mismatch = verification == Application.Verification.PHONE_MISMATCH
+    def _application(self, first, last, phone, region, experience, phone_confirmed, _):
         Application.objects.create(
             first_name=first,
             last_name=last,
             phone=phone,
             region=region,
             experience_years=experience,
-            channel="telegram" if by_telegram else "phone",
-            verification=verification,
-            # Mavjud bo'lmagan ID: haqiqiy odamga xabar ketmasin
-            telegram_id=9_000_000_000_000 + number if by_telegram else None,
-            telegram_phone=(data.MISMATCH_PHONE if mismatch else phone) if by_telegram else "",
-            status=Application.Status.NEW,
+            phone_confirmed=phone_confirmed,
             consent_at=timezone.now(),
         )
-
-    def _direct_sales(self) -> None:
-        """Ustasiz zakazlar oylik savdoni jadvaldagi summagacha to'ldiradi."""
-        month = self.month
-        for target in reversed(data.MONTHLY_SALES):
-            month = previous_month(month)
-            rest = target - self.sales[month]
-            for number, share in enumerate((40, 60, 100)):  # har biri qolganidan
-                amount = rest * share // 100 // 100_000 * 100_000
-                rest -= amount
-                if amount > 0:
-                    name = data.CLIENT_NAMES[(month.month + number) % 16]
-                    phone = f"+99895{month:%y%m}{number:03d}"
-                    moment = day_start(month) + timedelta(days=5 + number * 9, hours=12)
-                    category = data.CATEGORIES[(month.month + number) % 5]
-                    self.order(None, (name, phone), amount, category=category, completed=moment)
 
     # --- Yakun ----------------------------------------------------------------------------
 
@@ -684,4 +546,3 @@ class DemoBuilder:
         for _ in range(12):
             month = previous_month(month)
             freeze(month)
-        OutboxEvent.objects.filter(type="leaderboard.closed").delete()

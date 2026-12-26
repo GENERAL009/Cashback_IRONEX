@@ -7,21 +7,24 @@ from .models import Setting
 
 # Boshlang'ich qiymatlar: docs/02-biznes-qoidalar.md
 DEFAULT_SETTINGS: dict[str, Any] = {
-    "max_rate_bps": 1000,
-    "cashback_hold_days": 7,
-    "client_attribution_days": 180,
-    "operator_approval_limit": 1_000_000,
-    "telegram_confirm_minutes": 30,
+    "level_window_days": 90,
+    "level_drop_days": 30,
     "application_claim_minutes": 15,
     "new_usta_days": 30,
     "gift_pickup_reminder_days": 30,
     "pickup_address": "",
     "pickup_hours": "",
-    "operators_chat_id": "",
     "leaderboard_prizes": [],
+    "roulette_enabled": True,
+    "promocodes_enabled": True,
+    # "Tasdiqlash kodi" degan matnni Beeline o'tkazmagan. {code} o'rniga kod qo'yiladi
+    "sms_text": "IRONEX saytiga kirish: {code}",
+    "sms_daily_limit": 200,
 }
 # Bot jarayoni ishga tushganda o'zi yozadi, admin o'zgartirmaydi
 BOT_USERNAME = "telegram_bot_username"
+# Tungi tekshiruv natijasi, bosh panel uchun. Admin o'zgartirmaydi
+WALLET_MISMATCHES = "wallet_mismatches"
 
 
 def get_setting(key: str) -> Any:
@@ -60,3 +63,12 @@ def get_bot_username() -> str:
 
 def set_bot_username(username: str) -> None:
     Setting.objects.update_or_create(key=BOT_USERNAME, defaults={"value": username})
+
+
+def get_wallet_mismatches() -> int:
+    setting = Setting.objects.filter(key=WALLET_MISMATCHES).first()
+    return setting.value if setting else 0
+
+
+def set_wallet_mismatches(count: int) -> None:
+    Setting.objects.update_or_create(key=WALLET_MISMATCHES, defaults={"value": count})

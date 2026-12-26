@@ -9,7 +9,8 @@ x-backend: &backend
   volumes:
     - media:/app/media
   environment:
-    # Namuna ma'lumot va usta kirish kodi faqat DEBUG da ishlaydi.
+    # Namuna ma'lumot faqat DEBUG da yoziladi. SMS ham, bot ham sozlanmagan bo'lsa, kirish kodi
+    # saytning o'zida ko'rinadi.
     # Shu sabab butun sayt Caddy dagi umumiy parol bilan yopilgan, uni olib tashlamang.
     DEBUG: "True"
     SECRET_KEY: ${SECRET_KEY:?.env.demo kerak}
@@ -25,6 +26,9 @@ x-backend: &backend
     DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:?.env.demo kerak}
     DEMO_DATA: "True"
     STAFF_TOTP_REQUIRED: "False"
+    # Bot tokeni lokaldagidan boshqa bo'lsin: bitta bot ikki joyda ishlamaydi
+    GATEWAY_KEY: ${GATEWAY_KEY:-}
+    TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   depends_on:
     migrate:
       condition: service_completed_successfully
@@ -89,6 +93,10 @@ services:
   beat:
     <<: *backend
     command: celery -A config beat --loglevel info --schedule /tmp/celerybeat-schedule
+
+  bot:
+    <<: *backend
+    command: python -m bot.main
 
   migrate:
     <<: *backend

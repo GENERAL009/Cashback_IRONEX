@@ -19,26 +19,26 @@ import { $api } from "@/lib/api/query";
 import { useSession } from "@/lib/api/session";
 import type { Promocode, PromoType } from "@/lib/api/types";
 import { type Label, optionsOf, PROMO_TYPE } from "@/lib/domain/labels";
-import { formatDate, formatNumber, formatRate } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { matches } from "@/lib/search";
 import { useAction } from "@/lib/use-action";
+import { FeatureSwitch } from "./feature-switch";
+import { useSettings } from "./lists";
 import { PromoFormModal } from "./promo-form";
 
 /** Kodlar yuzlab bo'ladi, statistika uchun hammasi kerak */
 const ALL = 1000;
 
-function promoValue({ type, value }: Promocode) {
-  if (type === "coin") return `${formatNumber(value)} coin`;
-  if (type === "rate_boost") return `+${formatRate(value)}`;
-  return `${value} ta spin`;
-}
+const promoValue = ({ type, value }: Promocode) => (type === "coin" ? `${formatNumber(value)} coin` : `${value} ta spin`);
 
-const isUsable = (promo: Promocode) => promo.is_active && promo.used_count < promo.max_total && new Date(promo.valid_to) > new Date();
+const ACTIVE: Label = { text: "Faol", tone: "success" };
 
-function promoStatus(promo: Promocode): Label {
+/** Spin beradigan kod ruletka yashirilganda ishlamaydi, server uni rad etadi */
+function promoStatus(promo: Promocode, rouletteHidden: boolean): Label {
   if (promo.used_count >= promo.max_total) return { text: "Tugagan", tone: "neutral" };
   if (new Date(promo.valid_to) <= new Date()) return { text: "Muddati o'tgan", tone: "error" };
-  return promo.is_active ? { text: "Faol", tone: "success" } : { text: "O'chirilgan", tone: "neutral" };
+  if (!promo.is_active) return { text: "O'chirilgan", tone: "neutral" };
+  return promo.type === "spin" && rouletteHidden ? { text: "Ruletka o'chiq", tone: "neutral" } : ACTIVE;
 }
 
 function Usage({ promo: { used_count: used, max_total: limit } }: { promo: Promocode }) {
@@ -50,7 +50,7 @@ function Usage({ promo: { used_count: used, max_total: limit } }: { promo: Promo
   );
 }
 
-function PromoTable({ promocodes, onEdit }: { promocodes: Promocode[]; onEdit: (promo: Promocode) => void }) {
+function PromoTable({ promocodes, statusOf, onEdit }: { promocodes: Promocode[]; statusOf: (promo: Promocode) => Label; onEdit: (promo: Promocode) => void }) {
   const { isAdmin } = useSession();
   const [search, setSearch] = useState("");
   const [type, setType] = useState<PromoType | "">("");
@@ -76,7 +76,7 @@ function PromoTable({ promocodes, onEdit }: { promocodes: Promocode[]; onEdit: (
     { key: "value", header: "Qiymati", align: "right", from: 590, cell: (promo) => <span className="num font-medium">{promoValue(promo)}</span> },
     { key: "used", header: "Ishlatilgan", from: 450, sort: (promo) => promo.used_count, cell: (promo) => <Usage promo={promo} /> },
     { key: "expires", header: "Muddati", from: 700, sort: (promo) => promo.valid_to, cell: (promo) => <span className="num">{formatDate(promo.valid_to)}</span> },
-    { key: "status", header: "Holat", from: 900, cell: (promo) => <StatusBadge {...promoStatus(promo)} /> },
+    { key: "status", header: "Holat", from: 900, cell: (promo) => <StatusBadge {...statusOf(promo)} /> },
   ];
   if (isAdmin) {
     columns.push(
@@ -99,11 +99,14 @@ function PromoTable({ promocodes, onEdit }: { promocodes: Promocode[]; onEdit: (
 export function Promocodes() {
   const { isAdmin } = useSession();
   const query = $api.useQuery("get", "/api/v1/staff/promocodes", { params: { query: { limit: ALL } } });
+  const { data: settings } = useSettings();
   const [form, setForm] = useState<{ promo?: Promocode } | null>(null);
+  const statusOf = (promo: Promocode) => promoStatus(promo, settings?.roulette_enabled === false);
 
   return (
     <>
       <PageHeader title="Promo kodlar" actions={isAdmin && <Button onClick={() => setForm({})}><Plus className="size-4.5" aria-hidden />Yangi promokod</Button>} />
+      <FeatureSwitch setting="promocodes_enabled" name="Promokodlar" hiddenNote="Ustalar kod kirita olmaydi. Kodlar saqlanib turadi va qayta yoqilganda ishlaydi." />
       <QueryView query={query}>
         {({ items }) => {
           const promocodes = items as Promocode[];
@@ -111,11 +114,11 @@ export function Promocodes() {
           return (
             <>
               <div className="mb-4 grid gap-4 sm:grid-cols-3 lg:mb-6 lg:gap-6">
-                <StatCard icon={Ticket} label="Faol kodlar" value={sum((promo) => Number(isUsable(promo)))} />
+                <StatCard icon={Ticket} label="Faol kodlar" value={sum((promo) => Number(statusOf(promo) === ACTIVE))} />
                 <StatCard icon={UsersRound} label="Jami ishlatilgan" value={sum((promo) => promo.used_count)} />
                 <StatCard icon={Coins} label="Berilgan bonus coin" value={sum((promo) => (promo.type === "coin" ? promo.used_count * promo.value : 0))} />
               </div>
-              <PromoTable promocodes={promocodes} onEdit={(promo) => setForm({ promo })} />
+              <PromoTable promocodes={promocodes} statusOf={statusOf} onEdit={(promo) => setForm({ promo })} />
             </>
           );
         }}

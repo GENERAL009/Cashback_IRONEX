@@ -44,7 +44,7 @@ function RankItem({ row, current }: { row: RankRow; current: boolean }) {
       <span className="hidden sm:block"><LevelBadge name={row.level} color={row.level_color} /></span>
       <span className="hidden sm:block">{change}</span>
       <span className="flex flex-col items-end text-right">
-        <span className="num text-base font-bold">{formatNumber(row.ball)}</span>
+        <span className="num text-base font-bold">{formatNumber(row.coins)}</span>
         <span className="sm:hidden">{change}</span>
       </span>
     </li>
@@ -74,7 +74,7 @@ export function Leaderboard() {
       </div>
       <QueryView query={board} skeleton={<SkeletonLoader className="mt-6 h-96" />}>
         {({ top, me, prizes, participants }) => participants === 0 ? (
-          <div className="panel mt-6"><EmptyState icon={Trophy} title="Bu oyda hali ball yo'q" text="Zakaz bajarilib, to'langach reyting paydo bo'ladi." /></div>
+          <div className="panel mt-6"><EmptyState icon={Trophy} title="Bu oyda hali coin yo'q" text="IRONEX ustalarga coin bergach, reyting paydo bo'ladi." /></div>
         ) : (
           <>
             {!search && (
@@ -85,7 +85,7 @@ export function Leaderboard() {
             {current && me.to_next !== null && (
               <p className={cn("flex min-h-13 items-center justify-center gap-2.5 border border-gold/45 bg-gold/10 px-4 text-center font-medium", search && "mt-4 rounded-t-lg")}>
                 <Trophy className="size-5 text-gold" aria-hidden />
-                <span>{me.rank ? `${me.rank - 1}-o'ringacha` : "Reytingga kirishgacha"} <strong className="num text-gold-light">{formatNumber(me.to_next)}</strong> ball</span>
+                <span>{me.rank ? `${me.rank - 1}-o'ringacha` : "Reytingga kirishgacha"} <strong className="num text-gold-light">{formatNumber(me.to_next)}</strong> coin</span>
               </p>
             )}
             <section className="panel overflow-hidden rounded-t-none" aria-busy={list.isPlaceholderData}>
@@ -107,7 +107,7 @@ export function Leaderboard() {
           </>
         )}
       </QueryView>
-      <p className="mt-3 text-small text-muted">Reyting oylik ball bo'yicha tuziladi. Promokod va ruletka yutug'i hisobga kirmaydi.</p>
+      <p className="mt-3 text-small text-muted">Reyting shu oyda IRONEX bergan coin bo'yicha tuziladi. Sarflangan coin o'rinni tushirmaydi.</p>
     </>
   );
 }

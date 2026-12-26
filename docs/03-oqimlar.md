@@ -3,13 +3,13 @@
 | № | Oqim | Kim boshlaydi |
 |---|---|---|
 | 1 | [Ariza qoldirish](#31-ariza-qoldirish) | Usta |
-| 2 | [Telegram orqali tasdiqlash](#32-telegram-orqali-tasdiqlash) | Usta |
+| 2 | [Ariza holati](#32-ariza-holati) | Usta |
 | 3 | [Invoice: operator tekshiruvi](#33-invoice-operator-tekshiruvi) | Operator |
 | 4 | [Tizimga kirish](#34-tizimga-kirish) | Usta, xodim |
 | 5 | [Yangi usta ruletkasi](#35-yangi-usta-ruletkasi) | Usta |
-| 6 | [Mijoz olib kelish va zakaz](#36-mijoz-olib-kelish-va-zakaz) | Usta, operator |
-| 7 | [Cashback yozilishi](#37-cashback-yozilishi) | Tizim |
-| 8 | [Bosqich va sovg'a ochilishi](#38-bosqich-va-sovga-ochilishi) | Tizim |
+| 6 | [Saytdan so'rov va zakaz](#36-saytdan-sorov-va-zakaz) | Mijoz, operator |
+| 7 | [Coin berish](#37-coin-berish) | Admin |
+| 8 | [Bosqichning ko'tarilishi va tushishi](#38-bosqichning-kotarilishi-va-tushishi) | Tizim |
 | 9 | [Sovg'ani olish](#39-sovgani-olish) | Usta, operator |
 | 10 | [Promokod](#310-promokod) | Usta |
 | 11 | [Reyting](#311-reyting) | Tizim |
@@ -17,81 +17,38 @@
 
 ## 3.1. Ariza qoldirish
 
-Forma maydonlari: ism, familiya, telefon (+998), viloyat, tuman (ixtiyoriy), tajriba (yil), nima ish qiladi (profnastil, tom, devor, boshqa), shaxsiy ma'lumotlarni qayta ishlashga rozilik.
+Forma maydonlari: ism, familiya, telefon (+998), viloyat, tajriba (yil), qanday tomlar qilgani, yoshi, brigadasi, oyiga nechta obyekt olishi, qayerlarda ishlashi, 1 m² narxi, kafolati, oxirgi 2 ta buyurtmachining telefoni, shaxsiy ma'lumotlarni qayta ishlashga rozilik. Bajargan ishlaridan 5 tagacha rasm yoki video qo'shsa bo'ladi.
 
 ```mermaid
 flowchart TD
     A[Usta formani to'ldiradi] --> B[Server telefon formatini tekshiradi]
-    B --> C{Bu telefon tizimda bormi}
-    C -->|Ha| D[Umumiy javob: ariza qabul qilindi. Mavjud raqamga xabar boradi]
-    C -->|Yo'q| E{Usta qaysi tugmani bosdi}
-    E -->|Telegram orqali tasdiqlash| F[Ariza: Telegram kutilmoqda]
-    E -->|Telefon raqam qoldirish| G[Invoice ga tushadi, belgi: Telefon]
-    F --> H{30 daqiqada tasdiqladimi}
-    H -->|Ha| I[Invoice ga tushadi, belgi: Telegram tasdiqlangan]
-    H -->|Yo'q| G
+    B --> C{Shu raqamdan ochiq ariza bormi}
+    C -->|Yo'q| D[Ariza Invoice ga tushadi]
+    C -->|Bor| E[Birinchi ariza o'zgarmay qoladi]
+    D --> G[Umumiy javob: ariza qabul qilindi]
+    E --> G
 ```
 
 Qadamlar:
-1. Usta formani to'ldiradi va ikki tugmadan birini bosadi: **"Telegram orqali tasdiqlash"** (tavsiya etilgan, tezroq) yoki **"Telefon raqamimni qoldirish"**.
+1. Usta formani to'ldiradi. Parol o'ylab topmaydi: kabinetga keyin shu raqamga keladigan kod bilan kiradi.
 2. Server telefonni `+998XXXXXXXXX` ko'rinishiga keltiradi.
-3. Usta Telegramni boshlab, tasdiqlamay chiqib ketsa ham ariza yo'qolmaydi. 30 daqiqadan keyin telefon arizasi sifatida Invoice ga o'tadi `[T-9]`.
-4. Usta ariza holatini ko'rish uchun maxsus havola oladi.
+3. Ariza shu zahoti adminkadagi Invoice ga tushadi.
+4. Shu raqamdan ochiq ariza bo'lsa, ikkinchisi yozilmaydi: aks holda begona odam birovning arizasini o'zgartirib qo'yardi.
 
 Tizim "bu raqam bor" deb aytmaydi, aks holda begona odam kim ro'yxatdan o'tganini tekshirib chiqishi mumkin.
 
-## 3.2. Telegram orqali tasdiqlash
+## 3.2. Ariza holati
 
-```mermaid
-sequenceDiagram
-    actor U as Usta
-    participant W as Sayt
-    participant S as Server
-    participant T as Telegram bot
-    U->>W: Telegram orqali tasdiqlash
-    W->>S: Ariza ma'lumotlari
-    S->>S: Bir martalik token yaratadi, 30 daqiqa
-    S-->>W: Bot havolasi
-    W-->>U: Telegram ochiladi
-    U->>T: Start tugmasi, token bilan
-    T->>S: Token tekshiriladi
-    T-->>U: Raqamni yuborish tugmasi
-    U->>T: Kontaktini yuboradi
-    T->>S: Kontakt va Telegram ID
-    S->>S: Kontakt egasi va raqamni solishtiradi
-    alt Raqam mos keldi
-        S->>S: Ariza Invoice ga, belgi Telegram tasdiqlangan
-        T-->>U: Arizangiz qabul qilindi
-    else Raqam boshqa
-        S->>S: Ariza Invoice ga, belgi Raqam mos emas
-        T-->>U: Operator siz bilan bog'lanadi
-    end
-```
-
-Texnik qoidalar:
-- Havola ko'rinishi: `https://t.me/<bot>?start=<token>`. Telegram bu parametrda faqat `A-Z a-z 0-9 _ -` va ko'pi bilan 64 belgini qabul qiladi ([manba](https://core.telegram.org/bots/features)). Shuning uchun ariza ma'lumoti emas, faqat tasodifiy token yuboriladi.
-- Bazada tokenning o'zi emas, xeshi saqlanadi. Token bir marta ishlaydi.
-- `contact.user_id` xabar yuborgan odamning ID siga teng bo'lishi shart. Aks holda usta boshqa odamning kontaktini yuborgan bo'lishi mumkin. Bu maydon ixtiyoriy, kelmasa ham rad etiladi.
-- Bitta Telegram akkaunt faqat bitta ustaga ulanadi.
-- Havola muddati o'tgan bo'lsa ham bot raqamni so'raydi. Raqam ko'rib chiqilmagan arizaga mos kelsa, uning belgisi "Telegram tasdiqlangan" ga yangilanadi.
-- Raqam allaqachon tasdiqlangan ustaniki bo'lsa, bot unga kabinetga kirish havolasini beradi ([3.4](#34-tizimga-kirish)).
-- Havola haqiqiymi yoki yo'qmi, bot aytmaydi. Aks holda birovning raqami bilan ariza qoldirib, uning tizimda borligini bilib olish mumkin bo'lardi.
+- Ariza yuborilgach usta o'z arizasining holatini ko'radigan sahifaga o'tadi: ko'rib chiqilmoqda, qabul qilindi yoki rad etildi (sababi bilan).
+- Kod bilan kirmoqchi bo'lsa ham holat aytiladi: "Arizangiz hali ko'rib chiqilmoqda", rad etilgan sababi yoki "Bu raqam ro'yxatda yo'q". Bular faqat to'g'ri koddan keyin, ya'ni raqam egasining o'ziga aytiladi.
 
 ## 3.3. Invoice: operator tekshiruvi
 
-Ikkala yo'ldan kelgan arizalar bitta ro'yxatda turadi va belgisi bilan farqlanadi.
-
-| Belgi | Operator nima qiladi |
-|---|---|
-| ✅ Telegram tasdiqlangan | Ma'lumotni o'qiydi, mos bo'lsa tasdiqlaydi. Qo'ng'iroq shart emas |
-| 📞 Telefon | Qo'ng'iroq qilib ism, hudud va ishini so'raydi |
-| ⚠️ Raqam mos emas | Ikkala raqamni ko'radi, qo'ng'iroq qilib aniqlaydi |
+Hamma arizalar bitta ro'yxatda turadi. Operator arizadagi javob va rasmlarni ko'radi, keyin qo'ng'iroq qilib ism, hudud va ishini so'raydi. **"Raqam tasdiqlandi"** belgisi ikki yo'l bilan qo'yiladi: usta kod bilan kirib ko'rgan bo'lsa o'zi chiqadi, bo'lmasa operator gaplashgach qabul qilayotganda belgilaydi. Belgisiz ham qabul qilsa bo'ladi, lekin bu adminkada va jurnalda ko'rinib turadi.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> TelegramKutilmoqda: Telegram tanlandi
-    [*] --> Yangi: Telefon tanlandi
-    TelegramKutilmoqda --> Yangi: Tasdiqlandi yoki 30 daqiqa o'tdi
+    [*] --> Yangi: Ariza keldi
     Yangi --> Korilmoqda: Operator oldi
     Korilmoqda --> Yangi: Javob bermadi yoki operator qo'yib yubordi
     Korilmoqda --> Tasdiqlandi: Mos keldi
@@ -103,43 +60,50 @@ stateDiagram-v2
 1. Operator arizani "oladi". Shunda ikki operator bitta ustaga qo'ng'iroq qilmaydi. 15 daqiqa harakat bo'lmasa, ariza ro'yxatga qaytadi.
 2. Usta javob bermasa, urinish soni yoziladi. Uch marta javob bo'lmasa, operator "aloqa yo'q" sababi bilan rad etishi mumkin.
 3. Rad etishda sabab tanlash majburiy: usta emas, ma'lumot noto'g'ri, takroriy, aloqa yo'q, boshqa.
-4. Tasdiqlanganda bitta tranzaksiyada yaratiladi: foydalanuvchi, usta profili (Bronza), bo'sh hamyon, referal kod, 1 ta spin.
-5. Ustaga xabar boradi: Telegram ulangan bo'lsa bot orqali, bo'lmasa SMS.
+4. Tasdiqlanganda bitta tranzaksiyada yaratiladi: foydalanuvchi, usta profili (Bronza), bo'sh hamyon, 1 ta spin.
+5. Usta shu paytdan telefoniga keladigan kod bilan kira oladi. Operator raqamni tuzatgan bo'lsa, tuzatilgan raqam bilan.
 6. Rad etilgan usta qayta ariza bera oladi. Operator oldingi arizalarni ko'radi.
 
 ## 3.4. Tizimga kirish
 
-Usta Telegram bot orqali kiradi. SMS kod keyinga qoldirilgan `[T-10]`.
+**Usta** raqamini yozadi va bir martalik kod bilan kiradi. Birinchi yo'l SMS, ikkinchisi Telegram bot.
 
 ```mermaid
 sequenceDiagram
     actor U as Usta
-    participant W as Sayt
-    participant T as Telegram bot
-    participant S as Server
-    U->>W: Telegram orqali kirish
-    W-->>U: Bot ochiladi (havola hammaga bir xil)
-    U->>T: Start tugmasi
-    alt Telegram ulanmagan
-        T-->>U: Raqamni yuborish tugmasi
-        U->>T: Kontaktini yuboradi
-        T->>S: Kontakt egasi va raqamni tekshiradi, Telegramni ulaydi
+    participant S as Sayt
+    participant A as Server
+    participant T as SMS telefon (OTP Sender)
+    participant B as Telegram bot
+    U->>S: Raqamini yozadi
+    S->>A: Kod so'raydi
+    A->>T: SMS vazifasi
+    T->>U: SMS: IRONEX saytiga kirish: AK482
+    T->>A: Natija: ketdi, yetdi yoki xato
+    alt SMS keldi
+        U->>S: Koddagi 2 harf va 3 raqamni yozadi
+    else SMS ketmadi yoki 2 daqiqada kelmadi
+        S->>U: Bot havolasini ochadi
+        U->>B: Kontaktni yuborish tugmasini bosadi
+        B->>A: Kontakt raqami
+        A->>B: Yangi kod
+        B->>U: Kodni chatga yozadi
+        U->>S: Kodni yozadi
     end
-    S-->>T: Bir martalik havola, 5 daqiqa
-    T-->>U: Kabinetga kirish tugmasi
-    U->>W: Havola ochiladi
-    W->>S: Token tekshiriladi
-    S-->>W: Sessiya, kabinet ochiladi
+    S->>A: Kod
+    A->>S: Kabinet ochiladi
 ```
 
-- Saytdagi havolada brauzerga bog'liq hech narsa yo'q, sessiya faqat bot bergan havola ochilgan brauzerda boshlanadi. Shuning uchun birov saytdagi havolani ustaga yuborsa, usta kontaktini bergan taqdirda ham begona brauzer kabinetga kirmaydi.
-- Kirish havolasi 5 daqiqa va bir marta ishlaydi. Token manzilning `#` qismida turadi: server logiga va havola ko'rinishini yuklaydigan Telegram serveriga tushmaydi. Bazada saqlanmaydi, keshda faqat xeshi turadi.
-- Telegrami ulangan ustadan raqam qayta so'ralmaydi: `/start` yoki `/kirish` ning o'zi yetarli.
-- Bloklangan ustaga havola berilmaydi. Ro'yxatda yo'q raqam egasiga ariza sahifasi taklif qilinadi.
-- **Boshqa qurilmada kirish** (masalan, Telegram telefonda, sayt kompyuterda): usta saytda raqamini yozadi, 6 xonali kod botga keladi. Kod 5 daqiqa yashaydi, 5 ta urinish. Bir raqamga daqiqada 1 ta, soatda 5 ta kod. Javob raqam tizimda bo'lmasa ham bir xil.
-- SMS provayder `[T-10]`: hozircha ulanmaydi. Kerak bo'lsa, nomzodlar Eskiz va Play Mobile. Ungacha Telegrami ulanmagan ustaga SMS bormaydi.
-- Lokal muhitda (`DEBUG=True`) kod javobning o'zida ham qaytadi, namuna ustalar bilan shunday kiriladi. Serverda bu maydon doim bo'sh.
-- Admin va operator login, parol va autentifikator ilovasidagi kod (TOTP) bilan kiradi.
+- **SMS ni server emas, telefon yuboradi.** SIM kartali Android telefondagi OTP Sender ilovasi serverdan vazifa so'rab turadi ([6.7](06-api.md#67-sms-telefon-otp-sender)). U 60 soniya so'ramasa, "o'chiq" hisoblanadi va sayt darhol botni taklif qiladi.
+- **Kod:** 2 ta katta harf (O va I yo'q) va 3 ta raqam. 3 daqiqa yashaydi, bir marta ishlaydi, 5 ta xatodan keyin bekor bo'ladi. Yangisi 60 soniyadan keyin so'raladi va eskisini bekor qiladi.
+- **Limitlar:** bir raqamga soatiga 5 ta, bir manzilga 20 ta kod. Kuniga jami 200 ta SMS, bu son va SMS matni Sozlamalarda o'zgaradi. Kunlik son tugasa, kod Telegramdan beriladi.
+- **SMS matni** qisqa va lotin harflarida bo'ladi. "Tasdiqlash kodi" deb yozilmaydi: sinovda Beeline bunday SMS ni o'tkazmagan.
+- **Bot faqat o'z kontaktini qabul qiladi** va raqam saytda yozilgani bilan bir xil bo'lsa kod beradi, saytda kirish boshlanganidan 15 daqiqa ichida. Kodning 3 daqiqasi qaytadan boshlanadi, SMS dagi eski kod ishlamay qoladi.
+- **Kodni usta saytga o'zi yozadi**, sayt kontaktdan keyin o'zi kirib ketmaydi. Aks holda birov ustaga bot havolasini yuborib, uning kabinetini o'z brauzerida ochib olardi.
+- Kod har qanday raqamga yuboriladi: javobdan raqam ro'yxatda bor-yo'qligi bilinmaydi.
+- Bloklangan usta kira olmaydi.
+
+**Xodim** alohida sahifada telefon va parol bilan kiradi. Autentifikator ilovasi ulangan bo'lsa, undagi 6 xonali kod (TOTP) ham so'raladi. Xodim raqamiga kelgan SMS kod bilan kirib bo'lmaydi. 15 daqiqada bir raqamga 10 ta, bir manzilga 50 ta urinish.
 
 ## 3.5. Yangi usta ruletkasi
 
@@ -166,34 +130,23 @@ sequenceDiagram
 - Coin yutug'i darhol hamyonga tushadi. Buyum yutug'i sovg'a so'rovi sifatida ochiladi va [3.9](#39-sovgani-olish) bo'yicha topshiriladi.
 - Tasodifiy son `secrets` moduli orqali olinadi. Har spin qaysi sozlama versiyasida bo'lgani saqlanadi, bahsda tekshirish mumkin.
 
-## 3.6. Mijoz olib kelish va zakaz
+## 3.6. Saytdan so'rov va zakaz
 
 ```mermaid
 sequenceDiagram
-    actor U as Usta
+    actor M as Mijoz
     participant S as Tizim
     actor O as Operator
-    actor M as Mijoz
-    U->>S: Mijoz ismi, telefoni, nima kerakligi
-    S->>S: Mijoz boshqa ustaga biriktirilganmi
-    alt Band
-        S-->>U: Bu mijoz allaqachon ro'yxatda
-    else Bo'sh
-        S->>S: Ustaga 180 kunga biriktiradi
-        S-->>O: Yangi mijoz keldi
-        O->>M: Qo'ng'iroq, hisob-kitob
-        O->>S: Zakaz yaratadi
-        S-->>U: Mijozingiz zakaz berdi
-        O->>S: To'lov va bajarilganini belgilaydi
-        S-->>U: Cashback kutilmoqda
-    end
+    M->>S: 3D konfiguratorda "Zakaz qoldirish"
+    S-->>O: Yangi so'rov
+    O->>M: Qo'ng'iroq, hisob-kitob
+    O->>S: Zakaz yaratadi
+    O->>S: To'lov va bajarilganini belgilaydi
 ```
 
-Boshqa kirish yo'li: mijoz o'zi kelib ustaning **referal kodini** aytadi, operator zakazda ustani tanlaydi.
+So'rovga mijoz tanlagan profil, rang va maydon ham yoziladi. Ofisga o'zi kelgan mijozga operator so'rovsiz ham zakaz ochadi. Zakaz ustaga bog'lanmaydi.
 
-Uchinchi yo'l: 3D konfiguratordagi "Zakaz qoldirish". Bunda usta bo'lmaydi, mijoz yozuviga tanlangan profil, rang va maydon saqlanadi.
-
-Mijoz yozuvi holatlari: yangi, bog'lanildi, zakaz berdi, bajarildi, yo'qotildi. "Zakaz berdi" va "bajarildi" zakazga qarab o'zi qo'yiladi.
+So'rov holatlari: yangi, bog'lanildi, zakaz berdi, bajarildi, yo'qotildi. "Zakaz berdi" va "bajarildi" zakazga qarab o'zi qo'yiladi.
 
 Zakaz holatlari:
 
@@ -210,52 +163,45 @@ stateDiagram-v2
     Bajarilgan --> [*]
 ```
 
-To'lov alohida yuritiladi: to'lanmagan, qisman, to'liq. Cashback faqat **Bajarilgan** va **to'liq to'langan** ikkalasi bajarilganda boshlanadi, qaysi biri oldin bo'lishining ahamiyati yo'q.
+To'lov alohida yuritiladi: to'lanmagan, qisman, to'liq. Zakazning holati coinga ta'sir qilmaydi.
 
-## 3.7. Cashback yozilishi
+## 3.7. Coin berish
 
 ```mermaid
 flowchart TD
-    A[Zakaz bajarildi va to'liq to'landi] --> B[Foiz aniqlanadi va nusxalanadi]
-    B --> C[Coin va ball hisoblanadi]
-    C --> D{Limitdan katta yoki shubhalimi}
-    D -->|Ha| E[Admin tasdig'ini kutadi]
-    E -->|Rad etildi| X[Cashback bekor, sabab yoziladi]
-    E -->|Tasdiqladi| F
-    D -->|Yo'q| F[Kutilmoqda, 7 kun]
-    F --> G{Mijoz qaytardimi}
-    G -->|To'liq| X
-    G -->|Qisman| H[Coin va ball mos kamayadi]
-    H --> I
-    G -->|Yo'q| I[Muddat tugadi]
-    I --> J[Bitta tranzaksiya: coin, ball, bosqich, sovg'a]
-    J --> K[Xabar va reyting yangilanishi]
+    A[Admin ustani tanlaydi] --> B[Coin va sababni yozadi]
+    B --> C{Manfiy son va balans yetmaydimi}
+    C -->|Ha| X[Hech narsa yozilmaydi, xato ko'rsatiladi]
+    C -->|Yo'q| J[Bitta tranzaksiya: coin, bosqich, jurnal]
+    J --> K[Ustaga xabar, tarix va reyting]
 ```
 
-- 7 kun zakaz bajarilib, to'liq to'langan kundan sanaladi. Admin kechroq tasdiqlasa, qolgan kun kutiladi.
-- Muddati kelgan cashbacklarni soatlik fon vazifasi ochadi. U ikki marta ishga tushsa ham coin bir marta yoziladi, chunki har yozuvning takrorlanmas kaliti bor.
-- Coin, ball, bosqich va sovg'a **birga** yoziladi yoki hech biri yozilmaydi. Xabar yuborish keyin, alohida bajariladi.
+- Coinni faqat admin beradi. Operator "Coin berish" tarixini ko'radi, lekin yozolmaydi.
+- Qoidalar: [2.3](02-biznes-qoidalar.md#23-coin-berish). Adashilsa, yozuv o'chirilmaydi, manfiy son bilan tuzatiladi.
+- Coin va bosqich **birga** yoziladi yoki hech biri yozilmaydi. Xabar yuborish keyin, alohida bajariladi.
 
-## 3.8. Bosqich va sovg'a ochilishi
+## 3.8. Bosqichning ko'tarilishi va tushishi
 
 ```mermaid
-flowchart LR
-    A[Yangi ball yozildi] --> B[Umumiy ball hisoblanadi]
-    B --> C{Keyingi chegaraga yetdimi}
-    C -->|Yo'q| D[Progress chizig'i siljiydi]
-    C -->|Ha| E[Bosqich ko'tariladi]
-    E --> F[O'tilgan har bosqich sovg'asi ochiladi]
-    F --> G[Keyingi zakaz yangi foizda]
-    F --> H[Ustaga tabrik xabari]
+flowchart TD
+    A[Admin coin berdi] --> B[Oxirgi 90 kunda olingan coin]
+    B --> C{Yuqori bosqichga yetdimi}
+    C -->|Ha| D[Bosqich darhol ko'tariladi, ustaga xabar]
+    C -->|Yo'q| E[Keyingi bosqichgacha qolgani ko'rsatiladi]
+    F[Har kecha 00:10] --> G{Davrdagi coin joriy bosqichga yetadimi}
+    G -->|Ha| H[O'zgarmaydi]
+    G -->|Yo'q| I{Oxirgi tushganiga 30 kun bo'ldimi yoki hali tushmaganmi}
+    I -->|Ha| J[Bitta bosqich pastga, ustaga xabar]
+    I -->|Yo'q| H
 ```
 
-Bitta bosqich sovg'asi bitta ustaga faqat bir marta ochiladi. Buni bazadagi takrorlanmaslik cheklovi kafolatlaydi.
+Qoidalar: [2.2](02-biznes-qoidalar.md#22-bosqichlar-rang-t-2-t-4). Bosqich hech qanday imtiyoz bermaydi.
 
 ## 3.9. Sovg'ani olish
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Ochilgan: Bosqich yoki ruletka sovg'asi
+    [*] --> Ochilgan: Ruletka sovg'asi
     [*] --> Soralgan: Do'kondan coin evaziga
     Ochilgan --> Soralgan: Usta olaman dedi
     Soralgan --> Tasdiqlangan: Operator tasdiqladi
@@ -275,7 +221,7 @@ stateDiagram-v2
 4. Usta ofisga keladi, kodni ko'rsatadi. Operator kodni kiritadi, sovg'a rasmini yuklashi mumkin.
 5. Holat "Topshirilgan" bo'ladi, usta xabar oladi. Oqim shu yerda yakunlanadi.
 
-Rad etilsa yoki bekor qilinsa, coin va ombordagi dona qaytadi. Bepul sovg'a (bosqich, ruletka) rad etilsa yoki bekor qilinsa, yana "Ochilgan" bo'ladi va usta uni qayta so'ray oladi. Bosqich tushib ketsagina u bekor bo'ladi. Tayyor sovg'a 30 kun olib ketilmasa, operatorga eslatma chiqadi, avtomatik bekor bo'lmaydi.
+Rad etilsa yoki bekor qilinsa, coin va ombordagi dona qaytadi. Bepul sovg'a (ruletka yoki oldin ochilgan bosqich sovg'asi) rad etilsa yoki bekor qilinsa, yana "Ochilgan" bo'ladi va usta uni qayta so'ray oladi. Tayyor sovg'a 30 kun olib ketilmasa, operatorga eslatma chiqadi, avtomatik bekor bo'lmaydi.
 
 ## 3.10. Promokod
 
@@ -290,17 +236,16 @@ flowchart TD
     G -->|Tugagan| H[Kod ishlatib bo'lingan]
     G -->|Bor| I{Kod turi}
     I -->|Coin| J[Hamyonga coin]
-    I -->|Foiz| K[Keyingi zakazga biriktiriladi]
     I -->|Spin| L[Ruletkaga spin]
 ```
 
-Oxirgi bitta foydalanish qolganda ikki usta bir vaqtda kiritsa, promokod qatori qulflanadi va faqat bittasi oladi. Foiz oshiruvchi kod birinchi yaratilgan cashbackda sarflanadi. O'sha zakaz qaytarilsa, kod tiklanmaydi.
+Oxirgi bitta foydalanish qolganda ikki usta bir vaqtda kiritsa, promokod qatori qulflanadi va faqat bittasi oladi.
 
 ## 3.11. Reyting
 
 ```mermaid
 flowchart LR
-    A[Ball yozuvlari, PostgreSQL] --> B[Oylik yig'indi so'rovi]
+    A[Admin bergan coin, PostgreSQL] --> B[Oylik yig'indi so'rovi]
     B --> C[Redis kesh, 60 soniya]
     C --> D[Usta: 20 talik va o'z o'rni]
     A --> E[Oy tugashi, 1-sana 00:05]
@@ -309,11 +254,11 @@ flowchart LR
 ```
 
 - Haqiqiy manba har doim PostgreSQL. Redis o'chsa, reyting sekinroq, lekin to'g'ri ishlaydi.
-- Raqobatni his qildirish uchun ustaga xabar boradi: "Sizni quvib o'tishdi" (kuniga ko'pi bilan 1 marta) va "3-o'ringacha 400 ball qoldi" (haftada 1 marta). Usta bularni o'chira oladi.
+- Raqobatni his qildirish uchun ustaga xabar boradi: "Sizni quvib o'tishdi" (kuniga ko'pi bilan 1 marta) va "3-o'ringacha 100 000 coin qoldi" (haftada 1 marta). Usta bularni o'chira oladi.
 
 ## 3.12. Qaytarish va sozlamani o'zgartirish
 
-**Qaytarish:** operator so'rov yuboradi (summa, sabab, hujjat), Admin tasdiqlaydi. Tizim coin va ballni [2.7 qoidasi](02-biznes-qoidalar.md#27-qaytarish-vozvrat) bo'yicha ayiradi va ustaga sababini yozadi.
+**Qaytarish:** operator so'rov yuboradi (summa, sabab, hujjat), Admin tasdiqlaydi. Summa savdodan ayiriladi, coin o'zgarmaydi ([2.7](02-biznes-qoidalar.md#27-qaytarish-vozvrat)).
 
 **Sozlama:**
 
@@ -323,13 +268,13 @@ sequenceDiagram
     participant S as Server
     participant D as PostgreSQL
     participant R as Redis
-    A->>S: Oltin foizi 3% dan 3,5% ga
+    A->>S: Oltin chegarasi 3 000 000 dan 2 500 000 ga
     S->>S: Chegaralarni tekshiradi
-    S-->>A: Oldindan ko'rish, kimlarga ta'sir qiladi
+    S-->>A: Oynada eski va yangi qiymat
     A->>S: Tasdiqlayman
     S->>D: Yangi versiya va audit yozuvi
     S->>R: Eski keshni o'chiradi
-    S-->>A: Yangi cashbacklarga amal qiladi
+    S-->>A: Ustalarning bosqichi darhol qayta hisoblanadi
 ```
 
-Tekshiruvlar: foiz 0 dan umumiy maksimumgacha, bosqich chegaralari o'sib borishi, ruletka ehtimollari yig'indisi 100%.
+Tekshiruvlar: bosqich chegaralari 0 dan boshlanib o'sib borishi, ruletka ehtimollari yig'indisi 100%.

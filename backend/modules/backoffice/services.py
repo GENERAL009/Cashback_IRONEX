@@ -10,13 +10,16 @@ from django.utils import timezone
 from modules.applications.models import Application
 from modules.audit.services import record
 from modules.core.models import Setting
-from modules.core.services import update_settings
+from modules.core.services import get_wallet_mismatches, update_settings
 from modules.core.timeutils import day_start, month_start, next_month, previous_month
 from modules.crm.models import Lead, OrderItem, OrderReturn, SalesOrder, Usta
 from modules.crm.services import NET_AMOUNT, top_ustas
-from modules.loyalty.models import CashbackAccrual, CoinEntry, Wallet
+from modules.leaderboard.services import awards_to_confirm
+from modules.loyalty.models import CoinEntry, CoinGrant, Wallet
+from modules.loyalty.services import granted_entries, recalculate_levels
 from modules.notifications.models import OutboxEvent
 from modules.promo.models import Promocode, SpinResult
+from modules.promo.services import extend_spins
 from modules.rewards.models import GiftClaim
 from modules.rewards.services import overdue_claims
 
@@ -28,80 +31,66 @@ def _completed(since: datetime, until: datetime):
 
 
 def _sales(since: datetime, until: datetime) -> dict:
-    return _completed(since, until).aggregate(
-        orders=Count("pk"),
-        amount=Sum(NET_AMOUNT, default=0),
-        by_ustas=Sum(NET_AMOUNT, filter=Q(usta__isnull=False), default=0),
-    )
+    return _completed(since, until).aggregate(orders=Count("pk"), amount=Sum(NET_AMOUNT, default=0))
+
+
+def _granted(since: datetime, until: datetime) -> int:
+    return granted_entries(since, until).aggregate(total=Sum("amount", default=0))["total"]
 
 
 def pending_work() -> dict:
     return {
         "applications": Application.objects.filter(status=Application.Status.NEW).count(),
         "leads": Lead.objects.filter(status=Lead.Status.NEW).count(),
-        "cashbacks": CashbackAccrual.objects.filter(
-            status=CashbackAccrual.Status.NEEDS_APPROVAL
-        ).count(),
         "gift_claims": GiftClaim.objects.filter(status=GiftClaim.Status.REQUESTED).count(),
         "gifts_to_prepare": GiftClaim.objects.filter(status=GiftClaim.Status.APPROVED).count(),
         "gifts_overdue": overdue_claims().count(),
         "returns": OrderReturn.objects.filter(status=OrderReturn.Status.REQUESTED).count(),
+        "leaderboard_awards": awards_to_confirm(),
+        "wallet_mismatches": get_wallet_mismatches(),
         "failed_messages": OutboxEvent.objects.filter(status=OutboxEvent.Status.FAILED).count(),
     }
 
 
-def sales_by_month(months: int = 12) -> list[dict]:
-    """Oxirgi oylar, savdosi yo'q oy ham 0 bilan qatorda bo'ladi."""
+def coins_by_month(months: int = 12) -> list[dict]:
+    """Oxirgi oylarda korxona bergan coin. Bo'sh oy ham 0 bilan qatorda bo'ladi."""
     periods = [month_start(timezone.localdate())]
     while len(periods) < months:
         periods.insert(0, previous_month(periods[0]))
-    rows = (
-        _completed(day_start(periods[0]), day_start(next_month(periods[-1])))
-        .annotate(month=TruncMonth("completed_at"))
-        .values("month")
-        .annotate(
-            amount=Sum(NET_AMOUNT),
-            usta_amount=Sum(NET_AMOUNT, filter=Q(usta__isnull=False), default=0),
-            orders=Count("pk"),
-        )
-    )
-    found = {timezone.localtime(row.pop("month")).date(): row for row in rows}
-    empty = {"amount": 0, "usta_amount": 0, "orders": 0}
-    return [{"month": f"{period:%Y-%m}"} | found.get(period, empty) for period in periods]
+    entries = granted_entries(day_start(periods[0]), day_start(next_month(periods[-1])))
+    rows = entries.annotate(month=TruncMonth("created_at")).values("month")
+    coins = {
+        timezone.localtime(row["month"]).date(): row["total"]
+        for row in rows.annotate(total=Sum("amount"))
+    }
+    return [{"month": f"{period:%Y-%m}", "coins": coins.get(period, 0)} for period in periods]
 
 
 def dashboard() -> dict:
     today = timezone.localdate()
     this_month = day_start(month_start(today))
     tomorrow = day_start(today + timedelta(days=1))
+    last_month = day_start(previous_month(today))
     current = _sales(this_month, tomorrow)
-    previous = _sales(day_start(previous_month(today)), this_month)
+    previous = _sales(last_month, this_month)
     return {
         "pending": pending_work(),
         "month": {
+            "coins_given": _granted(this_month, tomorrow),
+            "previous_coins_given": _granted(last_month, this_month),
             "sales_amount": current["amount"],
-            "usta_sales_amount": current["by_ustas"],
             "orders_count": current["orders"],
             "previous_sales_amount": previous["amount"],
             "previous_orders_count": previous["orders"],
             "new_ustas": Usta.objects.filter(created_at__gte=this_month).count(),
-            "coins_released": _coins(this_month, tomorrow, [CoinEntry.Kind.CASHBACK]),
         },
         "totals": {
             "ustas": Usta.objects.count(),
             "coin_balance": Wallet.objects.aggregate(total=Sum("balance", default=0))["total"],
-            "coin_pending": CashbackAccrual.objects.filter(
-                status=CashbackAccrual.Status.PENDING
-            ).aggregate(total=Sum("coin_amount", default=0))["total"],
         },
-        "sales_by_month": sales_by_month(),
+        "coins_by_month": coins_by_month(),
         "top_ustas": top_ustas(this_month),
     }
-
-
-def _coins(since: datetime, until: datetime, kinds) -> int:
-    entries = CoinEntry.objects.filter(kind__in=kinds, created_at__gte=since, created_at__lt=until)
-    return entries.aggregate(total=Sum("amount", default=0))["total"]
 
 
 def statistics(date_from: date, date_to: date) -> dict:
@@ -123,20 +112,19 @@ def statistics(date_from: date, date_to: date) -> dict:
         .annotate(amount=Sum("amount"), orders=Count("order", distinct=True))
         .order_by("-amount")
     )
-    regions = (
-        _completed(since, until)
-        .filter(usta__isnull=False)
-        .values("usta__region")
-        .annotate(amount=Sum(NET_AMOUNT), orders=Count("pk"))
-        .order_by("-amount")
-    )
     coins = (
         CoinEntry.objects.filter(**created).order_by().values("kind").annotate(total=Sum("amount"))
+    )
+    grants = CoinGrant.objects.filter(**created).aggregate(
+        count=Count("pk"),
+        ustas=Count("usta", distinct=True),
+        coins=Sum("amount", default=0),
     )
     applications = Application.objects.filter(**created)
     leads = Lead.objects.filter(**created)
     promocodes = (
-        Promocode.objects.annotate(
+        Promocode.objects.filter(type__in=Promocode.Type.values)
+        .annotate(
             used=Count(
                 "redemptions",
                 filter=Q(redemptions__created_at__gte=since, redemptions__created_at__lt=until),
@@ -150,7 +138,6 @@ def statistics(date_from: date, date_to: date) -> dict:
         "date_to": date_to,
         "sales": {
             "amount": sales["amount"],
-            "usta_amount": sales["by_ustas"],
             "orders": sales["orders"],
             "average_order": sales["amount"] // sales["orders"] if sales["orders"] else 0,
         },
@@ -171,18 +158,13 @@ def statistics(date_from: date, date_to: date) -> dict:
             }
             for row in categories
         ],
-        "sales_by_region": [
-            {"region": row["usta__region"], "amount": row["amount"], "orders": row["orders"]}
-            for row in regions
-        ],
+        "coin_grants": grants,
         "coins": {row["kind"]: row["total"] for row in coins},
         "applications": {
             "total": applications.count(),
             "approved": applications.filter(status=Application.Status.APPROVED).count(),
             "rejected": applications.filter(status=Application.Status.REJECTED).count(),
-            "telegram_confirmed": applications.filter(
-                verification=Application.Verification.TELEGRAM_OK
-            ).count(),
+            "phone_confirmed": applications.filter(phone_confirmed=True).count(),
         },
         "leads": {
             "total": leads.count(),
@@ -200,24 +182,17 @@ def statistics(date_from: date, date_to: date) -> dict:
     }
 
 
-def leaderboard_rows(rows: list[dict], since: datetime | None, until: datetime | None):
-    """Xodim ko'radigan reyting: shu davrdagi zakaz soni va savdosi bilan."""
-    start = since or datetime(2000, 1, 1, tzinfo=timezone.get_current_timezone())
-    sales = {row["usta_id"]: row for row in top_ustas(start, until, limit=None)}
-    empty = {"orders_count": 0, "sales_amount": 0}
-    return [
-        row
-        | {
-            "orders_count": sales.get(row["usta_id"], empty)["orders_count"],
-            "sales_amount": sales.get(row["usta_id"], empty)["sales_amount"],
-        }
-        for row in rows
-    ]
-
-
 @transaction.atomic
 def change_settings(*, actor, changes: dict) -> None:
+    # O'chiq turgan vaqtini bilish uchun o'zgartirishdan oldin o'qiladi
+    roulette_off = (
+        Setting.objects.select_for_update().filter(key="roulette_enabled", value=False).first()
+    )
     before = update_settings(changes)
+    if roulette_off and changes.get("roulette_enabled"):
+        extend_spins(roulette_off.updated_at)
+    if "level_window_days" in before:
+        recalculate_levels()
     for setting in Setting.objects.filter(key__in=before):
         record(
             actor=actor,

@@ -2,13 +2,18 @@
 
 import { useEffect, useState } from "react";
 
-/** Orqaga sanoq, soniyada: `start(60)` uni qaytadan boshlaydi */
-export function useCountdown(initial: number) {
-  const [left, start] = useState(initial);
+/**
+ * Orqaga sanoq, soniyada. Tugash vaqtidan hisoblanadi: odam SMS yoki Telegramga o'tib,
+ * brauzer orqa fonda sekinlashsa ham, qaytganda to'g'ri son chiqadi.
+ */
+export function useCountdown(seconds: number) {
+  const [left, setLeft] = useState(seconds);
   useEffect(() => {
-    if (left <= 0) return;
-    const timer = setTimeout(() => start(left - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [left]);
-  return [left, start] as const;
+    const end = Date.now() + seconds * 1000;
+    const tick = () => setLeft(Math.max(0, Math.ceil((end - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [seconds]);
+  return left;
 }

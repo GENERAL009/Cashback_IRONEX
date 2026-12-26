@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Input, PhoneInput, Select } from "@/components/ui/field";
+import { Input, PasswordInput, PhoneInput, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { api } from "@/lib/api/client";
 import type { StaffRole, StaffUser } from "@/lib/api/types";
@@ -39,8 +39,8 @@ export function StaffFormModal({ user, onClose }: { user?: StaffUser; onClose: (
       <form onSubmit={submit} noValidate className="space-y-4">
         <Input label="Ism va familiya" maxLength={100} value={values.name} error={errors.name} onChange={(event) => set("name", event.target.value)} />
         <PhoneInput label="Telefon" value={values.phone} error={errors.phone} disabled={user !== undefined} onChange={(phone) => set("phone", phone)} />
-        <Select label="Roli" options={optionsOf(STAFF_ROLE)} value={values.role} hint={values.role === "admin" ? "Foiz, ruletka va promokodlarni o'zgartira oladi" : "Ariza, zakaz va sovg'alar bilan ishlaydi"} onChange={(event) => set("role", event.target.value as StaffRole)} />
-        <Input label={user ? "Yangi parol (ixtiyoriy)" : "Parol"} type="password" autoComplete="new-password" value={values.password} error={errors.password} hint={user ? undefined : "Xodim kirgach, uni o'zi almashtirsin"} onChange={(event) => set("password", event.target.value)} />
+        <Select label="Roli" options={optionsOf(STAFF_ROLE)} value={values.role} hint={values.role === "admin" ? "Coin beradi, bosqich, ruletka va promokodlarni o'zgartiradi" : "Ariza, zakaz va sovg'alar bilan ishlaydi"} onChange={(event) => set("role", event.target.value as StaffRole)} />
+        <PasswordInput label={user ? "Yangi parol (ixtiyoriy)" : "Parol"} autoComplete="new-password" value={values.password} error={errors.password} hint={user ? undefined : "Xodim kirgach, uni o'zi almashtirsin"} onChange={(event) => set("password", event.target.value)} />
         <button type="submit" hidden aria-hidden />
       </form>
     </Modal>

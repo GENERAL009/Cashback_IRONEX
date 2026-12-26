@@ -67,7 +67,7 @@ function Panel({ children }: { children: ReactNode }) {
       items={isAdmin ? staffNavigation : staffNavigation.filter(({ adminOnly }) => !adminOnly)}
       counts={data && {
         "/admin/invoice": data.pending.applications,
-        "/admin/cashback": data.pending.cashbacks,
+        "/admin/sorovlar": data.pending.leads,
         "/admin/sovgalar": data.pending.gift_claims,
       }}
       footer={<SessionFooter />}

@@ -12,12 +12,12 @@ CATEGORIES = {
     "gibka": "Metall gibka",
     "stellaj": "Stellaj",
 }
-# nomi, kerakli ball, foiz (bazis punkt). Taxminiy qiymatlar: docs/README.md, T-4
+# nomi, oxirgi davrda olingan coin. Taxminiy qiymatlar: docs/README.md, T-4
 LEVELS = [
-    ("Bronza", 0, 200),
-    ("Kumush", 5_000, 250),
-    ("Oltin", 20_000, 300),
-    ("Platina", 50_000, 400),
+    ("Bronza", 0),
+    ("Kumush", 1_000_000),
+    ("Oltin", 3_000_000),
+    ("Platina", 6_000_000),
 ]
 # sovrin turi, qiymati, ehtimol (bazis punkt). Asbob sektorini admin sovg'a kiritgach qo'shadi
 WHEEL = [
@@ -37,19 +37,16 @@ class Command(BaseCommand):
         # Modellar nomi bo'yicha olinadi: core boshqa modullarni import qilmaydi
         Category = apps.get_model("catalog", "ProductCategory")
         Level = apps.get_model("loyalty", "Level")
-        Rate = apps.get_model("loyalty", "CashbackRate")
         User = apps.get_model("identity", "User")
 
         for key, value in DEFAULT_SETTINGS.items():
             Setting.objects.get_or_create(key=key, defaults={"value": value})
         for code, name in CATEGORIES.items():
             Category.objects.get_or_create(code=code, defaults={"name": name})
-        for position, (name, min_ball, rate_bps) in enumerate(LEVELS, start=1):
-            level, created = Level.objects.get_or_create(
-                position=position, defaults={"name": name, "min_ball": min_ball}
+        for position, (name, min_coins) in enumerate(LEVELS, start=1):
+            Level.objects.get_or_create(
+                position=position, defaults={"name": name, "min_coins": min_coins}
             )
-            if created:
-                Rate.objects.create(level=level, rate_bps=rate_bps)
 
         Campaign = apps.get_model("promo", "RouletteCampaign")
         Segment = apps.get_model("promo", "RouletteSegment")

@@ -2,20 +2,18 @@ import { Lock } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/cn";
 import { METALS, metalOf } from "@/lib/domain/metals";
-import { formatRate } from "@/lib/format";
 
 const SHAPE = "M4 20 L12 10 H24 L31 18 L38 8 H51 L58 16 L65 8 H78 L85 18 L92 10 H104 L112 20 V120 Q112 126 106 126 H10 Q4 126 4 120Z";
 const RIDGES = [12, 24, 31, 38, 51, 58, 65, 78, 85, 92, 104];
 
-type LevelInfo = { name: string; rate_bps: number | null; color?: string };
+type LevelInfo = { name: string; color?: string };
 
-/** Bosqich plastinkasi: yuqori qirrasi profnastil to'lqini */
+/** Bosqich plastinkasi: yuqori qirrasi profnastil to'lqini. Bosqich faqat ko'rinish, foiz yoki imtiyoz bermaydi. */
 export function LevelPlate({ level, className }: { level: LevelInfo; className?: string }) {
   const id = useId();
   const metal = metalOf(level.name, level.color);
-  const rate = formatRate(level.rate_bps ?? 0);
   return (
-    <svg viewBox="0 0 116 130" className={className} role="img" aria-label={`${level.name}, ${rate}`}>
+    <svg viewBox="0 0 116 130" className={className} role="img" aria-label={level.name}>
       <defs>
         <linearGradient id={`${id}-face`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor={metal.light} />
@@ -33,8 +31,8 @@ export function LevelPlate({ level, className }: { level: LevelInfo; className?:
       ))}
       <path d="M4 20 L12 10 H24 L31 18 L38 8 H51 L58 16 L65 8 H78 L85 18 L92 10 H104 L112 20 V30 H4Z" fill={`url(#${id}-fold)`} opacity=".35" />
       <rect x="10" y="46" width="96" height="74" rx="4" fill="none" stroke={metal.text} strokeOpacity=".22" />
-      <text x="58" y="74" textAnchor="middle" fontSize="19" fontWeight="650" fill={metal.text}>{level.name}</text>
-      <text x="58" y="105" textAnchor="middle" fontSize="28" fontWeight="800" fill={metal.text}>{rate}</text>
+      <path d="M0 36 44 4 58 14 47 18 24 36ZM40 36 76 0 120 36H98L76 16 66 25 56 28 50 36Z" transform="translate(32 56) scale(.433)" fill={metal.text} fillOpacity=".8" />
+      <text x="58" y="103" textAnchor="middle" fontSize="20" fontWeight="750" fill={metal.text}>{level.name}</text>
     </svg>
   );
 }

@@ -12,7 +12,7 @@ from modules.core.services import get_setting
 from modules.core.timeutils import day_start, month_start, next_month, previous_month
 from modules.identity.models import User
 from modules.loyalty import services as loyalty
-from modules.loyalty.models import BallEntry, CoinEntry
+from modules.loyalty.models import CoinEntry
 from modules.notifications.services import publish
 
 from .models import LeaderboardSnapshot
@@ -24,22 +24,20 @@ Usta = LeaderboardSnapshot._meta.get_field("usta").related_model
 
 
 def _ranked(period: date | None, until: datetime | None = None) -> list[dict]:
-    """Ball bo'yicha tartib. Teng bo'lsa, shu ballga oldin yetgan usta yuqorida (docs 2.11)."""
-    entries = BallEntry.objects.filter(usta__user__status=User.Status.ACTIVE)
+    """Korxona bergan coin bo'yicha. Teng bo'lsa, shunga oldin yetgan usta yuqorida (docs 2.11)."""
+    since = day_start(period) if period else None
     if period:
-        entries = entries.filter(
-            effective_at__gte=day_start(period), effective_at__lt=day_start(next_month(period))
-        )
-    if until:
-        entries = entries.filter(effective_at__lt=until)
+        month_end = day_start(next_month(period))
+        until = min(until, month_end) if until else month_end
+    entries = loyalty.granted_entries(since, until).filter(usta__user__status=User.Status.ACTIVE)
     rows = (
         entries.values("usta_id")
-        .annotate(ball=Sum("amount"), reached_at=Max("effective_at"))
-        .filter(ball__gt=0)
-        .order_by("-ball", "reached_at", "usta_id")
+        .annotate(coins=Sum("amount"), reached_at=Max("created_at"))
+        .filter(coins__gt=0)
+        .order_by("-coins", "reached_at", "usta_id")
     )
     return [
-        {"usta_id": row["usta_id"], "ball": row["ball"], "rank": rank}
+        {"usta_id": row["usta_id"], "coins": row["coins"], "rank": rank}
         for rank, row in enumerate(rows, start=1)
     ]
 
@@ -52,7 +50,7 @@ def compute(period: date | None) -> list[dict]:
     """`period` bo'sh: butun davr. Yopilgan oy muzlatilgan natijadan o'qiladi."""
     if is_closed(period):
         rows = [
-            {"usta_id": s.usta_id, "ball": s.ball, "rank": s.rank, "previous_rank": None}
+            {"usta_id": s.usta_id, "coins": s.coins, "rank": s.rank, "previous_rank": None}
             for s in LeaderboardSnapshot.objects.filter(period=period)
         ]
     else:
@@ -96,17 +94,17 @@ def for_usta(
     rows = ranking(period)
     index = next((i for i, row in enumerate(rows) if row["usta_id"] == usta.pk), None)
     if index is None:
-        # Hali ball yo'q: ro'yxatga kirish uchun oxirgi o'rindan o'tish kerak
-        me = {"rank": None, "previous_rank": None, "ball": 0, "to_next": None}
+        # Hali coin olmagan: ro'yxatga kirish uchun oxirgi o'rindan o'tish kerak
+        me = {"rank": None, "previous_rank": None, "coins": 0, "to_next": None}
         if rows:
-            me["to_next"] = rows[-1]["ball"]
+            me["to_next"] = rows[-1]["coins"]
     else:
         row = rows[index]
-        ahead = rows[index - 1]["ball"] - row["ball"] if index else None
+        ahead = rows[index - 1]["coins"] - row["coins"] if index else None
         me = {
             "rank": row["rank"],
             "previous_rank": row["previous_rank"],
-            "ball": row["ball"],
+            "coins": row["coins"],
             "to_next": ahead,
         }
     # Boshqalarga ko'rinadigan qisqa ism bo'yicha: familiyani qidiruv bilan topib bo'lmasin
@@ -132,12 +130,10 @@ def freeze(period: date) -> bool:
     rows = _ranked(period)
     LeaderboardSnapshot.objects.bulk_create(
         LeaderboardSnapshot(
-            period=period, usta_id=row["usta_id"], rank=row["rank"], ball=row["ball"]
+            period=period, usta_id=row["usta_id"], rank=row["rank"], coins=row["coins"]
         )
         for row in rows
     )
-    if rows:
-        publish("leaderboard.closed", period=f"{period:%Y-%m}")
     return bool(rows)
 
 
@@ -149,6 +145,14 @@ def is_awarded(period: date | None) -> bool:
     if period is None:
         return False
     return CoinEntry.objects.filter(idempotency_key=_award_key(period, 1)).exists()
+
+
+def awards_to_confirm() -> int:
+    """Oxirgi yopilgan oy mukofoti berilmagan bo'lsa, 1. Mukofot sozlanmagan bo'lsa, 0."""
+    period = last_closed_period()
+    return int(
+        bool(get_setting("leaderboard_prizes")) and is_closed(period) and not is_awarded(period)
+    )
 
 
 @transaction.atomic
@@ -222,11 +226,11 @@ def publish_overtaken() -> int:
 
 
 def publish_weekly_progress() -> int:
-    """Haftada 1 marta: "3-o'ringacha 400 ball qoldi". 4-20 o'rindagilarga."""
+    """Haftada 1 marta: "3-o'ringacha 400 000 coin qoldi". 4-20 o'rindagilarga."""
     rows = _ranked(month_start(timezone.localdate()))
     if len(rows) < 4:
         return 0
-    chasing = {row["usta_id"]: rows[2]["ball"] - row["ball"] for row in rows[3:TOP_SIZE]}
+    chasing = {row["usta_id"]: rows[2]["coins"] - row["coins"] for row in rows[3:TOP_SIZE]}
     chasing = {usta_id: left for usta_id, left in chasing.items() if left}
     recipients = _opted_in(chasing)
     for usta_id in recipients:

@@ -5,11 +5,10 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from modules.loyalty.models import CashbackAccrual
-from modules.loyalty.tasks import release_due_cashbacks
 from modules.rewards.models import Gift
 from tests.conftest import PASSWORD, Api, run_together
 from tests.test_applications import FORM
+from tests.test_orders import LEAD
 
 
 @pytest.mark.django_db(transaction=True)
@@ -54,31 +53,30 @@ def no_redis(settings):
     }
 
 
-def test_business_works_without_redis(usta, usta_api, operator_api, make_order, no_redis):
-    """docs/08-mvp-reja.md, 8.1: Redis o'chdi, zakaz va cashback saqlanadi."""
-    order = make_order(usta)
-    CashbackAccrual.objects.update(release_at=timezone.now())
-    release_due_cashbacks()
-    assert operator_api.get(f"/staff/orders/{order['id']}")["cashback_status"] == "available"
+def test_business_works_without_redis(usta, usta_api, operator_api, make_order, grant, no_redis):
+    """docs/08-mvp-reja.md, 8.1: Redis o'chdi, zakaz va coin saqlanadi."""
+    order = make_order()
+    assert operator_api.get(f"/staff/orders/{order['id']}")["status"] == "completed"
+    grant(usta, 200_000)
     assert usta_api.get("/usta/me")["coin_balance"] == 200_000
     gift = Gift.objects.create(name="Etik", coin_price=100, stock=1)
     usta_api.post(f"/usta/gifts/{gift.pk}/buy")
     assert usta_api.get("/usta/leaderboard")["me"]["rank"] == 1
 
-    # Mijoz va ariza yo'qolmaydi, raqam borligi ham bilinmaydi
-    lead = {"client_name": "Mijoz", "client_phone": "+998971112233", "client_consent": True}
-    usta_api.post("/usta/leads", lead)
+    # So'rov va ariza yo'qolmaydi, raqam borligi ham bilinmaydi
+    Api().post("/public/leads", LEAD)
     for phone in ("+998901112233", usta.user.phone):
-        body = FORM | {"phone": phone, "channel": "phone"}
+        body = FORM | {"phone": phone}
         assert Api().post("/public/applications", body)["status"] == "new"
 
 
-def test_secrets_wait_for_redis(usta, usta_api, operator, no_redis):
+def test_secrets_wait_for_redis(usta, usta_api, no_redis):
     """Urinishlar sanalmasa, kod va parolni terib topish mumkin bo'lardi."""
     for api, path, body in (
+        (Api(), "/auth/login", {"phone": usta.user.phone, "password": PASSWORD}),
         (Api(), "/auth/otp/request", {"phone": usta.user.phone}),
-        (Api(), "/auth/staff/login", {"phone": operator.phone, "password": PASSWORD}),
-        (Api(), "/auth/telegram/verify", {"token": "a"}),
+        (Api(), "/auth/otp/verify", {"request_id": str(usta.pk), "code": "AA000"}),
         (usta_api, "/usta/promocodes/redeem", {"code": "BAHOR"}),
     ):
         assert api.error("post", path, body, status=503) == "service_unavailable"
+    assert Api().get("/health")["gateway_online"] is False

@@ -1,8 +1,8 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import F, Max, Q
 from django.utils import timezone
 
 from modules.audit.services import record
@@ -42,6 +42,8 @@ def count_attempt(usta_id: UUID) -> None:
 @transaction.atomic
 def redeem(*, usta_id: UUID, code: str) -> PromoRedemption:
     """Oxirgi foydalanish uchun ikki usta kelsa, qator qulflangani uchun bittasi oladi."""
+    if not get_setting("promocodes_enabled"):
+        raise AppError("promocodes_disabled", "Promokodlar hozir ishlamayapti")
     loyalty.lock_wallet(usta_id)
     now = timezone.now()
     promocode = Promocode.objects.select_for_update().filter(code=code.strip().upper()).first()
@@ -49,6 +51,8 @@ def redeem(*, usta_id: UUID, code: str) -> PromoRedemption:
         promocode is None
         or not promocode.is_active
         or not promocode.valid_from <= now < promocode.valid_to
+        # Ruletka ko'rinmayotganda spin berib, kodni behuda sarflamaymiz
+        or (promocode.type == Promocode.Type.SPIN and not get_setting("roulette_enabled"))
     ):
         raise AppError("promo_invalid", "Kod yaroqsiz yoki muddati o'tgan")
     if promocode.audience == Promocode.Audience.NEW:
@@ -59,8 +63,6 @@ def redeem(*, usta_id: UUID, code: str) -> PromoRedemption:
     used = promocode.redemptions.filter(usta_id=usta_id).count()
     if promocode.used_count >= promocode.max_total or used >= promocode.max_per_usta:
         raise AppError("promo_limit_reached", "Bu promokod ishlatib bo'lingan")
-    if promocode.type == Promocode.Type.RATE_BOOST and _active_boost(usta_id):
-        raise AppError("boost_already_active", "Sizda faol foiz oshiruvchi promokod bor")
 
     redemption = PromoRedemption.objects.create(
         promocode=promocode, usta_id=usta_id, sequence=used + 1
@@ -78,37 +80,9 @@ def redeem(*, usta_id: UUID, code: str) -> PromoRedemption:
             ref_id=redemption.pk,
             comment=promocode.code,
         )
-    elif promocode.type == Promocode.Type.SPIN:
+    else:
         grant_spins(usta_id, promocode.value, SpinGrant.Reason.PROMO)
     return redemption
-
-
-def _active_boost(usta_id: UUID) -> PromoRedemption | None:
-    return (
-        PromoRedemption.objects.select_related("promocode")
-        .filter(usta_id=usta_id, promocode__type=Promocode.Type.RATE_BOOST, applied_accrual=None)
-        .order_by("created_at")
-        .first()
-    )
-
-
-def active_boost_bps(usta_id: UUID) -> int:
-    boost = _active_boost(usta_id)
-    return boost.promocode.value if boost else 0
-
-
-class RateBoostProvider:
-    """loyalty cashback yaratganda chaqiradi. Hamyon qulfi ostida, poyga bo'lmaydi."""
-
-    def current(self, usta_id: UUID) -> tuple[int, UUID | None]:
-        boost = _active_boost(usta_id)
-        return (boost.promocode.value, boost.pk) if boost else (0, None)
-
-    def apply(self, redemption_id: UUID, accrual_id: UUID) -> None:
-        PromoRedemption.objects.filter(pk=redemption_id).update(applied_accrual=accrual_id)
-
-
-rate_boost_provider = RateBoostProvider()
 
 
 @transaction.atomic
@@ -129,10 +103,6 @@ def save_promocode(*, actor, promocode_id: UUID | None, changes: dict) -> Promoc
         raise AppError("invalid_dates", "Tugash sanasi boshlanishidan keyin bo'lsin", 422)
     if promocode.max_total < promocode.used_count:
         raise AppError("limit_below_used", f"Kod {promocode.used_count} marta ishlatilgan", 422)
-    if promocode.type == Promocode.Type.RATE_BOOST:
-        maximum = get_setting("max_rate_bps")
-        if promocode.value > maximum:
-            raise AppError("rate_out_of_range", f"Foiz {maximum / 100:g}% dan oshmasin", 422)
     if promocode.type == Promocode.Type.SPIN and promocode.value > 100:
         raise AppError("too_many_spins", "Bitta kodga 100 tadan ko'p spin berilmaydi", 422)
     with unique_or("promo_exists", "Bunday kod bor"):
@@ -147,6 +117,9 @@ def save_promocode(*, actor, promocode_id: UUID | None, changes: dict) -> Promoc
 
 
 def active_campaign() -> RouletteCampaign | None:
+    """Admin ruletkani o'chirgan bo'lsa, None."""
+    if not get_setting("roulette_enabled"):
+        return None
     return RouletteCampaign.objects.filter(is_active=True).first()
 
 
@@ -168,6 +141,13 @@ def grant_new_usta_spins(usta_id: UUID) -> None:
     if campaign:
         reason = SpinGrant.Reason.NEW_USTA
         grant_spins(usta_id, campaign.new_usta_spins, reason, campaign.spin_ttl_days)
+
+
+def extend_spins(off_since: datetime) -> None:
+    """Ruletka qayta yoqilganda: o'chiq turgan vaqt spinlarning muddatiga qo'shiladi."""
+    SpinGrant.objects.filter(used_at=None, expires_at__gt=off_since).update(
+        expires_at=F("expires_at") + (timezone.now() - off_since)
+    )
 
 
 def available_spins(usta_id: UUID):
@@ -291,15 +271,15 @@ def create_campaign(
 
 
 @transaction.atomic
-def set_campaign_active(*, actor, campaign_id: UUID, active: bool) -> RouletteCampaign:
+def activate_campaign(*, actor, campaign_id: UUID) -> RouletteCampaign:
+    """G'ildirakning qaysi versiyasi aylanishini tanlaydi. Ruletkaning o'zi sozlamadan o'chadi."""
     campaigns = {c.pk: c for c in RouletteCampaign.objects.select_for_update()}
     campaign = campaigns.get(campaign_id)
     if campaign is None:
         raise _not_found()
-    if active:
-        RouletteCampaign.objects.filter(~Q(pk=campaign_id), is_active=True).update(is_active=False)
-    campaign.is_active = active
+    RouletteCampaign.objects.filter(~Q(pk=campaign_id), is_active=True).update(is_active=False)
+    campaign.is_active = True
     campaign.save(update_fields=["is_active", "updated_at"])
-    action = "roulette.activated" if active else "roulette.deactivated"
-    record(actor=actor, action=action, obj=campaign, after={"version": campaign.version})
+    after = {"version": campaign.version}
+    record(actor=actor, action="roulette.activated", obj=campaign, after=after)
     return campaign

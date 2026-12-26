@@ -15,7 +15,7 @@ export function AuthGate({ area, children }: { area: "usta" | "staff"; children:
 
   const allowed = user !== undefined && (user.role === "usta") === (area === "usta");
   const signedOut = isSignedOut(error);
-  const target = user && !allowed ? homeFor(user) : signedOut ? `/kirish?next=${encodeURIComponent(pathname)}` : null;
+  const target = user && !allowed ? homeFor(user) : signedOut ? `${area === "staff" ? "/kirish/xodim" : "/kirish"}?next=${encodeURIComponent(pathname)}` : null;
 
   useEffect(() => {
     if (target) router.replace(target);

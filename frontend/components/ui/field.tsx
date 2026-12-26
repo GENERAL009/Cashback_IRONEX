@@ -1,8 +1,9 @@
 "use client";
 
-import { ChevronDown, type LucideIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useId } from "react";
+import { ChevronDown, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import { cn } from "@/lib/cn";
+import { IconButton } from "./button";
 
 const CONTROL =
   "w-full min-h-12 rounded-md border bg-surface px-3.5 text-ink transition-colors placeholder:text-muted/80 hover:border-line-strong focus:border-gold focus:outline-none disabled:opacity-50";
@@ -40,6 +41,23 @@ export function Input({ label, error, hint, icon, prefix, className, ...props }:
   return (
     <Field id={id} {...{ label, error, hint, icon, prefix }}>
       <input {...control} {...props} className={cn(control.className, className)} />
+    </Field>
+  );
+}
+
+/** Yozilganini ko'rib olsa bo'ladi: telefonda adashish oson */
+export function PasswordInput({ label, error, hint, icon, ...props }: Omit<ComponentProps<"input">, "type"> & Omit<FieldProps, "prefix">) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  const control = controlProps(id, { error, hint, icon });
+  return (
+    <Field id={id} {...{ label, error, hint, icon }}>
+      <input maxLength={128} autoCapitalize="none" spellCheck={false} {...control} {...props} type={shown ? "text" : "password"} className={cn(control.className, "pr-12")} />
+      <span className="absolute inset-y-0 right-0.5 grid place-items-center">
+        <IconButton label={shown ? "Parolni yashirish" : "Parolni ko'rsatish"} className="text-muted" onClick={() => setShown(!shown)}>
+          {shown ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+        </IconButton>
+      </span>
     </Field>
   );
 }

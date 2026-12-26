@@ -18,6 +18,8 @@ export type House = {
   wallHeight: number;
   mansard: { enabled: boolean; height: number; pitch: number };
   sheet: SheetSize;
+  /** plan: tom listining uzunligi uy enidan olinadi (eni / 2), real: qiyalik va karniz ham qo'shiladi */
+  roofLength: "plan" | "real";
   /** Devor ham list bilan yopiladi. Aks holda suvoq. */
   cladWalls: boolean;
   /** `length` null: hovli chegarasi bo'yicha */
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
     wallHeight: 3,
     mansard: { enabled: false, height: 2.5, pitch: 65 },
     sheet: { ...SHEET, maxLength: 6 },
+    roofLength: "plan",
     cladWalls: false,
     fence: { enabled: false, length: null, height: 2 },
   },
@@ -62,20 +65,31 @@ export type Model = {
   openings: Opening[];
   /** Har bir qismning list bilan yopilgan yuzalari. Hisobga kirmagan qismda bo'sh. */
   panels: Record<PartKey, Panel[]>;
+  /** 3D dagi tom har doim haqiqiy o'lchamda, hisob esa `roofLength` ga qarab yuradi */
+  drawnRoof: Panel[];
   /** Panjara hovli chegarasida: o'lcham qo'lda yozilsa ham 3D da shu ko'rinadi */
   yardFence: Panel[];
 };
 
-export function buildModel(plan: Plan, { pitch, overhang, wallHeight, mansard, sheet, cladWalls, fence }: House): Model {
-  const roof = buildRoof(plan.points, plan.gables, { pitch, overhang, shed: plan.shed, mansard: mansard.enabled ? mansard : null });
+/** Mansardning pastki qismi deyarli tik: uni uy enidan hisoblab bo'lmaydi */
+export const countsByPlan = ({ roofLength, mansard }: House) => roofLength === "plan" && !mansard.enabled;
+
+export function buildModel(plan: Plan, house: House): Model {
+  const { pitch, overhang, wallHeight, mansard, sheet, cladWalls, fence } = house;
+  const shape = { pitch, overhang, shed: plan.shed, mansard: mansard.enabled ? mansard : null };
+  const roof = buildRoof(plan.points, plan.gables, shape);
+  const drawnRoof = slopesOf(roof.faces).map((slope) => coverSurface(slope, sheet));
+  const countedRoof = countsByPlan(house)
+    ? slopesOf(buildRoof(plan.points, plan.gables, { ...shape, overhang: 0 }).faces, true).map((slope) => coverSurface(slope, sheet))
+    : drawnRoof;
   const walls = wallsOf(plan.points, roof);
   const yardFence = fence.enabled ? fenceLines(plan.points).map((line) => coverSurface(fenceSurface(line, fence.height), sheet)) : [];
   const straight = fence.length === null ? null : fenceSurface({ a: [0, 0], b: [fence.length, 0], outward: [0, 1] }, fence.height);
   return {
-    roof, walls, yardFence,
+    roof, walls, drawnRoof, yardFence,
     openings: openingsOf(walls, wallHeight),
     panels: {
-      roof: slopesOf(roof.faces).map((slope) => coverSurface(slope, sheet)),
+      roof: countedRoof,
       walls: cladWalls ? walls.map((wall) => coverSurface(claddingOf(wall, roof, wallHeight), sheet)) : [],
       fence: fence.enabled && straight ? [coverSurface(straight, sheet)] : yardFence,
     },

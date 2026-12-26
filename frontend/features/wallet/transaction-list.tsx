@@ -1,9 +1,10 @@
-import { BadgePercent, Gift, LifeBuoy, type LucideIcon, PencilLine, RotateCcw, Ticket, Trophy, Undo2 } from "lucide-react";
+import { BadgePercent, Gift, HandCoins, LifeBuoy, type LucideIcon, PencilLine, RotateCcw, Ticket, Trophy, Undo2 } from "lucide-react";
 import type { CoinEntry, CoinKind } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatDate, formatSigned } from "@/lib/format";
 
 const KINDS: Record<CoinKind, { icon: LucideIcon; label: string }> = {
+  grant: { icon: HandCoins, label: "IRONEX berdi" },
   cashback: { icon: BadgePercent, label: "Cashback" },
   cashback_reversal: { icon: Undo2, label: "Qaytarilgan zakaz" },
   promo: { icon: Ticket, label: "Promokod" },
@@ -14,17 +15,13 @@ const KINDS: Record<CoinKind, { icon: LucideIcon; label: string }> = {
   adjustment: { icon: PencilLine, label: "Tuzatish" },
 };
 
-/** Cashbackda mijoz va zakaz raqami, qolganida server yozgan izoh ko'rinadi */
-function titleOf({ kind, comment, client_name, order_number }: CoinEntry) {
-  return [client_name, order_number].filter(Boolean).join(", ") || comment || KINDS[kind].label;
-}
-
 export function TransactionList({ transactions }: { transactions: CoinEntry[] }) {
   return (
     <ul className="divide-y divide-line">
       {transactions.map((entry) => {
         const { icon: Icon, label } = KINDS[entry.kind];
-        const title = titleOf(entry);
+        // Izohda sabab turadi: nima uchun berilgani yoki nimaga almashtirilgani
+        const title = entry.comment || label;
         return (
           <li key={entry.id} className="flex min-h-16 items-center gap-3 px-4 py-2.5 sm:px-5">
             <Icon className="size-5 shrink-0 text-gold" aria-hidden />

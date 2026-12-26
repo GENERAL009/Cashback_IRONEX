@@ -1,4 +1,4 @@
-import { Gift, Phone, UserRoundPlus, UsersRound } from "lucide-react";
+import { Gift, Handshake, Phone, UserRoundPlus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { LevelPlate } from "@/components/brand/level";
@@ -7,20 +7,19 @@ import { ButtonLink } from "@/components/ui/button";
 import { HeroPicture } from "@/features/landing/hero-picture";
 import { LandingMenu } from "@/features/landing/landing-menu";
 import { getPublicLevels } from "@/lib/api/public";
-import { formatNumber, formatRate } from "@/lib/format";
+import { formatNumber } from "@/lib/format";
 
-/** Foiz va bosqichlar adminkada o'zgarsa, sahifa 5 daqiqada yangilanadi */
+/** Bosqichlar adminkada o'zgarsa, sahifa 5 daqiqada yangilanadi */
 export const revalidate = 300;
 
 const STEPS = [
-  { icon: UserRoundPlus, title: "Ro'yxatdan o'ting", text: "Forma ikki daqiqa oladi. Operator arizangizni tekshirib, kabinet ochadi." },
-  { icon: UsersRound, title: "Mijoz yozdiring", text: "Ismi, telefoni va nima kerakligini kiriting. Mijoz 180 kun sizga biriktiriladi." },
-  { icon: Gift, title: "Coin va sovg'a oling", text: "Zakaz to'lanib bajarilgach coin yoziladi. Uni sovg'aga almashtirasiz." },
+  { icon: UserRoundPlus, title: "Ro'yxatdan o'ting", text: "Arizani to'ldiring. Operator uni tekshirib, kabinetingizni ochadi." },
+  { icon: Handshake, title: "Mijoz olib keling", text: "Profnastil, metall rezka, gibka yoki stellaj kerak bo'lgan mijozni IRONEX ga olib keling." },
+  { icon: Gift, title: "Coin va sovg'a oling", text: "IRONEX hisobingizga coin yozadi. Uni kabinetingizda sovg'aga almashtirasiz." },
 ];
 
 export default async function LandingPage() {
   const levels = await getPublicLevels();
-  const maxRate = Math.max(...levels.map(({ rate_bps }) => rate_bps ?? 0));
   return (
     <>
       <section className="relative isolate flex min-h-[min(46rem,100dvh)] flex-col overflow-hidden lg:min-h-[44rem]">
@@ -38,7 +37,7 @@ export default async function LandingPage() {
             <h1 className="text-[2.35rem] font-extrabold leading-[1.1] tracking-tight sm:text-5xl lg:text-[3.6rem]">
               Mijoz olib keling, cashback oling
             </h1>
-            <p className="mt-4 text-h3 text-ink/90 sm:text-xl">Har bir zakazdan <span className="font-bold text-gold-light">{formatRate(maxRate)}</span> gacha</p>
+            <p className="mt-4 text-h3 text-ink/90 sm:text-xl">Coin yig'ing, uni sovg'aga almashtiring</p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/ariza" size="lg">Usta bo'lib qo'shilish</ButtonLink>
               <ButtonLink href="/kabinet" size="lg" variant="secondary">Kabinetga kirish</ButtonLink>
@@ -66,9 +65,9 @@ export default async function LandingPage() {
         <section id="bosqichlar" className="scroll-mt-6 border-y border-line bg-card">
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:items-center lg:py-20">
             <div>
-              <h2 className="text-h2 font-bold sm:text-h1">Ko'p mijoz, yuqori foiz</h2>
+              <h2 className="text-h2 font-bold sm:text-h1">Faolligingiz rangda ko'rinadi</h2>
               <p className="mt-3 max-w-md text-muted">
-                Har 10 000 so'mlik zakaz uchun 1 ball yig'iladi. Ball yetganda foiz oshadi va bosqich sovg'asi bepul ochiladi.
+                Bosqich so'nggi vaqtda olgan coiningizga qarab o'zgaradi. Coin olib tursangiz ko'tariladi, olmasangiz asta-sekin tushadi. Coinni sarflash bosqichga ta'sir qilmaydi.
               </p>
             </div>
             <ul className="grid grid-cols-4 gap-2.5 sm:gap-5">
@@ -76,7 +75,7 @@ export default async function LandingPage() {
                 <li key={level.name} className="text-center">
                   <LevelPlate level={level} className="w-full" />
                   <p className="num mt-2 text-[0.75rem] text-muted sm:text-body">
-                    {level.min_ball ? <><span className="text-ink">{formatNumber(level.min_ball)}</span> ball</> : "Boshlanish"}
+                    {level.min_coins ? <><span className="text-ink">{formatNumber(level.min_coins)}</span> <span className="block sm:inline">coin</span></> : "Boshlanish"}
                   </p>
                 </li>
               ))}
@@ -102,7 +101,7 @@ export default async function LandingPage() {
           </div>
           <nav aria-label="Pastki menyu">
             <ul className="grid grid-cols-2 gap-x-10 sm:gap-x-14">
-              {[["/ariza", "Ariza qoldirish"], ["/kabinet", "Usta kabineti"], ["/konfigurator", "3D konfigurator"], ["/kirish", "Xodimlar uchun"]].map(([href, title]) => (
+              {[["/ariza", "Ariza qoldirish"], ["/kabinet", "Usta kabineti"], ["/konfigurator", "3D konfigurator"], ["/kirish/xodim", "Xodimlar uchun"]].map(([href, title]) => (
                 <li key={href}><Link href={href} className="inline-flex min-h-11 items-center text-muted hover:text-gold-light">{title}</Link></li>
               ))}
             </ul>

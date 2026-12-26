@@ -28,22 +28,16 @@ class RedeemIn(Schema):
 
 class RedeemOut(Schema):
     type: Promocode.Type
-    value: int = Field(description="Coin miqdori, spin soni yoki foiz (bazis punkt)")
+    value: int = Field(description="Coin miqdori yoki spin soni")
     message: str
     coin_balance: int
     spins_available: int
 
 
-class ActiveBoostOut(Schema):
-    rate_boost_bps: int = Field(description="Keyingi zakazga qo'shiladigan foiz, 0: yo'q")
-
-
 def _redeem_message(promocode: Promocode) -> str:
     if promocode.type == Promocode.Type.COIN:
         return f"Hamyoningizga {promocode.value} coin qo'shildi"
-    if promocode.type == Promocode.Type.SPIN:
-        return f"{promocode.value} ta spin qo'shildi"
-    return f"Keyingi zakazingizga +{promocode.value / 100:g}% qo'shiladi"
+    return f"{promocode.value} ta spin qo'shildi"
 
 
 @usta_router.post("/promocodes/redeem", response=RedeemOut)
@@ -70,11 +64,6 @@ def redeem(request, data: RedeemIn, key: IdempotencyKey):
         schema=RedeemOut,
         action=action,
     )
-
-
-@usta_router.get("/promocodes/active", response=ActiveBoostOut)
-def active_boost(request):
-    return {"rate_boost_bps": services.active_boost_bps(request.auth.usta.pk)}
 
 
 # --- Usta: ruletka ------------------------------------------------------------------------
@@ -177,7 +166,7 @@ Code = Annotated[
 class PromocodeIn(Schema):
     code: Code
     type: Promocode.Type
-    value: int = Field(gt=0, le=1_000_000_000, description="Coin, bazis punkt yoki spin soni")
+    value: int = Field(gt=0, le=1_000_000_000, description="Coin yoki spin soni")
     valid_from: datetime
     valid_to: datetime
     max_total: int = Field(gt=0, le=1_000_000)
@@ -211,7 +200,8 @@ def list_promocodes(
     type: Promocode.Type | None = None,
     is_active: bool | None = None,
 ):
-    promocodes = Promocode.objects.order_by("-created_at")
+    # Eski foiz oshiruvchi kodlar bazada qolgan, lekin endi ishlamaydi
+    promocodes = Promocode.objects.filter(type__in=Promocode.Type.values).order_by("-created_at")
     if search:
         promocodes = promocodes.filter(code__icontains=search)
     if type:
@@ -294,22 +284,10 @@ def create_campaign(request, data: CampaignIn):
     return _campaigns().get(pk=campaign.pk)
 
 
-def _set_active(request, campaign_id: UUID, active: bool):
-    services.set_campaign_active(actor=request.auth, campaign_id=campaign_id, active=active)
-    return get_object_or_404(_campaigns(), pk=campaign_id)
-
-
 @staff_router.post(
     "/roulette/campaigns/{campaign_id}/activate", auth=admin_only, response=CampaignOut
 )
 def activate_campaign(request, campaign_id: UUID):
-    """Oldingi faol versiya o'chadi."""
-    return _set_active(request, campaign_id, True)
-
-
-@staff_router.post(
-    "/roulette/campaigns/{campaign_id}/deactivate", auth=admin_only, response=CampaignOut
-)
-def deactivate_campaign(request, campaign_id: UUID):
-    """Ruletkani butunlay o'chiradi. Ustalarning spinlari saqlanadi."""
-    return _set_active(request, campaign_id, False)
+    """Shu versiya aylanadi. Ruletkani butunlay o'chirish: sozlamadagi `roulette_enabled`."""
+    services.activate_campaign(actor=request.auth, campaign_id=campaign_id)
+    return get_object_or_404(_campaigns(), pk=campaign_id)

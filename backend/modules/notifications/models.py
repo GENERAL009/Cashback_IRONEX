@@ -30,25 +30,42 @@ class OutboxEvent(BaseModel):
 
 
 class Notification(EditableModel):
-    class Channel(models.TextChoices):
-        TELEGRAM = "telegram"
-        SMS = "sms"
-        # Telegram ulanmagan va SMS shart bo'lmagan xabar: faqat kabinetda ko'rinadi
-        APP = "app"
-
-    class Status(models.TextChoices):
-        QUEUED = "queued"
-        SENT = "sent"
-        FAILED = "failed"
+    """Ustaning kabinetidagi xabar."""
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
-    channel = models.CharField(max_length=16, choices=Channel)
     template = models.CharField(max_length=64)
-    status = models.CharField(max_length=16, choices=Status, default=Status.QUEUED)
-    # Kabinetdagi xabarlar bo'limi uchun. Sarlavhasi yo'q yozuv u yerda ko'rinmaydi
-    title = models.CharField(max_length=100, blank=True)
-    text = models.TextField(blank=True)
+    title = models.CharField(max_length=100)
+    text = models.TextField()
     read_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         indexes = [models.Index(fields=["user", "-created_at"])]
+
+
+class SmsStatus(models.TextChoices):
+    QUEUED = "queued"
+    PROCESSING = "processing"
+    SENT = "sent"
+    FAILED = "failed"
+    DELIVERED = "delivered"
+    EXPIRED = "expired"
+
+
+class SmsMessage(EditableModel):
+    """SIM kartali telefondagi OTP Sender ilovasi yuboradigan SMS (docs 6.7)."""
+
+    Status = SmsStatus
+
+    phone = models.CharField(max_length=13)
+    # Ichida kirish kodi bor: telefonga berilgach yoki muddati o'tgach o'chiriladi
+    body = models.CharField(max_length=160, blank=True)
+    status = models.CharField(max_length=16, choices=Status, default=Status.QUEUED)
+    error = models.CharField(max_length=255, blank=True)
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        indexes = [
+            models.Index(
+                fields=["created_at"], condition=models.Q(status="queued"), name="sms_queued_idx"
+            )
+        ]

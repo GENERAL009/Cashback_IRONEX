@@ -1,15 +1,15 @@
 "use client";
 
-import { Check, Clock, Gift, MapPin } from "lucide-react";
+import { Clock, Gift, MapPin } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { UstaHeader } from "@/components/layout/usta-header";
 import { ButtonLink } from "@/components/ui/button";
 import { QueryView } from "@/components/ui/query-view";
 import { EmptyState } from "@/components/ui/states";
+import { Steps } from "@/components/ui/steps";
 import { hasStatus } from "@/lib/api/client";
 import { $api } from "@/lib/api/query";
 import type { Claim, ClaimStatus } from "@/lib/api/types";
-import { cn } from "@/lib/cn";
 import { CLAIM_STATUS } from "@/lib/domain/labels";
 import { GiftImage } from "./gift-image";
 import { RequestGift } from "./request-gift";
@@ -34,26 +34,6 @@ function hintOf({ status, reason, coin_spent }: Claim) {
   if (status === "delivered") return "Xizmatlaringiz uchun rahmat.";
   if (status === "rejected" || status === "cancelled") return [reason && `Sabab: ${reason}.`, coin_spent > 0 && REFUNDED].filter(Boolean).join(" ");
   return "";
-}
-
-function Steps({ status }: { status: ClaimStatus }) {
-  const current = STEPS.indexOf(status);
-  return (
-    <ol className="flex">
-      {STEPS.map((step, index) => {
-        const done = index <= current;
-        return (
-          <li key={step} aria-current={index === current ? "step" : undefined} className="relative flex flex-1 flex-col items-center gap-2 text-center">
-            {index > 0 && <span className={cn("absolute right-1/2 top-3.5 h-px w-full", done ? "bg-gold" : "bg-line-strong")} aria-hidden />}
-            <span className={cn("z-[1] grid size-7 place-items-center rounded-full border", done ? "border-gold bg-gold text-on-gold" : "border-line-strong bg-black")}>
-              {done && <Check className="size-4" aria-hidden />}
-            </span>
-            <span className={cn("text-[0.75rem] sm:text-small", done ? "text-ink" : "text-muted")}>{CLAIM_STATUS[step].text}</span>
-          </li>
-        );
-      })}
-    </ol>
-  );
 }
 
 /** QR mazmunini server beradi: operator uni skanerlab, topshirishni tasdiqlaydi */
@@ -88,7 +68,7 @@ function ClaimView({ claim }: { claim: Claim }) {
             <span className="flex items-center gap-2"><MapPin className="size-4.5 shrink-0 text-gold" aria-hidden />{claim.pickup_address || "IRONEX ofisi"}</span>
             {claim.pickup_hours && <span className="num flex items-center gap-2"><Clock className="size-4.5 text-gold" aria-hidden />{claim.pickup_hours}</span>}
           </div>
-          <Steps status={claim.status} />
+          <Steps steps={STEPS.map((step) => CLAIM_STATUS[step].text)} current={STEPS.indexOf(claim.status)} />
         </>
       )}
     </div>

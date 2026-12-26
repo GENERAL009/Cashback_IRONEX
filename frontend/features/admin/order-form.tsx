@@ -7,19 +7,18 @@ import { Modal } from "@/components/ui/modal";
 import { NumberInput } from "@/components/ui/number-input";
 import { api } from "@/lib/api/client";
 import { useIdempotent } from "@/lib/api/idempotency";
-import type { StaffLead, Unit, Usta } from "@/lib/api/types";
+import type { Lead, Unit } from "@/lib/api/types";
 import { optionsOf, UNIT } from "@/lib/domain/labels";
 import { formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { isPhone, PHONE_ERROR, useForm } from "@/lib/use-form";
 import { toOptions, useCategories } from "./lists";
-import { UstaPicker } from "./usta-picker";
 
 const UNITS = optionsOf(UNIT);
 const NEW_ITEM = { categoryId: "", title: "", quantity: "", unit: "m2" as Unit, amount: null as number | null };
 type Item = typeof NEW_ITEM;
 
-const EMPTY = { clientName: "", clientPhone: "", usta: null as Usta | null, documentRef: "", service: null as number | null, items: [NEW_ITEM] };
+const EMPTY = { clientName: "", clientPhone: "", documentRef: "", service: null as number | null, items: [NEW_ITEM] };
 type Values = typeof EMPTY;
 
 const toQuantity = (text: string) => Number(text.replace(",", "."));
@@ -53,8 +52,8 @@ function ItemFields({ item, error, onChange, onRemove }: { item: Item; error?: s
   );
 }
 
-/** `lead` berilsa, mijoz va uning ustasi shundan olinadi */
-export function OrderFormModal({ lead, onClose }: { lead?: StaffLead; onClose: () => void }) {
+/** `lead` berilsa, mijoz shundan olinadi */
+export function OrderFormModal({ lead, onClose }: { lead?: Lead; onClose: () => void }) {
   const categories = useCategories();
   const { values, errors, set, handle } = useForm(
     { ...EMPTY, items: [{ ...NEW_ITEM, categoryId: lead?.category_id ?? "" }] },
@@ -67,10 +66,9 @@ export function OrderFormModal({ lead, onClose }: { lead?: StaffLead; onClose: (
   const changeItem = (index: number, changes: Partial<Item>) =>
     set("items", values.items.map((item, position) => (position === index ? { ...item, ...changes } : item)));
 
-  const submit = handle(async ({ clientName, clientPhone, usta, documentRef, service, items }) => {
+  const submit = handle(async ({ clientName, clientPhone, documentRef, service, items }) => {
     const body = {
       ...(lead ? { lead_id: lead.id } : { client_name: clientName.trim(), client_phone: clientPhone }),
-      usta_id: usta?.id,
       document_ref: documentRef.trim(),
       service_amount: service ?? 0,
       items: items.map(({ categoryId, title, quantity, unit, amount }) => ({
@@ -106,13 +104,8 @@ export function OrderFormModal({ lead, onClose }: { lead?: StaffLead; onClose: (
               <PhoneInput label="Mijoz telefoni" value={values.clientPhone} error={errors.clientPhone} onChange={(phone) => set("clientPhone", phone)} />
             </>
           )}
-          {!lead?.usta_id && (
-            <div className="sm:col-span-2">
-              <UstaPicker label="Usta (ixtiyoriy)" hint="Mijoz ustaga avval biriktirilgan bo'lsa, o'zi topiladi" value={values.usta} onChange={(usta) => set("usta", usta)} />
-            </div>
-          )}
           <Input label="Hujjat raqami" maxLength={64} value={values.documentRef} error={errors.documentRef} onChange={(event) => set("documentRef", event.target.value)} />
-          <NumberInput label="Yetkazish va o'rnatish, so'm" hint="Bunga cashback yozilmaydi" value={values.service} onChange={(service) => set("service", service)} />
+          <NumberInput label="Yetkazish va o'rnatish, so'm" value={values.service} onChange={(service) => set("service", service)} />
         </div>
         <section>
           <h3 className="mb-2 font-semibold">Mahsulotlar</h3>

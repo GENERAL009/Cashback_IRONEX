@@ -10,7 +10,7 @@ from pydantic import Field
 from modules.audit.models import AuditLog
 from modules.core.errors import AppError
 from modules.core.services import all_settings
-from modules.core.timeutils import day_start, next_month, parse_period
+from modules.core.timeutils import parse_period
 from modules.identity.permissions import admin_only, staff_only
 from modules.leaderboard import services as leaderboard
 from modules.notifications.models import OutboxEvent
@@ -25,36 +25,34 @@ staff_router = Router(auth=staff_only)
 
 class PendingOut(Schema):
     applications: int
-    leads: int
-    cashbacks: int
+    leads: int = Field(description="Saytdan kelgan, hali ko'rilmagan so'rovlar")
     gift_claims: int
     gifts_to_prepare: int
     gifts_overdue: int
     returns: int
+    leaderboard_awards: int = Field(description="1: o'tgan oy mukofoti hali berilmagan")
+    wallet_mismatches: int = Field(description="Balansi yozuvlarga mos kelmagan hamyonlar")
     failed_messages: int
 
 
 class MonthOut(Schema):
+    coins_given: int = Field(description="Korxona ustalarga bergan coin")
+    previous_coins_given: int
     sales_amount: int
-    usta_sales_amount: int = Field(description="Shundan ustalar olib kelgani")
     orders_count: int
     previous_sales_amount: int
     previous_orders_count: int
     new_ustas: int
-    coins_released: int
 
 
 class TotalsOut(Schema):
     ustas: int
     coin_balance: int = Field(description="Ustalar hali sarflamagan coin")
-    coin_pending: int
 
 
-class MonthSalesOut(Schema):
+class MonthCoinsOut(Schema):
     month: str
-    amount: int
-    usta_amount: int = Field(description="Shundan ustalar olib kelgani")
-    orders: int
+    coins: int
 
 
 class TopUstaOut(Schema):
@@ -62,16 +60,15 @@ class TopUstaOut(Schema):
     name: str
     region: str
     level: str
-    orders_count: int
-    sales_amount: int
+    coins: int = Field(description="Shu davrda korxonadan olgani")
 
 
 class DashboardOut(Schema):
     pending: PendingOut
     month: MonthOut
     totals: TotalsOut
-    sales_by_month: list[MonthSalesOut] = Field(description="Oxirgi 12 oy")
-    top_ustas: list[TopUstaOut] = Field(description="Joriy oyning birinchi 5 ustasi")
+    coins_by_month: list[MonthCoinsOut] = Field(description="Oxirgi 12 oy")
+    top_ustas: list[TopUstaOut] = Field(description="Joriy oyda eng ko'p coin olgan 5 usta")
 
 
 @staff_router.get("/dashboard", response=DashboardOut)
@@ -85,7 +82,6 @@ def dashboard(request):
 
 class SalesOut(Schema):
     amount: int
-    usta_amount: int
     orders: int
     average_order: int
 
@@ -103,17 +99,17 @@ class CategorySalesOut(Schema):
     orders: int
 
 
-class RegionSalesOut(Schema):
-    region: str
-    amount: int
-    orders: int
+class CoinGrantStatsOut(Schema):
+    count: int
+    ustas: int = Field(description="Nechta har xil ustaga")
+    coins: int
 
 
 class ApplicationStatsOut(Schema):
     total: int
     approved: int
     rejected: int
-    telegram_confirmed: int
+    phone_confirmed: int
 
 
 class LeadStatsOut(Schema):
@@ -136,7 +132,7 @@ class StatisticsOut(Schema):
     sales_by_category: list[CategorySalesOut] = Field(
         description="Qator summalari, qaytarish ayirilmagan"
     )
-    sales_by_region: list[RegionSalesOut]
+    coin_grants: CoinGrantStatsOut
     coins: dict[str, int] = Field(description="Coin harakati turi bo'yicha, chiqim manfiy")
     applications: ApplicationStatsOut
     leads: LeadStatsOut
@@ -164,9 +160,7 @@ class StaffRankOut(Schema):
     region: str
     level: str
     level_color: str
-    ball: int
-    orders_count: int
-    sales_amount: int
+    coins: int = Field(description="Shu davrda korxonadan olgani")
 
 
 class StaffLeaderboardOut(Schema):
@@ -183,15 +177,12 @@ def staff_leaderboard(
 ):
     """`period`: 2027-01, `all` (butun davr) yoki bo'sh (joriy oy)."""
     month = None if period == "all" else parse_period(period)
-    since = day_start(month) if month else None
-    until = day_start(next_month(month)) if month else None
-    rows = leaderboard.ranking(month)[:limit]
     return {
         "period": f"{month:%Y-%m}" if month else "all",
         "is_closed": leaderboard.is_closed(month),
         "is_awarded": leaderboard.is_awarded(month),
         "prizes": all_settings()["leaderboard_prizes"],
-        "items": services.leaderboard_rows(rows, since, until),
+        "items": leaderboard.ranking(month)[:limit],
     }
 
 
@@ -199,37 +190,49 @@ def staff_leaderboard(
 
 
 class SettingsOut(Schema):
-    max_rate_bps: int
-    cashback_hold_days: int
-    client_attribution_days: int
-    operator_approval_limit: int
-    telegram_confirm_minutes: int
+    level_window_days: int
+    level_drop_days: int
     application_claim_minutes: int
     new_usta_days: int
     gift_pickup_reminder_days: int
     pickup_address: str
     pickup_hours: str
-    operators_chat_id: str
     leaderboard_prizes: list[int]
+    roulette_enabled: bool
+    promocodes_enabled: bool
+    sms_text: str
+    sms_daily_limit: int
 
 
 class SettingsPatch(Schema):
-    max_rate_bps: int = Field(None, ge=0, le=5000, description="Umumiy maksimum foiz")
-    cashback_hold_days: int = Field(None, ge=0, le=90)
-    client_attribution_days: int = Field(None, ge=1, le=3650)
-    operator_approval_limit: int = Field(None, ge=0, le=10**12)
-    telegram_confirm_minutes: int = Field(None, ge=5, le=1440)
+    level_window_days: int = Field(
+        None, ge=7, le=730, description="Bosqich oxirgi shuncha kunda olingan coinga qaraydi"
+    )
+    level_drop_days: int = Field(
+        None, ge=1, le=365, description="Coin olmagan usta shuncha kunda bitta bosqichga tushadi"
+    )
     application_claim_minutes: int = Field(None, ge=5, le=1440)
     new_usta_days: int = Field(None, ge=1, le=365)
     gift_pickup_reminder_days: int = Field(None, ge=1, le=365)
     pickup_address: str = Field(None, max_length=200)
     pickup_hours: str = Field(None, max_length=100)
-    operators_chat_id: str = Field(
-        None, pattern=r"^(-?\d+)?$", description="Operatorlar Telegram guruhi ID si"
-    )
     leaderboard_prizes: list[Annotated[int, Field(gt=0, le=10**10)]] = Field(
         None, max_length=3, description="1, 2 va 3-o'rin uchun coin"
     )
+    roulette_enabled: bool = Field(
+        None, description="False: ustaga ko'rinmaydi, aylantirib ham bo'lmaydi. Spinlar saqlanadi"
+    )
+    promocodes_enabled: bool = Field(
+        None, description="False: ustaga ko'rinmaydi, kod kiritib ham bo'lmaydi. Kodlar saqlanadi"
+    )
+    sms_text: str = Field(
+        None,
+        max_length=100,
+        pattern=r"^[ -z]*\{code\}[ -z]*$",
+        description="Kirish kodi SMS i. `{code}` o'rniga kod qo'yiladi, faqat lotin harflari. "
+        '"Tasdiqlash kodi" deb yozmang: Beeline bunday SMS ni o\'tkazmagan',
+    )
+    sms_daily_limit: int = Field(None, ge=0, le=10_000, description="Kuniga ko'pi bilan SMS")
 
 
 @staff_router.get("/settings", response=SettingsOut)

@@ -3,7 +3,6 @@
 import { keepPreviousData } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { CoinAmount } from "@/components/brand/coin";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CompactSelect } from "@/components/ui/compact-select";
@@ -29,12 +28,10 @@ type Tab = "orders" | "returns";
 const COLUMNS: Column<Order, Ordering>[] = [
   { key: "number", header: "Raqam", ordering: "number", cell: (order) => <><span className="num font-medium">{order.number}</span><span className="block text-small text-muted @min-[450px]:hidden">{order.client_name}</span></> },
   { key: "client", header: "Mijoz", from: 450, ordering: "client_name", cell: (order) => order.client_name },
-  { key: "usta", header: "Usta", from: 760, cell: (order) => order.usta_name ?? <span className="text-muted">Biriktirilmagan</span> },
   { key: "product", header: "Mahsulot", from: 700, wrap: true, cell: (order) => order.categories.join(", ") },
   { key: "amount", header: "Summa, so'm", align: "right", from: 590, ordering: "total_amount", cell: (order) => <span className="num font-medium">{formatNumber(order.total_amount)}</span> },
   { key: "status", header: "Holat", cell: (order) => <StatusBadge {...ORDER_STATUS[order.status]} /> },
   { key: "payment", header: "To'lov", from: 900, cell: (order) => <StatusBadge {...PAYMENT_STATUS[order.payment_status]} /> },
-  { key: "coins", header: "Cashback", align: "right", from: 1120, cell: (order) => order.cashback_amount === null ? <span className="text-muted">Yozilmagan</span> : <CoinAmount amount={order.cashback_amount} /> },
   { key: "date", header: "Sana", align: "right", from: 1120, ordering: "created_at", cell: (order) => <span className="num text-muted">{formatDate(order.created_at)}</span> },
 ];
 
@@ -50,7 +47,7 @@ function OrderList() {
   return (
     <Card flush>
       <Toolbar>
-        <SearchBar label="Raqam, mijoz yoki usta" value={state.search} onChange={state.setSearch} />
+        <SearchBar label="Raqam yoki mijoz" value={state.search} onChange={state.setSearch} />
         <CompactSelect label="Zakaz holati" emptyLabel="Barcha holatlar" options={optionsOf(ORDER_STATUS)} value={status} onChange={setStatus} />
         <CompactSelect label="To'lov holati" emptyLabel="Barcha to'lovlar" options={optionsOf(PAYMENT_STATUS)} value={payment_status} onChange={setPayment} />
         <CompactSelect label="Mahsulot" emptyLabel="Barcha mahsulotlar" options={toOptions(categories)} value={category_id} onChange={setCategory} />

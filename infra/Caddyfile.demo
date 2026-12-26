@@ -3,13 +3,15 @@
 }
 
 :80 {
-	# Butun sayt, API ham, umumiy parol ortida
-	basic_auth {
+	# Butun sayt, API ham, umumiy parol ortida. SMS yuboradigan telefon esa o'z kaliti bilan
+	# kiradi (GATEWAY_KEY), u umumiy parolni yubora olmaydi
+	@site not path /gateway/jobs /gateway/jobs/*
+	basic_auth @site {
 		ironex {$GATE_HASH}
 	}
 	header X-Robots-Tag "noindex, nofollow"
 
-	@backend path /api/* /django-admin/* /static/*
+	@backend path /api/* /gateway/* /django-admin/* /static/*
 	reverse_proxy @backend api:8000 {
 		# Tunnel orqali kelgan mijozning haqiqiy IP si: urinish limitlari har kimga alohida
 		header_up X-Forwarded-For {header.Cf-Connecting-Ip}

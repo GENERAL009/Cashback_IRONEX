@@ -6,7 +6,6 @@ from modules.core.models import BaseModel, EditableModel
 
 class PromoType(models.TextChoices):
     COIN = "coin"
-    RATE_BOOST = "rate_boost"
     SPIN = "spin"
 
 
@@ -43,6 +42,7 @@ class PromoRedemption(EditableModel):
     promocode = models.ForeignKey(Promocode, on_delete=models.PROTECT, related_name="redemptions")
     usta = models.ForeignKey("crm.Usta", on_delete=models.PROTECT, related_name="redemptions")
     sequence = models.PositiveIntegerField()
+    # Eski yozuvlarda: foiz oshiruvchi kod qaysi cashbackka ishlatilgan
     applied_accrual = models.ForeignKey(
         "loyalty.CashbackAccrual", on_delete=models.PROTECT, null=True, blank=True
     )

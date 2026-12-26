@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { api, unwrap } from "@/lib/api/client";
 import { useIdempotent } from "@/lib/api/idempotency";
-import { $api } from "@/lib/api/query";
+import { $api, useMe } from "@/lib/api/query";
 import type { Wheel, WheelSegment } from "@/lib/api/types";
 import { formatDate, formatRate } from "@/lib/format";
 import { errorText } from "@/lib/use-action";
@@ -64,6 +64,7 @@ function Game({ wheel }: { wheel: Wheel }) {
   const [spinning, setSpinning] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [terms, setTerms] = useState(false);
+  const { data: me } = useMe();
   const queries = useQueryClient();
   const send = useIdempotent();
   const toast = useToast();
@@ -89,7 +90,7 @@ function Game({ wheel }: { wheel: Wheel }) {
   }
 
   const shown = result?.segments ?? segments;
-  if (shown.length === 0) return <EmptyState icon={LifeBuoy} title="Ruletka vaqtincha o'chirilgan" text={spins > 0 ? `Sizdagi ${spins} ta spin saqlanadi.` : undefined} />;
+  if (shown.length === 0) return <EmptyState icon={LifeBuoy} title="Ruletka hali tayyor emas" text="Birozdan keyin qayta kirib ko'ring." />;
 
   return (
     <div className="mx-auto flex max-w-md flex-col items-center gap-5 pt-2">
@@ -103,7 +104,7 @@ function Game({ wheel }: { wheel: Wheel }) {
             </p>
             {spins > 0 && expires && !spinning && <p className="-mt-2 text-small text-muted"><span className="num">{formatDate(expires)}</span> gacha amal qiladi</p>}
             <Button size="lg" block onClick={spin} loading={spinning} disabled={spins < 1}>Aylantirish</Button>
-            {spins < 1 && !spinning && <p className="text-muted">Yangi spin promokod orqali beriladi. <ButtonLink href="/kabinet/promokod" variant="ghost" size="sm">Promokod kiritish</ButtonLink></p>}
+            {spins < 1 && !spinning && me?.features.promocodes && <p className="text-muted">Yangi spin promokod orqali beriladi. <ButtonLink href="/kabinet/promokod" variant="ghost" size="sm">Promokod kiritish</ButtonLink></p>}
           </>
         )}
         <button type="button" onClick={() => setTerms(true)} className="min-h-11 text-gold-light underline underline-offset-4">Shartlar va ehtimollar</button>

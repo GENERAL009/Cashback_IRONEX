@@ -1,7 +1,8 @@
 "use client";
 
-import { ChartNoAxesColumn, ClipboardList, Coins, Wrench } from "lucide-react";
+import { ChartNoAxesColumn, HandCoins, Wrench } from "lucide-react";
 import { useState } from "react";
+import { CoinAmount } from "@/components/brand/coin";
 import { LevelBadge } from "@/components/brand/level";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,7 +21,7 @@ import { api } from "@/lib/api/client";
 import { $api } from "@/lib/api/query";
 import { useSession } from "@/lib/api/session";
 import type { StaffLeaderboard, StaffRankRow } from "@/lib/api/types";
-import { formatCompact, formatNumber, shortName } from "@/lib/format";
+import { formatNumber, shortName } from "@/lib/format";
 import { monthName, recentPeriods } from "@/lib/period";
 import { matches } from "@/lib/search";
 import { LevelDistribution } from "./level-distribution";
@@ -33,19 +34,15 @@ const COLUMNS: Column<StaffRankRow>[] = [
   { key: "rank", header: "O'rin", sort: (row) => row.rank, cell: (row) => <span className={row.rank <= 3 ? "num font-bold text-gold-light" : "num text-muted"}>{row.rank}</span> },
   { key: "name", header: "Usta", sort: (row) => row.name, cell: (row) => <><span className="block font-medium">{row.name}</span><span className="block text-small text-muted">{row.region}</span></> },
   { key: "level", header: "Daraja", from: 590, cell: (row) => <LevelBadge name={row.level} color={row.level_color} /> },
-  { key: "orders", header: "Zakaz", align: "right", from: 700, sort: (row) => row.orders_count, cell: (row) => <span className="num">{row.orders_count}</span> },
-  { key: "sales", header: "Savdo, so'm", align: "right", from: 590, sort: (row) => row.sales_amount, cell: (row) => <span className="num">{formatNumber(row.sales_amount)}</span> },
-  { key: "ball", header: "Ball", align: "right", sort: (row) => row.ball, cell: (row) => <span className="num font-bold">{formatNumber(row.ball)}</span> },
+  { key: "coins", header: "Berilgan coin", align: "right", sort: (row) => row.coins, cell: (row) => <CoinAmount amount={row.coins} /> },
 ];
 const CHANGE: Column<StaffRankRow> = { key: "change", header: "O'zgarish", align: "right", from: 450, cell: (row) => <RankChange rank={row.rank} previous={row.previous_rank} /> };
 
 function Totals({ items }: { items: StaffRankRow[] }) {
   const sum = (value: (row: StaffRankRow) => number) => items.reduce((total, row) => total + value(row), 0);
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:gap-6 xl:grid-cols-4">
-      <StatCard icon={Coins} label="Jami ball" value={formatNumber(sum((row) => row.ball))} />
-      <StatCard icon={ClipboardList} label="Zakazlar" value={formatNumber(sum((row) => row.orders_count))} />
-      <StatCard icon={ChartNoAxesColumn} label="Savdo, so'm" value={formatCompact(sum((row) => row.sales_amount))} />
+    <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:gap-6">
+      <StatCard icon={HandCoins} label="Berilgan coin" value={formatNumber(sum((row) => row.coins))} />
       <StatCard icon={Wrench} label="Qatnashgan ustalar" value={formatNumber(items.length)} />
     </div>
   );
@@ -121,12 +118,12 @@ export function RankingAdmin() {
     <>
       <PageHeader
         title="Reyting"
-        subtitle="Ball bajarilgan zakazdan hisoblanadi, uni qo'lda o'zgartirib bo'lmaydi"
+        subtitle="Ustalar shu oyda olgan coin bo'yicha tartiblanadi"
         actions={<CompactSelect label="Oy" options={months} value={period} onChange={setPeriod} />}
       />
       <QueryView query={query}>
         {(board) => board.items.length === 0
-          ? <Card><EmptyState icon={ChartNoAxesColumn} title="Bu oyda ball yig'ilmagan" /></Card>
+          ? <Card><EmptyState icon={ChartNoAxesColumn} title="Bu oyda coin berilmagan" /></Card>
           : <Board key={period} board={board} current={period === months[0].value} />}
       </QueryView>
     </>

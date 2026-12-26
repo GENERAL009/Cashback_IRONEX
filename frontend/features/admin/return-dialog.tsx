@@ -30,7 +30,7 @@ export function ReturnDialog({ order, onClose }: { order: OrderDetail; onClose: 
       open
       onClose={onClose}
       title={`${order.number}: qaytarish`}
-      description="So'rovni admin tasdiqlaydi. Shundan keyin qaytgan summaga yozilgan coin va ball ustadan qaytarib olinadi."
+      description="So'rovni admin ko'rib, tasdiqlaydi yoki rad etadi."
       confirmLabel="So'rov yuborish"
       success="Qaytarish so'rovi yuborildi"
       isValid={check}

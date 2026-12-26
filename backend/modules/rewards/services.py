@@ -12,10 +12,10 @@ from modules.core import crypto, ratelimit
 from modules.core.errors import AppError
 from modules.core.services import get_setting
 from modules.loyalty import services as loyalty
-from modules.loyalty.models import CoinEntry, Level
+from modules.loyalty.models import CoinEntry
 from modules.notifications.services import publish
 
-from .models import Gift, GiftClaim, LevelGift
+from .models import Gift, GiftClaim
 
 Status = GiftClaim.Status
 Source = GiftClaim.Source
@@ -85,13 +85,12 @@ def buy_gift(*, usta_id: UUID, gift_id: UUID) -> GiftClaim:
         comment=gift.name,
     )
     claim.save(force_insert=True)
-    publish("gift.requested", claim_id=str(claim.pk))
     return claim
 
 
 @transaction.atomic
 def request_gift(*, usta_id: UUID, claim_id: UUID) -> GiftClaim:
-    """Bosqich yoki ruletka sovg'asi. Ombor tugagan bo'lsa ham so'rov navbatda turadi."""
+    """Ruletka yoki eski bosqich sovg'asi. Ombor tugagan bo'lsa ham so'rov navbatda turadi."""
     loyalty.ensure_not_negative(usta_id)
     claim = (
         GiftClaim.objects.select_for_update(of=("self",))
@@ -106,7 +105,6 @@ def request_gift(*, usta_id: UUID, claim_id: UUID) -> GiftClaim:
     claim.requested_at = timezone.now()
     claim.reason = ""
     claim.save()
-    publish("gift.requested", claim_id=str(claim.pk))
     return claim
 
 
@@ -116,49 +114,7 @@ def pickup_code(claim: GiftClaim) -> str | None:
     return crypto.decrypt(claim.pickup_code)
 
 
-# --- Ochilishi: bosqich va ruletka --------------------------------------------------------
-
-
-class LevelGiftUnlocker:
-    """loyalty bosqich o'zgarganda, o'z tranzaksiyasi ichida chaqiradi."""
-
-    def unlock(self, usta_id: UUID, level_ids: list[UUID]) -> None:
-        # Tartib muhim: yangi so'rov sovg'a qatorini ham qulflaydi (revoke dagi izohga qarang)
-        for level_gift in LevelGift.objects.filter(level_id__in=level_ids).order_by("gift_id"):
-            claim, created = GiftClaim.objects.get_or_create(
-                usta_id=usta_id,
-                gift_id=level_gift.gift_id,
-                source=Source.LEVEL,
-                source_id=level_gift.level_id,
-                defaults={"status": Status.UNLOCKED},
-            )
-            # Bosqich tushganda bekor bo'lgani qaytadan ochiladi, topshirilgani esa yo'q
-            if not created and claim.status == Status.CANCELLED:
-                claim.status = Status.UNLOCKED
-                claim.reason = ""
-                claim.save()
-
-    def revoke(self, usta_id: UUID, level_ids: list[UUID]) -> None:
-        claims = list(
-            GiftClaim.objects.select_for_update(of=("self",))
-            .select_related("gift", "substitute")
-            .filter(
-                usta_id=usta_id,
-                source=Source.LEVEL,
-                source_id__in=level_ids,
-                status__in=[Status.UNLOCKED, Status.REQUESTED, Status.APPROVED, Status.READY],
-            )
-        )
-        # Sovg'alar doim bir xil tartibda qulflanadi: aks holda bosqichdan bir vaqtda tushgan ikki
-        # usta bir-birini kutib qoladi (deadlock)
-        lock_available([claim.actual_gift.pk for claim in claims if claim.is_reserved])
-        for claim in claims:
-            _release(claim)
-            _reset(claim, Status.CANCELLED, "Ball kamayib, bosqich o'zgardi")
-            claim.save()
-
-
-level_gift_unlocker = LevelGiftUnlocker()
+# --- Ruletka ------------------------------------------------------------------------------
 
 
 def lock_available(gift_ids: list[UUID]) -> set[UUID]:
@@ -361,42 +317,7 @@ def delete_gift(*, actor, gift_id: UUID) -> None:
     record(actor=actor, action="gift.deleted", obj=gift, before=before)
     try:
         gift.delete()
-    except ProtectedError:  # so'rov, bosqich yoki ruletka sektori bor
+    except ProtectedError:  # so'rov yoki ruletka sektori bor
         raise AppError(
             "gift_in_use", "Sovg'a ishlatilgan. O'chirish o'rniga uni nofaol qiling"
         ) from None
-
-
-@transaction.atomic
-def save_level(*, actor, level_id: UUID | None, changes: dict) -> Level:
-    """Bosqich va uning sovg'alari. Yangi sovg'a faqat keyin yetgan ustalarga ochiladi."""
-    gift_ids = changes.pop("gift_ids", None)
-    level = loyalty.save_level(actor=actor, level_id=level_id, changes=changes)
-    if gift_ids is not None:
-        _set_level_gifts(actor, level, gift_ids)
-    return level
-
-
-@transaction.atomic
-def save_levels(*, actor, rows: list[dict]) -> None:
-    """Butun jadval: chegara, foizlar va sovg'alar birga saqlanadi yoki hech biri saqlanmaydi."""
-    levels = loyalty.save_levels(actor=actor, rows=rows)
-    for row in rows:
-        _set_level_gifts(actor, levels[row["id"]], row["gift_ids"])
-
-
-def _set_level_gifts(actor, level: Level, gift_ids: list[UUID]) -> None:
-    wanted = set(gift_ids)
-    if Gift.objects.filter(pk__in=wanted).count() != len(wanted):
-        raise AppError("gift_not_found", "Sovg'a topilmadi", 404)
-    current = set(level.gifts.values_list("gift_id", flat=True))
-    level.gifts.filter(gift_id__in=current - wanted).delete()
-    LevelGift.objects.bulk_create(LevelGift(level=level, gift_id=pk) for pk in wanted - current)
-    if wanted != current:
-        record(
-            actor=actor,
-            action="level.gifts_updated",
-            obj=level,
-            before={"gift_ids": sorted(map(str, current))},
-            after={"gift_ids": sorted(map(str, wanted))},
-        )

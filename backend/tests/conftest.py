@@ -1,30 +1,31 @@
 import itertools
 import threading
 import uuid
+from contextlib import contextmanager
+from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
 from django.test import Client
+from django.utils import timezone
 
 from modules.catalog.models import ProductCategory
 from modules.crm.services import create_usta
 from modules.identity.models import User
-from modules.loyalty.models import CashbackAccrual
-from modules.loyalty.services import release_accrual
 
 PASSWORD = "test-parol-123"
 
 
 @pytest.fixture(autouse=True)
 def isolated_settings(settings, tmp_path):
-    """Testlar ishlab turgan Redis, Telegram va rasmlar papkasiga tegmaydi."""
+    """Testlar ishlab turgan Redis va rasmlar papkasiga tegmaydi."""
     settings.CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
     settings.CELERY_TASK_ALWAYS_EAGER = True
-    settings.TELEGRAM_BOT_TOKEN = ""
     settings.STAFF_TOTP_REQUIRED = False
-    settings.DEBUG = True  # SMS o'rniga log
+    settings.DEBUG = True
+    settings.GATEWAY_KEY = ""
     settings.MEDIA_ROOT = tmp_path
     cache.clear()
 
@@ -110,16 +111,27 @@ def admin_api(admin):
     return Api(admin)
 
 
+def request_code(phone, api=None):
+    """Kirish kodini so'raydi. SMS ham, bot ham sozlanmagani uchun kod `dev_code` da keladi."""
+    return (api or Api()).post("/auth/otp/request", {"phone": phone})
+
+
+def enter_code(answer, code=None, api=None, status=200):
+    """Kod bilan kiradi. Xato kutilsa, `error` ichini qaytaradi."""
+    body = {"request_id": answer["request_id"], "code": code or answer["dev_code"]}
+    result = (api or Api()).post("/auth/otp/verify", body, status=status)
+    return result if status == 200 else result["error"]
+
+
 @pytest.fixture
 def make_order(operator_api):
     """Zakazni API orqali yaratadi va so'ralgan holatgacha olib boradi."""
     phones = itertools.count(911000000)
 
-    def make(usta=None, amount=10_000_000, category="profnastil", done=True, **fields):
+    def make(amount=10_000_000, category="profnastil", done=True, **fields):
         body = {
             "client_phone": f"+998{next(phones)}",
             "client_name": "Mijoz",
-            "usta_id": str(usta.pk) if usta else None,
             "document_ref": "SH-1",
             "items": [
                 {
@@ -151,18 +163,20 @@ def pay(api, order, amount, **kwargs):
     return api.post(f"/staff/orders/{order['id']}/payments", body, **kwargs)
 
 
-@pytest.fixture
-def release(db):
-    """Kutish muddatini tugatib, cashbackni ochadi."""
+@contextmanager
+def clock(moment):
+    """Jurnallarni keyin o'zgartirib bo'lmaydi, shuning uchun yozuv "o'sha paytda" yaratiladi."""
+    with patch.object(timezone, "now", lambda: moment):
+        yield
 
-    def run(order):
-        accrual = CashbackAccrual.objects.get(order_id=order["id"])
-        CashbackAccrual.objects.filter(pk=accrual.pk).update(
-            status="pending", release_at=accrual.created_at
-        )
-        assert release_accrual(accrual.pk)
-        accrual.refresh_from_db()
-        return accrual
+
+@pytest.fixture
+def grant(admin_api):
+    """Admin ustaga coin beradi."""
+
+    def run(usta, amount, reason="Savdo uchun", **kwargs):
+        body = {"amount": amount, "reason": reason}
+        return admin_api.post(f"/staff/ustas/{usta.pk}/coin-grants", body, **kwargs)
 
     return run
 

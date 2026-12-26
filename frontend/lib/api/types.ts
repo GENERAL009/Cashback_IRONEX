@@ -8,6 +8,8 @@ export type OrderingOf<P extends keyof paths> = paths[P] extends { get: { parame
   : never;
 
 export type User = Schemas["MeOut"];
+export type LoginCode = Schemas["OtpRequestOut"];
+export type SmsStatus = Schemas["SmsStatus"];
 export type StaffUser = Schemas["StaffUserOut"];
 export type StaffRole = StaffUserIn["role"];
 export type StaffUserIn = Schemas["StaffUserIn"];
@@ -16,16 +18,13 @@ export type UserStatus = Schemas["UserStatus"];
 export type Application = Schemas["ApplicationOut"];
 export type ApplicationDetail = Schemas["ApplicationDetailOut"];
 export type ApplicationStatus = Schemas["ApplicationStatus"];
-export type Verification = Schemas["Verification"];
 export type RejectReason = Schemas["RejectReason"];
 
 export type UstaMe = Schemas["UstaMeOut"];
 export type Usta = Schemas["StaffUstaOut"];
 export type UstaDetail = Schemas["StaffUstaDetailOut"];
 export type Lead = Schemas["LeadOut"];
-export type StaffLead = Schemas["StaffLeadOut"];
 export type LeadStatus = Schemas["LeadStatus"];
-export type LeadSource = Schemas["LeadSource"];
 
 export type Order = Schemas["OrderOut"];
 export type OrderDetail = Schemas["OrderDetailOut"];
@@ -39,8 +38,7 @@ export type ReturnStatus = Schemas["ReturnStatus"];
 export type Level = Schemas["LevelOut"];
 export type PublicLevel = Schemas["PublicLevelOut"];
 export type StaffLevel = Schemas["StaffLevelOut"];
-export type Cashback = Schemas["StaffCashbackOut"];
-export type CashbackStatus = Schemas["CashbackStatus"];
+export type CoinGrant = Schemas["CoinGrantOut"];
 export type CoinEntry = Schemas["CoinEntryOut"];
 export type CoinKind = Schemas["CoinKind"];
 
@@ -67,4 +65,6 @@ export type StaffLeaderboard = Schemas["StaffLeaderboardOut"];
 export type StaffRankRow = Schemas["StaffRankOut"];
 export type Dashboard = Schemas["DashboardOut"];
 export type Settings = Schemas["SettingsOut"];
+/** Ustaga ko'rinadigan bo'limlarning kalitlari */
+export type SectionSwitch = Extract<keyof Settings, `${string}_enabled`>;
 export type AuditEntry = Schemas["AuditOut"];

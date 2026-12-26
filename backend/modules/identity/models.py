@@ -8,7 +8,7 @@ from modules.core.phone import normalize_phone, validate_phone
 class UserManager(BaseUserManager):
     def create_user(self, phone, password=None, **fields):
         user = self.model(phone=normalize_phone(phone), **fields)
-        user.set_password(password)  # None: parol bilan kirib bo'lmaydi (usta)
+        user.set_password(password)  # None: parol bilan kirib bo'lmaydi, usta kod bilan kiradi
         user.save(using=self._db)
         return user
 
@@ -63,19 +63,21 @@ class User(AbstractBaseUser, EditableModel):
         return self.is_active and self.is_staff
 
 
-class TelegramAccount(BaseModel):
-    id = None
-    telegram_id = models.BigIntegerField(primary_key=True)
-    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="telegram")
-    username = models.CharField(max_length=64, blank=True)
-    bot_blocked = models.BooleanField(default=False)
+class LoginCode(BaseModel):
+    """Usta kirishi uchun bir martalik kod. Raqam ro'yxatda bo'lmasa ham yaratiladi (docs 3.4)."""
 
-
-class TelegramLinkToken(BaseModel):
-    """Kabinetdagi "Telegramni ulash" havolasi. Bir marta ishlaydi, bazada faqat xeshi turadi."""
-
-    id = None
-    token_hash = models.CharField(max_length=64, primary_key=True)
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="telegram_link_tokens")
+    phone = models.CharField(max_length=13)
+    code_hash = models.CharField(max_length=64)
     expires_at = models.DateTimeField()
-    used_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    ip = models.GenericIPAddressField(null=True)
+    # Bo'sh: SMS yuborib bo'lmagan, kodni faqat bot beradi
+    sms = models.ForeignKey(
+        "notifications.SmsMessage", on_delete=models.SET_NULL, null=True, related_name="+"
+    )
+    telegram_at = models.DateTimeField(null=True)
+    # Ishlatilgan yoki o'rniga yangisi so'ralgan
+    closed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["phone", "-created_at"])]

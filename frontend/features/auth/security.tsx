@@ -6,41 +6,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CODE_LENGTH, CodeInput } from "@/components/ui/code-input";
-import { Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { api, unwrap } from "@/lib/api/client";
 import { useSession } from "@/lib/api/session";
 import { useAction } from "@/lib/use-action";
-import { MIN_PASSWORD, PASSWORD_ERROR, useForm } from "@/lib/use-form";
-
-const EMPTY = { current: "", next: "", repeat: "" };
-
-function validate({ current, next, repeat }: typeof EMPTY) {
-  return {
-    ...(!current && { current: "Hozirgi parolni kiriting" }),
-    ...(next.length < MIN_PASSWORD && { next: PASSWORD_ERROR }),
-    ...(repeat !== next && { repeat: "Parollar bir xil emas" }),
-  };
-}
-
-function PasswordForm() {
-  const { values, errors, set, handle } = useForm(EMPTY, validate);
-  const { run, pending } = useAction();
-  const field = (key: keyof typeof EMPTY, label: string, autoComplete: string) => (
-    <Input type="password" label={label} autoComplete={autoComplete} value={values[key]} error={errors[key]} onChange={(event) => set(key, event.target.value)} />
-  );
-  const submit = handle(({ current, next }) => run(() => api.POST("/api/v1/auth/password", { body: { old_password: current, new_password: next } }), "Parol almashtirildi"));
-  return (
-    <Card title="Parolni almashtirish">
-      <form onSubmit={submit} noValidate className="space-y-4">
-        {field("current", "Hozirgi parol", "current-password")}
-        {field("next", "Yangi parol", "new-password")}
-        {field("repeat", "Yangi parolni takrorlang", "new-password")}
-        <Button type="submit" loading={pending}>Almashtirish</Button>
-      </form>
-    </Card>
-  );
-}
+import { PasswordForm } from "./password-form";
 
 function TotpSetup() {
   const [setup, setSetup] = useState<{ secret: string; otpauth_url: string } | null>(null);
@@ -75,6 +45,8 @@ function TotpSetup() {
 
 export function Security() {
   const { user } = useSession();
+  // Parol almashgach, forma bo'shab qoladi
+  const [changes, setChanges] = useState(0);
   return (
     <>
       <PageHeader title="Xavfsizlik" subtitle="Sizning parolingiz va kirish kodingiz" />
@@ -84,7 +56,7 @@ export function Security() {
             ? <p className="flex gap-3"><ShieldCheck className="size-6 shrink-0 text-success" aria-hidden /><span>Yoqilgan. Kirishda ilovadagi kod so'raladi.<span className="block text-muted">Telefoningiz almashsa, adminga ayting: u kodni o'chiradi va siz qaytadan ulaysiz.</span></span></p>
             : <TotpSetup />}
         </Card>
-        <PasswordForm />
+        <Card title="Parolni almashtirish"><PasswordForm key={changes} onDone={() => setChanges(changes + 1)} /></Card>
       </div>
     </>
   );

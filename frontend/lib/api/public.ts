@@ -3,10 +3,10 @@ import type { PublicLevel } from "./types";
 
 /** Backend javob bermasa ham bosh sahifa ochiladi: boshlang'ich qiymatlar (backend `seed`) */
 const DEFAULT_LEVELS: PublicLevel[] = [
-  { name: "Bronza", min_ball: 0, rate_bps: 200, position: 1, color: "" },
-  { name: "Kumush", min_ball: 5_000, rate_bps: 250, position: 2, color: "" },
-  { name: "Oltin", min_ball: 20_000, rate_bps: 300, position: 3, color: "" },
-  { name: "Platina", min_ball: 50_000, rate_bps: 400, position: 4, color: "" },
+  { name: "Bronza", min_coins: 0, position: 1, color: "" },
+  { name: "Kumush", min_coins: 1_000_000, position: 2, color: "" },
+  { name: "Oltin", min_coins: 3_000_000, position: 3, color: "" },
+  { name: "Platina", min_coins: 6_000_000, position: 4, color: "" },
 ];
 
 /** Server komponentida chaqiriladi */

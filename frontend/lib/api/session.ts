@@ -25,11 +25,12 @@ export function useSignIn() {
 }
 
 export function useSignOut() {
+  const { user } = useSession();
   const queries = useQueryClient();
   const router = useRouter();
   return async () => {
     await api.POST("/api/v1/auth/logout");
-    router.replace("/kirish");
+    router.replace(user && user.role !== "usta" ? "/kirish/xodim" : "/kirish");
     queries.clear();
   };
 }

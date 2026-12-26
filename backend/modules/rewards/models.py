@@ -2,7 +2,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
 
-from modules.core.models import BaseModel, EditableModel
+from modules.core.models import EditableModel
 
 
 class Gift(EditableModel):
@@ -11,7 +11,7 @@ class Gift(EditableModel):
     image = models.ForeignKey(
         "catalog.MediaAsset", on_delete=models.SET_NULL, null=True, blank=True
     )
-    # Bo'sh bo'lsa: do'konda sotilmaydi, faqat bosqich yoki ruletka sovg'asi
+    # Bo'sh bo'lsa: do'konda sotilmaydi, faqat ruletka sovg'asi
     coin_price = models.PositiveBigIntegerField(null=True, blank=True)
     stock = models.PositiveIntegerField(default=0)
     reserved = models.PositiveIntegerField(default=0)
@@ -33,16 +33,6 @@ class Gift(EditableModel):
         return self.name
 
 
-class LevelGift(BaseModel):
-    level = models.ForeignKey("loyalty.Level", on_delete=models.CASCADE, related_name="gifts")
-    gift = models.ForeignKey(Gift, on_delete=models.PROTECT)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(fields=["level", "gift"], name="level_gift_once"),
-        ]
-
-
 class ClaimStatus(models.TextChoices):
     UNLOCKED = "unlocked"
     REQUESTED = "requested"
@@ -54,7 +44,7 @@ class ClaimStatus(models.TextChoices):
 
 
 class ClaimSource(models.TextChoices):
-    LEVEL = "level"
+    LEVEL = "level"  # eski yozuvlar: bosqichlar sovg'a bergan davrdan
     SHOP = "shop"
     ROULETTE = "roulette"
 

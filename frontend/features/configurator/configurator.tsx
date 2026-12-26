@@ -71,7 +71,7 @@ export function Configurator() {
             </section>
           </div>
           <div className="space-y-5 lg:col-start-1">
-            <RoofOptions plan={plan} dispatch={dispatch} house={settings.house} onChange={changeHouse} />
+            <RoofOptions plan={plan} dispatch={dispatch} house={settings.house} slopeLength={Math.max(...model.drawnRoof.map(({ length }) => length))} onChange={changeHouse} />
             <MaterialOptions settings={settings} yardLength={autoFenceLength(house)} onHouse={changeHouse} onMaterial={changeMaterial} />
             <SizeOptions house={settings.house} onChange={changeHouse} />
           </div>

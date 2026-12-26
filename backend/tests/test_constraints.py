@@ -29,7 +29,6 @@ def test_one_active_application_per_phone(db):
         "first_name": "Jasur",
         "last_name": "Karimov",
         "phone": "+998901234567",
-        "channel": "phone",
         "consent_at": timezone.now(),
     }
     Application.objects.create(**data, status="rejected")

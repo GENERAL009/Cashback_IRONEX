@@ -12,7 +12,7 @@ def hit(key: str, limit: int, seconds: int, *, strict: bool = True) -> None:
     """Urinishni sanaydi. `seconds` ichida `limit` dan oshsa, 429.
 
     Redis ishlamasa, parol va kodlar himoyasiz qolmasin: `strict` bo'lsa so'rov 503 bilan
-    to'xtaydi. Ariza va mijoz yozdirish kabi joylarda `strict=False`: mijoz yo'qolgandan ko'ra
+    to'xtaydi. Ariza va saytdagi so'rov kabi joylarda `strict=False`: mijoz yo'qolgandan ko'ra
     sanamay o'tkazgan yaxshi.
     """
     try:

@@ -6,12 +6,11 @@ from ninja import File, Router, Schema, UploadedFile
 from pydantic import StringConstraints
 
 from modules.core.schemas import Name, file_url
-from modules.identity.permissions import admin_only, staff_only, usta_only
+from modules.identity.permissions import admin_only, staff_only
 
 from . import services
 from .models import MediaAsset, ProductCategory
 
-usta_router = Router(auth=usta_only)
 staff_router = Router(auth=staff_only)
 
 Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]+$", max_length=50)]
@@ -39,12 +38,6 @@ class MediaOut(Schema):
     @staticmethod
     def resolve_url(asset: MediaAsset):
         return file_url(asset)
-
-
-@usta_router.get("/categories", response=list[CategoryOut])
-def usta_categories(request):
-    """Mijoz yozdirishdagi "Nima kerak" ro'yxati."""
-    return ProductCategory.objects.order_by("created_at")
 
 
 @staff_router.get("/categories", response=list[CategoryOut])

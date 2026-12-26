@@ -2,108 +2,82 @@
 
 Bu fayldagi barcha raqamlar boshlang'ich qiymat. Admin ularni adminkadan o'zgartiradi.
 
-## 2.1. Coin va ball
+## 2.1. Coin
 
-| | Coin | Ball |
+Coin bitta: usta uni sovg'aga almashtiradi, bosqich va reyting ham shu coindan hisoblanadi `[T-3]`.
+
+| Qayerdan keladi | Do'konda sarflanadimi | Bosqich va reytingga qo'shiladimi |
 |---|---|---|
-| Vazifasi | Sarflanadigan mukofot | Yutuq ko'rsatkichi |
-| Qayerdan keladi | Zakaz, promokod, ruletka | Faqat zakaz |
-| Hisob | Zakaz summasidan % | Har 10 000 so'mga 1 ball `[T-3]` |
-| Kamayadimi | Ha, sovg'a olganda | Faqat mijoz tovarni qaytarganda |
-| Nimaga ta'sir qiladi | Sovg'alar do'koni | Bosqich va reyting |
+| Admin beradi | Ha | **Ha** |
+| Promokod, ruletka, reyting mukofoti | Ha | Yo'q |
 
-Ikkalasini ajratishning sababi: coin sarflagan usta reytingda orqaga tushmaydi, promokod olgan usta esa haqiqiy savdosiz oldinga chiqmaydi. Ball foizga emas, zakaz summasiga bog'langan, shuning uchun yuqori bosqichdagi usta reytingda ortiqcha ustunlik olmaydi.
+Shunday qilinganining sababi: coin sarflagan usta orqaga tushmaydi, promokod yoki ruletkadan yutgan usta esa haqiqiy ishsiz oldinga chiqmaydi. Admin qaytarib olgan coin bosqich va reytingdan ham ayiriladi.
 
-## 2.2. Bosqichlar `[T-2] [T-4]`
+## 2.2. Bosqichlar (rang) `[T-2] [T-4]`
 
-| Bosqich | Kerakli ball | Taxminiy savdo | Cashback | Bosqich sovg'asi (misol) |
-|---|---:|---:|---:|---|
-| Bronza | 0 | 0 | 2% | Ruletkada 1 ta spin |
-| Kumush | 5 000 | 50 mln so'm | 2,5% | Ish kiyimi to'plami |
-| Oltin | 20 000 | 200 mln so'm | 3% | Shurupovert |
-| Platina | 50 000 | 500 mln so'm | 4% | Katta sovg'a (admin tanlaydi) |
+Bosqich faqat **ko'rinish**: foiz, sovg'a yoki boshqa imtiyoz bermaydi. U ustaning oxirgi 90 kunda korxonadan olgan coiniga qaraydi.
 
-- Usta yangi foizga yetganda sovg'a **bepul ochiladi**, coin yechilmaydi.
-- Har bir bosqich sovg'asi ustaga bir marta beriladi.
-- Usta birdaniga ikki bosqich sakrasa, ikkala sovg'a ham ochiladi.
-- Ball yil oxirida nolga tushmaydi.
-- Admin bosqich chegarasini ko'tarsa, avval yetgan usta bosqichini yo'qotmaydi.
+| Bosqich | 90 kunda olingan coin |
+|---|---:|
+| Bronza | 0 dan |
+| Kumush | 1 000 000 dan |
+| Oltin | 3 000 000 dan |
+| Platina | 6 000 000 dan |
 
-## 2.3. Foizni aniqlash tartibi
+- Coin olinganda bosqich **darhol** ko'tariladi.
+- Davrdagi coin chegaradan kamayib qolsa, bosqich **bitta** pastga tushadi. Coin baribir kelmasa, keyingisiga yana 30 kundan keyin tushadi. Tushishni server har kecha tekshiradi.
+- Coinni sarflash bosqichga ta'sir qilmaydi.
+- Admin adashib bergan coinni qaytarib olsa, o'sha coin bergan bosqich ham darhol qaytadi.
+- Usta kabinetda ko'radi: davrdagi coini, keyingi bosqichgacha qolgani va boshqa coin bo'lmasa qaysi kuni qaysi bosqichga tushishi.
+- Admin chegaralarni, davrni (90 kun) va tushish oralig'ini (30 kun) o'zgartiradi. Chegara yoki davr o'zgarsa, hammaning bosqichi darhol qayta hisoblanadi, xabar yuborilmaydi.
 
-Tizim birinchi mos kelgan qoidani oladi:
-
-```mermaid
-flowchart TD
-    S[Zakaz qatori] --> A{Usta uchun shaxsiy foiz bormi}
-    A -->|Ha| R[Shu foiz]
-    A -->|Yo'q| B{Bosqich va mahsulot turi uchun foiz bormi}
-    B -->|Ha| R
-    B -->|Yo'q| C[Bosqichning asosiy foizi]
-    C --> R
-    R --> P{Foiz oshiradigan promokod bormi}
-    P -->|Ha| Q[Promokod foizi qo'shiladi]
-    P -->|Yo'q| M[Umumiy maksimum bilan cheklanadi]
-    Q --> M
-    M --> F[Yakuniy foiz zakazga yozib qo'yiladi]
-```
-
-- Mahsulot turlari: profnastil, metall rezka, metall gibka, stellaj. Har biriga alohida foiz qo'yish mumkin.
-- Umumiy maksimum: 10%. Xato bilan 30% yozib qo'yishdan himoya qiladi.
-- Foiz cashback yaratilgan paytda zakazga **nusxalanadi**. Admin ertaga foizni o'zgartirsa, eski zakazlar o'zgarmaydi.
-- Bosqich shu zakaz balli qo'shilishidan **oldingi** holat bo'yicha olinadi.
-
-## 2.4. Cashback hisobi
-
-```
-coin = har bir qator uchun: mahsulot summasi × foiz, butun songa pastga yaxlitlanadi
-ball = zakazning mahsulot summasi ÷ 10 000, pastga yaxlitlanadi
-```
-
-- Yetkazib berish va o'rnatish xizmati hisobga kirmaydi `[T-5]`.
-- Chegirma bo'lsa, chegirmadan keyingi summa olinadi.
-- Zakaz to'liq to'langan **va** bajarilgan bo'lishi kerak.
-- Shundan keyin coin 7 kun "kutilmoqda" holatida turadi `[T-6]`. Usta uni ko'radi, lekin sarflay olmaydi.
+Bosqich sovg'asi endi berilmaydi. Oldin ochilgan sovg'alar ustada qoladi va oldingidek topshiriladi.
 
 ### Misol
 
-Jasur usta Kumush bosqichida (2,5%), 17 600 balli bor. U olib kelgan mijoz 24 000 000 so'mlik profnastil oldi.
+Jasur usta yanvarda 1 200 000 coin oldi va Kumushga chiqdi. Boshqa coin olmasa, aprel oyida, 90 kun o'tgach, Bronzaga tushadi. Shu paytgacha yana coin olsa, Kumushda qoladi.
 
-| Qadam | Hisob | Natija |
-|---|---|---:|
-| Coin | 24 000 000 × 2,5% | 600 000 coin |
-| Ball | 24 000 000 ÷ 10 000 | 2 400 ball |
-| Yangi ball | 17 600 + 2 400 | 20 000 ball |
-| Bosqich | 20 000 ga yetdi | Oltin, shurupovert ochildi |
-| Keyingi zakaz | | 3% bilan hisoblanadi |
+## 2.3. Coin berish
 
-## 2.5. Mijoz kimga tegishli `[T-7]`
+Coinni korxona beradi: **admin ustani o'zi tanlaydi** va quyidagilarni yozadi.
 
-1. Mijoz telefon raqami bo'yicha aniqlanadi.
-2. Uni birinchi yozdirgan ustaga 180 kun biriktiriladi. Shu muddatdagi barcha zakazlari shu ustaga hisoblanadi.
-3. Ikkinchi usta o'sha mijozni yozdirsa, unga "bu mijoz allaqachon ro'yxatda" deyiladi. Birinchi ustaning ismi ko'rsatilmaydi.
-4. Mijoz o'zi kelib ustaning referal kodini aytsa, operator zakazni shu ustaga bog'laydi.
-5. IRONEX da usta yozdirishidan oldin ochiq zakazi bo'lgan mijoz ustaga biriktirilmaydi.
-6. Bahsli holatni Admin hal qiladi va sababini yozadi.
+| Maydon | Qoida |
+|---|---|
+| Coin | Butun son, 0 emas. Manfiy son tuzatish uchun |
+| Sabab | Majburiy, kamida 3 belgi. Usta ham uni ko'radi |
 
-## 2.6. Firibgarlikdan himoya
+- Operator coin bera olmaydi, faqat tarixni ko'radi. Tekshiruv serverda.
+- Coin va bosqich birga yoziladi yoki hech biri yozilmaydi. Usta darhol xabar oladi.
+- Har bir berish tarixda qoladi: kim, kimga, qachon, qancha, nima uchun. Yozuvni o'zgartirib yoki o'chirib bo'lmaydi, buni bazaning o'zi to'xtatadi.
+- **Adashganda** admin o'sha ustaga manfiy son yozadi. Balans 0 dan pastga tushmaydi: usta coinni sarflab bo'lgan bo'lsa, faqat qolgani qaytarib olinadi.
+- Tugma ikki marta bosilsa yoki internet uzilib qayta yuborilsa, coin bir marta yoziladi.
+
+## 2.4. Miqdorni admin o'zi belgilaydi
+
+Tizim coin miqdorini hisoblamaydi va foiz taklif qilmaydi. Savdoga qarab qancha berishni korxona o'zi hal qiladi.
+
+## 2.5. So'rov va zakazlar
+
+- 3D konfiguratordagi "Zakaz qoldirish" adminkadagi "So'rovlar" ga tushadi. Operator mijozga qo'ng'iroq qiladi.
+- Zakazlar korxonaning ichki hisobi: holati, to'lovi, qaytarilishi. **Zakaz ustaga bog'lanmaydi va coin bermaydi.**
+- Usta mijoz yozdirmaydi, referal kod yo'q.
+
+## 2.6. Suiiste'moldan himoya
 
 | Xavf | Chora |
 |---|---|
-| Usta o'zini mijoz qilib yozdiradi | Usta va mijoz telefoni bir xil bo'lsa, zakaz Admin tasdig'iga tushadi |
-| Operator tanishiga soxta zakaz yozadi | 1 000 000 coindan katta cashbackni Admin tasdiqlaydi `[T-12]`, zakazga hujjat raqami majburiy |
-| Limitdan qochib zakazni bo'lish | Bir ustaga bir kunda ochilgan cashbacklar yig'indisi ham limit bilan solishtiriladi |
-| Bitta odam bir necha akkaunt ochadi | Telefon va Telegram akkaunt takrorlanmaydi |
-| Tovar qaytariladi, coin qoladi | 7 kun kutish, keyin qaytarilsa coin va ball ayiriladi |
+| Xodim tanishiga coin yozadi | Coinni faqat admin beradi, sabab majburiy, har yozuv tarixda va audit jurnalida |
+| Birov boshqa odamning raqami bilan ariza qoldiradi | Operator qo'ng'iroq qilib tekshiradi, adminkada raqam "tasdiqlanmagan" deb turadi. Bitta raqam bitta usta |
+| Birov ustaning raqami bilan uning kabinetiga kiradi | Kirish kodi faqat raqam egasining o'ziga boradi: SMS bilan yoki uning Telegram chatiga |
+| Kodni yoki parolni terib topish | Bitta kodga 5 ta urinish, kod 3 daqiqa yashaydi. Parolga ham urinishlar cheklangan |
+| Birov SMS larni behuda sarflaydi | Bir raqamga soatiga 5 ta, bir manzilga 20 ta kod. Kunlik SMS soni sozlamada, tugasa kod Telegramdan beriladi |
 | Promokodni terib topish | Bir ustaga daqiqada 5 ta urinish, kod kamida 8 belgi |
 
 ## 2.7. Qaytarish (vozvrat)
 
-- Coin hali kutilayotgan bo'lsa, cashback bekor qilinadi yoki qaytgan summaga mos kamayadi.
-- Coin ochilgan bo'lsa, ayirish yozuvi qo'shiladi. Eski yozuv o'chirilmaydi.
-- Balans manfiy bo'lishi mumkin. Bunda usta sovg'a so'ray olmaydi, keyingi cashback qarzni yopadi.
-- Ball kamayib bosqich tushsa, topshirilmagan bosqich sovg'asi bekor bo'ladi. Topshirilgan sovg'a ustada qoladi va bosqichga qayta yetganda ikkinchi marta berilmaydi.
-- Yopilgan oy reytingi o'zgarmaydi. Ayirma joriy oyga yoziladi.
+- Admin qaytarishni tasdiqlasa, summa savdodan ayiriladi. Coin **o'zgarmaydi**.
+- Shu savdo uchun coin berilgan bo'lsa, admin uni [2.3](#23-coin-berish) bo'yicha manfiy son bilan o'zi tuzatadi.
+- Yopilgan oy reytingi o'zgarmaydi. Coin tuzatilsa, ayirma joriy oyga yoziladi.
 
 ## 2.8. Sovg'alar
 
@@ -111,22 +85,23 @@ Ikki xil sovg'a bor:
 
 | Tur | Qanday olinadi |
 |---|---|
-| Bosqich sovg'asi | Bosqichga yetganda bepul |
+| Ruletka sovg'asi | Ruletkada yutilganda bepul |
 | Do'kon tovari | Coin evaziga |
 
 Coin **naqd pulga yechilmaydi**, faqat do'kondagi tovarga almashtiriladi. Masalan, admin mikroto'lqinli pechga 900 000 coin narx qo'yadi, balansida shuncha coini bor usta uni oladi (narx misol uchun).
 
-Admin nomi, rasmi, turi, narxi (coin), ombordagi soni va faolligini belgilaydi. Ombordagi son nolga tushsa, sovg'a do'konda "tugadi" bo'lib ko'rinadi. Bosqich sovg'asi tugasa, usta navbatda qoladi yoki admin taklif qilgan muqobilni oladi.
+Admin nomi, rasmi, turi, narxi (coin), ombordagi soni va faolligini belgilaydi. Ombordagi son nolga tushsa, sovg'a do'konda "tugadi" bo'lib ko'rinadi. Bepul sovg'a tugasa, usta navbatda qoladi yoki admin taklif qilgan muqobilni oladi.
 
 ## 2.9. Promokodlar
 
 | Tur | Misol | Ta'siri |
 |---|---|---|
 | Coin | `IRONEX50` | Darhol 50 000 coin |
-| Foiz oshirish | `BAHOR2027` | Keyingi bitta zakazga +1% |
 | Spin | `OMADLI1` | Ruletkada 1 ta qo'shimcha spin |
 
-Sozlamalar: amal qilish muddati, umumiy foydalanish soni, bir ustaga necha marta, faqat yangi ustalarga yoki hammaga. Bir vaqtda ustada bitta foiz oshiruvchi promokod faol bo'ladi.
+Sozlamalar: amal qilish muddati, umumiy foydalanish soni, bir ustaga necha marta, faqat yangi ustalarga yoki hammaga.
+
+Admin promokodlarni **butunlay o'chirib qo'yishi** mumkin: ustaga bo'lim ko'rinmaydi va server kod qabul qilmaydi. Kodlar saqlanadi, qayta yoqilsa ishlayveradi.
 
 ## 2.10. Ruletka
 
@@ -136,6 +111,11 @@ Sozlamalar: amal qilish muddati, umumiy foydalanish soni, bir ustaga necha marta
 - Admin ehtimollarni foizda ko'radi va saqlashdan oldin 1 spinning o'rtacha narxini ko'radi.
 - Kamida bitta cheksiz sektor bo'lishi shart, aks holda g'ildirak faollashmaydi.
 - Ehtimollar ustaga "Shartlar" oynasida ochiq ko'rsatiladi.
+- Admin ruletkani **butunlay o'chirib qo'yishi** mumkin: ustaga ko'rinmaydi va aylantirib bo'lmaydi. O'chiq paytda:
+  - ustalarning spinlari saqlanadi, o'chiq turgan vaqt ularning muddatiga qo'shiladi;
+  - yangi ustaga spin berilmaydi, keyin yoqilganda ham qo'shib berilmaydi;
+  - spin beradigan promokod qabul qilinmaydi va sarflanmaydi;
+  - oldin yutilgan coin va sovg'alar ustada qoladi.
 
 Boshlang'ich g'ildirak (misol):
 
@@ -156,7 +136,7 @@ Boshlang'ich g'ildirak (misol):
 ## 2.11. Reyting `[T-11]`
 
 - Davr: kalendar oy, Toshkent vaqti bilan. Qo'shimcha ko'rinish: butun davr.
-- Tartib: shu oyda ochilgan ball. Teng bo'lsa, shu ballga oldin yetgan usta yuqorida turadi.
-- Usta birinchi 20 talikni, o'z o'rnini va oldingi o'ringacha qolgan ballni ko'radi.
-- Boshqalarga ism, familiyaning bosh harfi, viloyat, bosqich va ball ko'rinadi. Telefon, coin va mijozlar ko'rinmaydi.
+- Tartib: shu oyda korxonadan olingan coin. Teng bo'lsa, shunga oldin yetgan usta yuqorida turadi.
+- Usta birinchi 20 talikni, o'z o'rnini va oldingi o'ringacha qolgan coinni ko'radi.
+- Boshqalarga ism, familiyaning bosh harfi, viloyat, bosqich va shu davrda olgan coini ko'rinadi. Telefon va balans ko'rinmaydi.
 - Oy tugagach natija muzlatiladi. Birinchi 3 o'rin mukofotini admin belgilaydi.

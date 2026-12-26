@@ -5,7 +5,7 @@ const isServer = typeof window === "undefined";
 
 /** Server yoki tarmoq xatosi. `message` foydalanuvchiga ko'rsatiladi, `code` ga dastur qaraydi (docs 6.1). */
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) {
+  constructor(readonly status: number, readonly code: string, message: string, readonly attemptsLeft?: number, readonly retryAfter?: number) {
     super(message);
   }
 }
@@ -40,6 +40,8 @@ const errors: Middleware = {
       response.status,
       body?.error?.code ?? "server_error",
       body?.error?.message ?? "Serverda xato. Birozdan keyin qayta urinib ko'ring",
+      body?.error?.attempts_left,
+      body?.error?.retry_after,
     );
   },
   onError: () => new ApiError(0, "network", "Serverga ulanib bo'lmadi. Internetni tekshiring"),

@@ -2,7 +2,6 @@
 
 import { Check } from "lucide-react";
 import { useState } from "react";
-import { CoinAmount } from "@/components/brand/coin";
 import { Button } from "@/components/ui/button";
 import { DetailList } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
@@ -15,7 +14,7 @@ import { api } from "@/lib/api/client";
 import { $api } from "@/lib/api/query";
 import type { OrderDetail, OrderStatus } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
-import { CASHBACK_STATUS, ORDER_STATUS, RETURN_STATUS, UNIT } from "@/lib/domain/labels";
+import { ORDER_STATUS, RETURN_STATUS, UNIT } from "@/lib/domain/labels";
 import { nextOrderStatuses } from "@/lib/domain/rules";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
@@ -67,20 +66,6 @@ function Items({ order }: { order: OrderDetail }) {
   );
 }
 
-function Cashback({ order }: { order: OrderDetail }) {
-  if (order.cashback_amount !== null && order.cashback_status) {
-    return (
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold/45 bg-gold/8 px-4 py-3">
-        <span className="flex items-center gap-2.5">Cashback <CoinAmount amount={order.cashback_amount} className="font-semibold" /></span>
-        <StatusBadge {...CASHBACK_STATUS[order.cashback_status]} />
-      </section>
-    );
-  }
-  const note = !order.usta_id ? "Zakazda usta yo'q, cashback yozilmaydi."
-    : FLOW.includes(order.status) ? "Cashback zakaz bajarilib, to'liq to'langach yoziladi." : "Cashback yozilmadi.";
-  return <p className="text-small text-muted">{note}</p>;
-}
-
 function Returns({ returns }: { returns: OrderDetail["returns"] }) {
   if (returns.length === 0) return null;
   return (
@@ -106,14 +91,12 @@ function OrderView({ order }: { order: OrderDetail }) {
         items={[
           ["Mijoz", order.client_name],
           ["Telefon", <PhoneLink key="phone" phone={order.client_phone} />],
-          ["Usta", order.usta_name ?? "Biriktirilmagan"],
           ["Hujjat raqami", <span key="document" className="num">{order.document_ref}</span>],
           ["Yaratilgan", <span key="date" className="num">{formatDateTime(order.created_at)}</span>],
         ]}
       />
       <Items order={order} />
       <OrderPayments order={order} />
-      <Cashback order={order} />
       <Returns returns={order.returns} />
     </div>
   );
@@ -149,7 +132,7 @@ export function OrderDetailsModal({ order: { id, number }, onClose }: { order: {
       <ReasonDialog
         onClose={() => setDialog(null)}
         title={`${number} ni bekor qilasizmi?`}
-        description="Bekor qilingan zakaz qayta ochilmaydi va ustaga cashback yozilmaydi."
+        description="Bekor qilingan zakaz qayta ochilmaydi."
         confirmLabel="Zakazni bekor qilish"
         danger
         success="Zakaz bekor qilindi"

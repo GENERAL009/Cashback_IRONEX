@@ -8,9 +8,12 @@ from modules.core.models import BaseModel, EditableModel
 
 
 class Level(EditableModel):
+    """Ustaning rangi. Faqat ko'rinish: foiz, sovg'a yoki boshqa imtiyoz bermaydi (docs 2.2)."""
+
     name = models.CharField(max_length=50)
     position = models.PositiveSmallIntegerField(unique=True)
-    min_ball = models.PositiveIntegerField()
+    # Oxirgi davrda (level_window_days) korxonadan olingan coin
+    min_coins = models.PositiveBigIntegerField()
     color = models.CharField(max_length=7, blank=True)
     is_active = models.BooleanField(default=True)
 
@@ -22,7 +25,7 @@ class Level(EditableModel):
 
 
 class CashbackRate(BaseModel):
-    """Foiz bazis punktda: 250 = 2,5%. O'zgarish yangi qator bo'lib qo'shiladi."""
+    """Bosqichlar foiz bergan davrdan qolgan yozuvlar (250 = 2,5%). Yangisi yaratilmaydi."""
 
     level = models.ForeignKey(Level, on_delete=models.PROTECT, related_name="rates")
     # Bo'sh bo'lsa: bosqichning asosiy foizi
@@ -54,6 +57,8 @@ class CashbackStatus(models.TextChoices):
 
 
 class CashbackAccrual(EditableModel):
+    """Zakazdan avtomatik cashback davridan qolgan yozuvlar. Yangisi yaratilmaydi."""
+
     Status = CashbackStatus
 
     # OneToOne: bitta zakazga faqat bitta cashback
@@ -104,19 +109,43 @@ class Wallet(EditableModel):
     usta = models.OneToOneField(
         "crm.Usta", on_delete=models.PROTECT, primary_key=True, related_name="wallet"
     )
-    # Qaytarishdan keyin manfiy bo'lishi mumkin: docs 2.7
+    # Manfiy balans faqat eski yozuvlarda: ilgari tovar qaytarilsa, sarflangan coin ham ayirilardi
     balance = models.BigIntegerField(default=0)
 
 
 class CoinKind(models.TextChoices):
-    CASHBACK = "cashback"
-    CASHBACK_REVERSAL = "cashback_reversal"
+    GRANT = "grant"
     PROMO = "promo"
     ROULETTE = "roulette"
     GIFT_PURCHASE = "gift_purchase"
     GIFT_REFUND = "gift_refund"
     LEADERBOARD = "leaderboard"
     ADJUSTMENT = "adjustment"
+    # Eski yozuvlar: zakazdan avtomatik cashback
+    CASHBACK = "cashback"
+    CASHBACK_REVERSAL = "cashback_reversal"
+
+
+class CoinGrant(BaseModel):
+    """Admin ustaga bergan coin. Manfiy son: tuzatish.
+
+    Bu ham jurnal: baza UPDATE va DELETE ga ruxsat bermaydi.
+    """
+
+    usta = models.ForeignKey("crm.Usta", on_delete=models.PROTECT, related_name="coin_grants")
+    amount = models.BigIntegerField()
+    ball = models.IntegerField(default=0)  # eski yozuvlarda
+    reason = models.CharField(max_length=255)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+
+    class Meta:
+        indexes = [models.Index(fields=["-created_at"])]
+        constraints = [
+            models.CheckConstraint(condition=~Q(amount=0, ball=0), name="coin_grant_not_empty")
+        ]
+
+    def __str__(self):
+        return str(self.usta)
 
 
 class CoinEntry(BaseModel):
@@ -144,13 +173,21 @@ class CoinEntry(BaseModel):
 
 
 class BallEntry(BaseModel):
-    """Ball jurnali. Baza UPDATE va DELETE ga ruxsat bermaydi."""
+    """Ball berilgan davrdan qolgan jurnal. Yangisi yaratilmaydi, baza o'zgartirishga qo'ymaydi."""
 
     usta = models.ForeignKey("crm.Usta", on_delete=models.PROTECT, related_name="ball_entries")
     amount = models.IntegerField()
-    accrual = models.ForeignKey(CashbackAccrual, on_delete=models.PROTECT)
+    grant = models.ForeignKey(CoinGrant, on_delete=models.PROTECT, null=True)
+    # Eski yozuvlarda grant o'rnida
+    accrual = models.ForeignKey(CashbackAccrual, on_delete=models.PROTECT, null=True)
     idempotency_key = models.CharField(max_length=128, unique=True)
     effective_at = models.DateTimeField()
 
     class Meta:
         indexes = [models.Index(fields=["effective_at", "usta"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(grant__isnull=True) ^ Q(accrual__isnull=True),
+                name="ball_entry_one_source",
+            )
+        ]

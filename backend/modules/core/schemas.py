@@ -17,6 +17,7 @@ def _phone(value: str) -> str:
 Phone = Annotated[str, AfterValidator(_phone)]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 OptionalName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=255)]
 
 # Qayta yuborilgan so'rov ikkinchi marta bajarilmasligi uchun (docs 6.1)

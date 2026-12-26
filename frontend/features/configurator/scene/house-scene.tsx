@@ -116,10 +116,10 @@ function Ceiling({ walls, level }: { walls: Wall[]; level: number }) {
 }
 
 function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps, "plan" | "model" | "settings" | "showFrame" | "laid">) {
-  const { roof, walls, panels, yardFence } = model;
+  const { roof, walls, drawnRoof, yardFence } = model;
   const { house: { wallHeight, overhang, sheet, fence }, materials, trims } = settings;
   const { hex } = colorOf(materials.roof.ral);
-  const surfaces = useMemo(() => panels.roof.map(({ surface }) => surface), [panels.roof]);
+  const surfaces = useMemo(() => drawnRoof.map(({ surface }) => surface), [drawnRoof]);
   const level = eaveLevel(roof, wallHeight);
   const cornice = trimAt(trims, "cornice");
   const flashing = trimAt(trims, "eave");
@@ -130,7 +130,7 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
       <WallsModel model={model} settings={settings} />
       <Ceiling walls={walls} level={wallHeight - 0.03} />
       <group position={[0, level, 0]}>
-        {(!showFrame || laid !== null) && <Sheets panels={panels.roof} material={materials.roof} working={sheet.working} isOpen={laid !== null} laid={laid} />}
+        {(!showFrame || laid !== null) && <Sheets panels={drawnRoof} material={materials.roof} working={sheet.working} isOpen={laid !== null} laid={laid} />}
         {!isOpen && <Underlay surfaces={surfaces} />}
         {!isOpen && <RoofEdges roof={roof} hex={hex} trims={trims} />}
         {isOpen && <RoofFrame surfaces={surfaces} />}

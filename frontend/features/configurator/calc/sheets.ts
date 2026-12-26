@@ -69,8 +69,8 @@ function splitByGaps(polygons: Polygon[]) {
   return groups;
 }
 
-/** Tom qiyaliklari o'z tekisligida, haqiqiy o'lchamda */
-export function slopesOf(faces: RoofFace[]): Surface[] {
+/** Tom qiyaliklari o'z tekisligida, haqiqiy o'lchamda. `isFlat`: tepadan qaralgandagi o'lchamda, tiklik uzaytirmaydi (faqat hisob uchun). */
+export function slopesOf(faces: RoofFace[], isFlat = false): Surface[] {
   const planes = new Map<string, RoofFace[]>();
   for (const face of faces) {
     const key = face.plane.map((value) => value.toFixed(4)).join();
@@ -81,7 +81,7 @@ export function slopesOf(faces: RoofFace[]): Surface[] {
     const steepness = Math.hypot(a, b);
     const stretch = Math.hypot(1, steepness);
     const [upX, upY] = [a / steepness, b / steepness];
-    const polygons = group.map(({ polygon }) => polygon.map(([x, y]): [number, number] => [y * upX - x * upY, (x * upX + y * upY) * stretch]));
+    const polygons = group.map(({ polygon }) => polygon.map(([x, y]): [number, number] => [y * upX - x * upY, (x * upX + y * upY) * (isFlat ? 1 : stretch)]));
     const plane: Omit<Surface, "polygons"> = {
       origin: [0, c, 0],
       u: [-upY, 0, upX],

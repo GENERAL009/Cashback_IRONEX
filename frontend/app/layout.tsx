@@ -5,7 +5,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "IRONEX Cashback", template: "%s | IRONEX Cashback" },
-  description: "Ustalar uchun sodiqlik dasturi: mijoz olib keling, har bir zakazdan 4% gacha cashback oling.",
+  description: "Ustalar uchun sodiqlik dasturi: coin yig'ing va uni sovg'aga almashtiring.",
 };
 
 export const viewport: Viewport = { themeColor: "#0b0a0c" };

@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { METALS } from "@/lib/domain/metals";
 import { formatNumber } from "@/lib/format";
 
-type Winner = { rank: number; name: string; ball: number };
+type Winner = { rank: number; name: string; coins: number };
 
 /** O'rin bo'yicha metall va balandlik. Tartib: 2, 1, 3. O'lcham ekranga emas, blok kengligiga qarab o'zgaradi. */
 const PLACES: { index: number; metal: keyof typeof METALS; height: string }[] = [
@@ -29,7 +29,7 @@ export function Podium({ top, prizes = [] }: { top: Winner[]; prizes?: number[] 
               {first && <Crown className="mb-1.5 size-7 fill-gold/25 text-gold" aria-hidden />}
               <Avatar name={item.name} level={key} className={first ? "size-18 text-h3 @lg:size-22" : "size-14 text-body @lg:size-16"} />
               <p className="mt-2 max-w-full truncate px-1 font-semibold">{item.name}</p>
-              <p className={cn("num font-extrabold", first ? "text-h2 text-gold-light" : "text-h3")}>{formatNumber(item.ball)}</p>
+              <p className={cn("num font-extrabold", first ? "text-h2 text-gold-light" : "text-h3")}>{formatNumber(item.coins)}</p>
               {prizes[index] > 0 && <CoinAmount amount={prizes[index]} className="mt-1 text-small text-muted" />}
               <div className="mt-3 w-full">
                 {/* Ustki yuza */}

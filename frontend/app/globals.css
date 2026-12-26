@@ -81,6 +81,10 @@
   .grid > * {
     min-width: 0;
   }
+  /* Edge parol maydoniga o'z "ko'z" tugmasini qo'shadi, bizniki bilan ikkita bo'lib qolmasin */
+  input::-ms-reveal {
+    display: none;
+  }
   button:not(:disabled),
   [role="tab"],
   summary,

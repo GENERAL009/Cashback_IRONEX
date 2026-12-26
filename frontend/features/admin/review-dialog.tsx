@@ -1,17 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
-import { Input, Select } from "@/components/ui/field";
+import { Checkbox, Input, Select } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
-import type { Application, RejectReason } from "@/lib/api/types";
+import type { ApplicationDetail, RejectReason } from "@/lib/api/types";
 import { optionsOf, REJECT_REASON } from "@/lib/domain/labels";
+import { formatPhone } from "@/lib/format";
 import { useForm } from "@/lib/use-form";
 
-export type Review = { application: Application; decision: "approve" | "reject" };
+export type Review = { application: ApplicationDetail; decision: "approve" | "reject" };
+type Props = { application: ApplicationDetail; onClose: () => void; onDone: () => void };
+
+const pathOf = ({ id }: ApplicationDetail) => ({ path: { application_id: id } });
+const nameOf = ({ first_name, last_name }: ApplicationDetail) => `${first_name} ${last_name}`;
 
 /** Qaror qilishdan oldin ariza shu xodimga biriktiriladi: ikki operator bitta ustaga qo'ng'iroq qilmaydi */
-export async function claimApplication({ id, status }: Application) {
-  if (status === "new") await api.POST("/api/v1/staff/applications/{application_id}/claim", { params: { path: { application_id: id } } });
+export async function claimApplication(application: ApplicationDetail) {
+  if (application.status === "new") await api.POST("/api/v1/staff/applications/{application_id}/claim", { params: pathOf(application) });
 }
 
 const REASONS = optionsOf(REJECT_REASON);
@@ -24,14 +30,14 @@ function validate({ reason, comment }: typeof EMPTY) {
   };
 }
 
-function RejectDialog({ application, onClose, onDone }: { application: Application; onClose: () => void; onDone: () => void }) {
+function RejectDialog({ application, onClose, onDone }: Props) {
   const { values, errors, set, check } = useForm(EMPTY, validate);
   return (
     <ConfirmationDialog
       open
       onClose={onClose}
       title="Arizani rad etasizmi?"
-      description={`${application.first_name} ${application.last_name} rad javobi haqida xabar oladi va qayta ariza bera oladi.`}
+      description={`${nameOf(application)} sababni ariza sahifasida ko'radi va qayta ariza bera oladi. Izohni faqat xodimlar ko'radi.`}
       confirmLabel="Rad etish"
       danger
       success="Ariza rad etildi"
@@ -39,7 +45,7 @@ function RejectDialog({ application, onClose, onDone }: { application: Applicati
       onConfirm={async () => {
         await claimApplication(application);
         await api.POST("/api/v1/staff/applications/{application_id}/reject", {
-          params: { path: { application_id: application.id } },
+          params: pathOf(application),
           body: { reason: values.reason as RejectReason, comment: values.comment.trim() },
         });
         onDone();
@@ -51,21 +57,35 @@ function RejectDialog({ application, onClose, onDone }: { application: Applicati
   );
 }
 
-export function ReviewDialog({ review: { application, decision }, onClose, onDone }: { review: Review; onClose: () => void; onDone: () => void }) {
-  if (decision === "reject") return <RejectDialog application={application} onClose={onClose} onDone={onDone} />;
+function ApproveDialog({ application, onClose, onDone }: Props) {
+  const [confirmed, setConfirmed] = useState(application.phone_confirmed);
+  const name = nameOf(application);
   return (
     <ConfirmationDialog
       open
       onClose={onClose}
       title="Arizani tasdiqlaysizmi?"
-      description={`${application.first_name} ${application.last_name} uchun kabinet va bo'sh hamyon ochiladi, xush kelibsiz spini beriladi.`}
+      description={`${name} uchun kabinet ochiladi. U telefon raqamiga keladigan kod bilan kiradi.`}
       confirmLabel="Tasdiqlash"
       success="Usta kabineti ochildi"
       onConfirm={async () => {
         await claimApplication(application);
-        await api.POST("/api/v1/staff/applications/{application_id}/approve", { params: { path: { application_id: application.id } } });
+        await api.POST("/api/v1/staff/applications/{application_id}/approve", { params: pathOf(application), body: { phone_confirmed: confirmed } });
         onDone();
       }}
-    />
+    >
+      <Checkbox
+        label={<span className="text-ink">Qo'ng'iroq qildim, <span className="num">{formatPhone(application.phone)}</span> shu ustaning raqami</span>}
+        checked={confirmed}
+        onChange={(event) => setConfirmed(event.target.checked)}
+      />
+      {!confirmed && <p className="text-small">Belgilamasangiz ham tasdiqlash mumkin, lekin ro'yxatda "Raqam tasdiqlanmagan" bo'lib qoladi.</p>}
+    </ConfirmationDialog>
   );
+}
+
+export function ReviewDialog({ review: { application, decision }, ...handlers }: Omit<Props, "application"> & { review: Review }) {
+  return decision === "reject"
+    ? <RejectDialog application={application} {...handlers} />
+    : <ApproveDialog application={application} {...handlers} />;
 }

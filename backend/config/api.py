@@ -1,12 +1,14 @@
 from django.conf import settings
 from django.db import connection
-from ninja import NinjaAPI
+from ninja import NinjaAPI, Schema
+from pydantic import Field
+from redis.exceptions import RedisError
 
+from modules.applications.api import auth_router as applications_auth
 from modules.applications.api import public_router as applications_public
 from modules.applications.api import staff_router as applications_staff
 from modules.backoffice.api import staff_router as backoffice_staff
 from modules.catalog.api import staff_router as catalog_staff
-from modules.catalog.api import usta_router as catalog_usta
 from modules.core.errors import register_error_handlers
 from modules.crm.api import public_router as crm_public
 from modules.crm.api import staff_router as crm_staff
@@ -19,6 +21,7 @@ from modules.leaderboard.api import usta_router as leaderboard_usta
 from modules.loyalty.api import public_router as loyalty_public
 from modules.loyalty.api import staff_router as loyalty_staff
 from modules.loyalty.api import usta_router as loyalty_usta
+from modules.notifications import sms
 from modules.promo.api import staff_router as promo_staff
 from modules.promo.api import usta_router as promo_usta
 from modules.rewards.api import staff_router as rewards_staff
@@ -46,20 +49,29 @@ api = NinjaAPI(
 register_error_handlers(api)
 
 
-@api.get("/health", response=dict[str, str], tags=["system"])
+class HealthOut(Schema):
+    status: str
+    gateway_online: bool = Field(description="SMS yuboradigan telefon ulangan")
+
+
+@api.get("/health", response=HealthOut, tags=["system"])
 def health(request):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
-    return {"status": "ok"}
+    try:
+        gateway_online = sms.is_online()
+    except RedisError:
+        gateway_online = False
+    return {"status": "ok", "gateway_online": gateway_online}
 
 
 api.add_router("/public", applications_public, tags=["ochiq"])
 api.add_router("/public", loyalty_public, tags=["ochiq"])
 api.add_router("/public", crm_public, tags=["ochiq"])
+api.add_router("/auth", applications_auth, tags=["auth"])
 api.add_router("/auth", auth, tags=["auth"])
 
-api.add_router("/usta", crm_usta, tags=["usta: profil va mijozlar"])
-api.add_router("/usta", catalog_usta, tags=["usta: profil va mijozlar"])
+api.add_router("/usta", crm_usta, tags=["usta: profil"])
 api.add_router("/usta", identity_usta, tags=["usta: xabarlar"])
 api.add_router("/usta", loyalty_usta, tags=["usta: coin va bosqich"])
 api.add_router("/usta", rewards_usta, tags=["usta: sovg'alar"])
@@ -68,8 +80,8 @@ api.add_router("/usta", leaderboard_usta, tags=["usta: reyting"])
 
 api.add_router("/staff", backoffice_staff, tags=["xodim: panel, statistika, sozlamalar"])
 api.add_router("/staff", applications_staff, tags=["xodim: invoice"])
-api.add_router("/staff", crm_staff, tags=["xodim: usta, mijoz, zakaz"])
-api.add_router("/staff", loyalty_staff, tags=["xodim: cashback va foizlar"])
+api.add_router("/staff", crm_staff, tags=["xodim: usta, so'rov, zakaz"])
+api.add_router("/staff", loyalty_staff, tags=["xodim: coin berish"])
 api.add_router("/staff", rewards_staff, tags=["xodim: sovg'a va bosqichlar"])
 api.add_router("/staff", promo_staff, tags=["xodim: promokod va ruletka"])
 api.add_router("/staff", leaderboard_staff, tags=["xodim: reyting"])

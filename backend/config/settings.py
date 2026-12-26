@@ -16,8 +16,6 @@ if not DEBUG and SECRET_KEY == DEV_SECRET_KEY:
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
-# Bot yuboradigan havolalar uchun. Lokal muhitda 127.0.0.1: Telegram tugmada localhost ni rad etadi
-SITE_URL = env("SITE_URL", default="http://127.0.0.1:8080").rstrip("/")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -119,18 +117,24 @@ CELERY_BEAT_SCHEDULE = {
         # Worker to'xtab qolsa, eskirgan ishga tushirishlar navbatda yig'ilmasin
         "options": {"expires": 5},
     },
-    "expire-applications": {
-        "task": "modules.applications.tasks.expire_applications",
+    "release-stale-claims": {
+        "task": "modules.applications.tasks.release_stale_claims",
         "schedule": 60.0,
         "options": {"expires": 60},
     },
-    "release-cashbacks": {
-        "task": "modules.loyalty.tasks.release_due_cashbacks",
-        "schedule": crontab(minute=0),
+    "clean-login-codes": {
+        "task": "modules.identity.tasks.clean_login_codes",
+        "schedule": 300.0,
+        "options": {"expires": 300},
     },
     "freeze-leaderboard": {
         "task": "modules.leaderboard.tasks.freeze_last_month",
         "schedule": crontab(hour=0, minute=5),
+    },
+    # Kuniga bir marta yetadi, lekin kechasi o'chiq turgan kompyuterda ham bajarilsin
+    "drop-levels": {
+        "task": "modules.loyalty.tasks.drop_levels",
+        "schedule": crontab(minute=10),
     },
     "check-wallets": {
         "task": "modules.loyalty.tasks.check_wallets",
@@ -139,10 +143,6 @@ CELERY_BEAT_SCHEDULE = {
     "cleanup": {
         "task": "modules.core.tasks.cleanup",
         "schedule": crontab(hour=4, minute=0),
-    },
-    "overdue-gifts": {
-        "task": "modules.rewards.tasks.remind_overdue_gifts",
-        "schedule": crontab(hour=9, minute=0),
     },
     "leaderboard-overtaken": {
         "task": "modules.leaderboard.tasks.send_overtaken",
@@ -154,7 +154,11 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
+# Usta kirishi: SMS ni telefondagi OTP Sender yuboradi, u kelmasa Telegram bot (docs 3.4)
+GATEWAY_KEY = env("GATEWAY_KEY", default="")
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
+if GATEWAY_KEY and len(GATEWAY_KEY) < 32:
+    raise ImproperlyConfigured("GATEWAY_KEY kamida 32 belgi bo'lsin")
 # Yoqilsa, autentifikator ulamagan xodim adminkadan foydalana olmaydi
 STAFF_TOTP_REQUIRED = env.bool("STAFF_TOTP_REQUIRED", not DEBUG)
 # Bo'sh lokal bazaga namuna ma'lumot yoziladi (seed_demo --auto)

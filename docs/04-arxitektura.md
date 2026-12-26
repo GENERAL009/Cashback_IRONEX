@@ -7,41 +7,37 @@ flowchart TB
     subgraph Foydalanuvchilar
         U[Usta, telefon]
         O[Operator va Admin, kompyuter]
-        TG[Telegram]
     end
     subgraph Server
         P[Caddy: HTTPS va yo'naltirish]
         W[Next.js: usta kabineti va adminka]
         A[Django API]
-        B[Telegram bot, aiogram]
         C[Celery worker]
         Z[Celery beat: jadval]
+        B[Telegram bot: kirish kodi]
     end
     subgraph Saqlash
         DB[(PostgreSQL)]
         R[(Redis)]
         F[(Fayllar, S3 mos)]
     end
-    SMS[SMS provayder]
+    S[SIM kartali telefon: OTP Sender] -->|SMS vazifasini so'raydi| P
     U --> P
     O --> P
-    TG --> P
     P --> W
     P --> A
-    P --> B
     W --> A
     A --> DB
     A --> R
     A --> F
     B --> DB
+    B --> R
     Z --> R
     R --> C
     C --> DB
-    C --> TG
-    C --> SMS
 ```
 
-API, bot va worker **bitta kod bazasi**, uchta alohida jarayon. Bot biznes qoidasini takrorlamaydi, API ishlatadigan servis funksiyalarining o'zini chaqiradi.
+API, worker, beat va bot **bitta kod bazasi**, to'rtta alohida jarayon. Fon vazifalari va bot biznes qoidasini takrorlamaydi, API ishlatadigan servis funksiyalarining o'zini chaqiradi.
 
 ## 4.2. Modular monolit yoki mikroservis
 
@@ -49,10 +45,10 @@ API, bot va worker **bitta kod bazasi**, uchta alohida jarayon. Bot biznes qoida
 
 | Mezon | Modular monolit | Mikroservis |
 |---|---|---|
-| Coin, ball, bosqich, sovg'ani birga yozish | Oddiy tranzaksiya | Saga, kompensatsiya, qisman xatolar |
+| Coin, bosqich, sovg'ani birga yozish | Oddiy tranzaksiya | Saga, kompensatsiya, qisman xatolar |
 | Ishga tushirish | 1 server, Docker Compose | Har servisga deploy, tarmoq, monitoring |
 | Xatoni topish | Bitta log | Servislararo kuzatuv kerak |
-| Alohida masshtablash | Jarayon darajasida (worker, bot) | To'liq |
+| Alohida masshtablash | Jarayon darajasida (API, worker) | To'liq |
 | Kichik jamoaga mosligi | Yuqori | Past |
 
 Asosiy sabab pul: mikroservisda "coin yozildi, lekin sovg'a ochilmadi" degan holatlar paydo bo'ladi va ularni tuzatishga alohida mexanizm kerak.
@@ -62,7 +58,7 @@ Asosiy sabab pul: mikroservisda "coin yozildi, lekin sovg'a ochilmadi" degan hol
 - Xabarlar hajmi asosiy ishga xalaqit bersa, bildirishnoma alohida chiqadi.
 - Bir necha mustaqil jamoa bitta kodga xalaqit berib qolsa.
 
-Hamyon va cashback eng oxirida ajratiladi yoki umuman ajratilmaydi.
+Hamyon eng oxirida ajratiladi yoki umuman ajratilmaydi.
 
 ## 4.3. Modullar
 
@@ -70,13 +66,13 @@ Hamyon va cashback eng oxirida ajratiladi yoki umuman ajratilmaydi.
 flowchart TD
     identity[identity: foydalanuvchi, rol, kirish]
     applications[applications: Invoice arizalari]
-    crm[crm: usta, mijoz, zakaz]
+    crm[crm: usta, so'rov, zakaz]
     catalog[catalog: mahsulot, media]
-    loyalty[loyalty: foiz, bosqich, hamyon, ball]
+    loyalty[loyalty: coin berish, bosqich, hamyon]
     rewards[rewards: sovg'a, topshirish]
     promo[promo: promokod, ruletka]
     leaderboard[leaderboard: reyting]
-    notifications[notifications: Telegram, SMS]
+    notifications[notifications: kabinetdagi xabarlar, SMS navbati]
     audit[audit: jurnal]
     applications --> identity
     applications --> crm
@@ -95,7 +91,7 @@ flowchart TD
 Qoidalar:
 1. Modul boshqa modulning jadvaliga to'g'ridan-to'g'ri yozmaydi. Faqat uning `services.py` dagi ochiq funksiyasini chaqiradi.
 2. Coin balansini faqat `loyalty` o'zgartiradi. Promokod, ruletka va sovg'a undan so'raydi.
-3. `loyalty` va `rewards` bir-biriga bog'liq: bosqich sovg'ani ochadi, do'kon coin yechadi. Aylanma importni oldini olish uchun `loyalty` sovg'ani `rewards` ro'yxatdan o'tkazgan interfeys orqali, shu tranzaksiya ichida ochadi.
+3. `rewards` `loyalty` dan foydalanadi (do'kon coin yechadi), teskari bog'liqlik yo'q. Bosqich sovg'a bermaydi.
 4. Modul chegaralari CI da `import-linter` bilan tekshiriladi.
 
 ```
@@ -105,10 +101,8 @@ backend/
     loyalty/
       models.py      jadvallar
       services.py    boshqa modullarga ochiq funksiyalar
-      rules.py       sof hisob-kitob, bazasiz test qilinadi
       api.py         HTTP manzillar
       tasks.py       fon vazifalari
-  bot/               aiogram
 frontend/
   app/(public)/      landing, ariza
   app/(usta)/        usta kabineti
@@ -140,10 +134,10 @@ Django Admin faqat dasturchilar uchun, faqat o'qish rejimida qoladi. Operator va
 | Foiz, bosqich, sozlamalar | 10 daqiqa | Admin saqlaganda darhol |
 | Reyting | 60 soniya | Muddat bilan |
 | Sovg'alar katalogi | 5 daqiqa | O'zgarganda |
-| Kirish kodi (OTP), xesh holida | 5 daqiqa | Ishlatilganda |
-| So'rov limiti hisoblagichlari | 1 daqiqa, 1 soat | Muddat bilan |
+| So'rov limiti hisoblagichlari | 1 daqiqadan 1 soatgacha | Muddat bilan |
+| SMS telefon ulanganmi | 60 soniya | Har so'rovda yangilanadi |
 
-**Keshlanmaydi:** coin balansi, sovg'a qoldig'i, spin huquqi. Ular har doim PostgreSQL dan o'qiladi. Cashback yaratishda foiz ham bazadan olinadi, kesh faqat ekranda ko'rsatish uchun.
+**Keshlanmaydi:** coin balansi, sovg'a qoldig'i, spin huquqi. Ular har doim PostgreSQL dan o'qiladi. Coin berishda bosqichlar ham bazadan olinadi, kesh faqat ekranda ko'rsatish uchun.
 
 Redis bir vaqtda broker ham bo'lgani uchun `maxmemory-policy noeviction` qo'yiladi va har bir kesh kalitiga muddat beriladi. Aks holda xotira to'lganda navbatdagi vazifalar o'chib ketishi mumkin. Yuklama oshsa, kesh va broker ikki alohida Redis ga ajratiladi.
 
@@ -157,12 +151,11 @@ sequenceDiagram
     participant D as PostgreSQL
     participant B as Celery beat
     participant W as Worker
-    participant T as Telegram yoki SMS
-    A->>D: Bitta tranzaksiya: coin, ball, bosqich va outbox yozuvi
+    A->>D: Bitta tranzaksiya: coin, bosqich va outbox yozuvi
     B->>W: Har 5 soniyada outbox ni tekshir
     W->>D: Yuborilmagan yozuvlarni qulflab oladi
-    W->>T: Xabar
-    alt Yetdi
+    W->>D: Kabinetdagi xabarni yozadi
+    alt Yozildi
         W->>D: Yuborildi deb belgilaydi
     else Xato
         W->>D: Keyingi urinish vaqti, oraliq oshib boradi
@@ -190,7 +183,7 @@ Ekranni yangilash: reyting va Invoice ro'yxati har 30 soniyada qayta so'raydi. W
 - **3D sababi:** React Three Fiber Three.js ni React ichida ishlatadi. Fiber 9 aynan React 19 uchun ([manba](https://r3f.docs.pmnd.rs/getting-started/installation)). 3D sahifa shu ilovaga yangi bo'lim bo'lib qo'shiladi, qayta yozish kerak bo'lmaydi.
 - **Bitta ilova:** landing, kabinet va adminka bitta loyihada, uchta alohida bo'lim. Har biri faqat o'z kodini yuklaydi.
 - **Tiplar:** API ning OpenAPI sxemasidan TypeScript tiplari avtomatik yaratiladi.
-- **Telefon:** kabinet PWA bo'ladi, bosh ekranga o'rnatiladi. Keyin Telegram Mini App sifatida ham ochish mumkin.
+- **Telefon:** kabinet PWA bo'ladi, bosh ekranga o'rnatiladi.
 
 | Muqobil | Nega tanlanmadi |
 |---|---|
@@ -207,7 +200,7 @@ Ekranni yangilash: reyting va Invoice ro'yxati har 30 soniyada qayta so'raydi. W
 | Django | 5.2 LTS | Oxirgi tuzatish 5.2.20 |
 | Django Ninja | 1.8 | |
 | Celery | 5.7 | |
-| aiogram | 3.34 | Python 3.11 va undan yuqori |
+| aiogram | 3.34 | Telegram bot, 2026-12-26 da tekshirildi |
 | PostgreSQL | 18 | |
 | Next.js | 16.5 | Webpack o'rniga Turbopack ishlatiladi |
 | React | 19.3 | Fiber 9.8 React 19.4 dan pastini talab qiladi |
@@ -218,16 +211,18 @@ Next.js uchun deyarli har oy xavfsizlik yangilanishi chiqmoqda ([manba](https://
 ## 4.9. Xavfsizlik va shaxsiy ma'lumotlar
 
 - Sessiya: `HttpOnly`, `Secure`, `SameSite=Lax` cookie va CSRF himoyasi. Token `localStorage` da saqlanmaydi.
-- Telegram webhook maxfiy sarlavha (`X-Telegram-Bot-Api-Secret-Token`) bilan tekshiriladi.
-- Bot tokeni, SMS kaliti va parollar kodda emas, server muhit o'zgaruvchilarida.
+- Parollar bazada xesh holida, kirish kodlari esa kalitli xesh (HMAC) holida turadi. Kod API javobiga va logga chiqmaydi. SMS matni telefonga berilgach yoki muddati o'tgach bazadan o'chiriladi, kod yozuvlari bir haftadan keyin.
+- Kirishga urinishlar bir raqam va bir manzil bo'yicha cheklangan.
+- Maxfiy kalitlar, baza paroli, bot tokeni va SMS telefon kaliti (`GATEWAY_KEY`, kamida 32 belgi) kodda emas, server muhit o'zgaruvchilarida.
 - Loglarda telefon yashiriladi: `+998 90 *** ** 67`.
 - Ariza formasi: IP va telefon bo'yicha limit, botlardan himoya.
 - Hamyon yozuvlarini baza foydalanuvchisi o'zgartira yoki o'chira olmaydi, faqat qo'sha oladi.
-- Usta mijozning telefonini kiritadi, shuning uchun formada mijoz roziligini olgani haqida belgi bo'ladi.
 - Ma'lumot joylashuvi: Spot xabariga ko'ra, 2026-yil bahoridagi o'zgarishdan keyin biometrik, genetik va aloqa operatorlari abonentlari ma'lumotlari O'zbekistonda saqlanishi shart, boshqalari shartlar bilan chet elda ham mumkin ([manba](https://www.spot.uz/oz/2026/03/27/personal-information/)). Eng sodda yo'l: serverni O'zbekistonda olish. Yakuniy javobni yurist beradi.
 
 ## 4.10. Joylashtirish
 
+- SMS telefon serverga faqat HTTPS orqali ulanadi. Uning so'rovi 25 soniyagacha ochiq turadi, shuning uchun proksi kutish vaqti 60 soniyadan kam bo'lmasin va API oqimli (thread) worker bilan ishlasin: bitta so'rov butun jarayonni band qilmasin.
+- Bitta bot tokeni bir vaqtda faqat bitta joyda ishlaydi. Lokal, sinov va ishchi muhitga alohida botlar kerak.
 - Boshlanish: 1 ta server (4 vCPU, 8 GB RAM, 100 GB SSD, taxminiy), Docker Compose. Yuklama o'lchangandan keyin o'zgartiriladi.
 - Ikki muhit: sinov va ishchi.
 - Baza zaxirasi har kecha **boshqa serverga** nusxalanadi, WAL arxivi bilan yo'qotish bir necha daqiqagacha kamayadi.

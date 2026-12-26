@@ -1,83 +1,113 @@
 "use client";
 
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { NumberInput } from "@/components/ui/number-input";
 import { PageHeader } from "@/components/ui/page-header";
 import { QueryView } from "@/components/ui/query-view";
 import { Tabs } from "@/components/ui/tabs";
 import { api } from "@/lib/api/client";
-import { $api } from "@/lib/api/query";
 import { useSession } from "@/lib/api/session";
 import type { StaffLevel } from "@/lib/api/types";
-import { type LevelRates, validateLevels } from "@/lib/domain/rules";
+import { validateLevels } from "@/lib/domain/rules";
 import { useAction } from "@/lib/use-action";
-import { CashbackCalculator } from "./cashback-calculator";
+import { useForm } from "@/lib/use-form";
 import { GeneralSettings } from "./general-settings";
 import { LevelTable } from "./level-table";
-import { useLevels } from "./lists";
+import { useLevels, useSettings } from "./lists";
 
-export type LevelDraft = LevelRates & Pick<StaffLevel, "id" | "color"> & { gift_ids: string[] };
+/** Chegaralar serverdagi bilan bir xil: backend/modules/backoffice/api.py */
+const PERIODS = [
+  { key: "level_window_days", label: "So'nggi necha kunda olingan coin hisoblanadi", min: 7, max: 730 },
+  { key: "level_drop_days", label: "Keyingi pasayishgacha necha kun", min: 1, max: 365 },
+] as const;
+type Periods = Record<(typeof PERIODS)[number]["key"], number | null>;
 
-const toDraft = ({ id, name, color, min_ball, rate_bps, category_rates, gifts }: StaffLevel): LevelDraft => ({
-  id, name, color, min_ball, rate_bps,
-  category_rates: Object.fromEntries(category_rates.map((rate) => [rate.category_id, rate.rate_bps])),
-  gift_ids: gifts.map((gift) => gift.id),
-});
+function SaveRow({ changed, invalid, pending, onReset }: { changed: boolean; invalid?: boolean; pending: boolean; onReset: () => void }) {
+  return (
+    <div className="flex justify-end gap-3">
+      <Button variant="ghost" disabled={!changed || pending} onClick={onReset}>Bekor qilish</Button>
+      <Button type="submit" disabled={!changed || invalid} loading={pending}>Saqlash</Button>
+    </div>
+  );
+}
 
-/** Bo'sh mahsulot foizi yuborilmaydi: unda asosiy foiz ishlaydi */
-const toBody = (levels: LevelDraft[]) => ({
-  levels: levels.map(({ id, min_ball, rate_bps, gift_ids, category_rates }) => ({
-    id, min_ball, gift_ids,
-    rate_bps: rate_bps!,
-    category_rates: Object.entries(category_rates).flatMap(([category_id, rate]) => (rate === null ? [] : [{ category_id, rate_bps: rate }])),
-  })),
-});
-
-function LevelEditor({ saved, maxRateBps }: { saved: StaffLevel[]; maxRateBps: number }) {
+function Limits({ saved }: { saved: StaffLevel[] }) {
   const { isAdmin } = useSession();
-  const [draft, setDraft] = useState<LevelDraft[] | null>(null);
+  const [draft, setDraft] = useState<StaffLevel[] | null>(null);
   const { run, pending } = useAction();
-  const levels = draft ?? saved.map(toDraft);
-  const error = validateLevels(levels, maxRateBps);
+  const levels = draft ?? saved;
+  const error = validateLevels(levels);
 
-  async function save() {
-    if (await run(() => api.PUT("/api/v1/staff/levels", { body: toBody(levels) }), "Foiz va bosqichlar saqlandi")) setDraft(null);
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!draft || error) return;
+    const body = { levels: draft.map(({ id, min_coins }) => ({ id, min_coins })) };
+    if (await run(() => api.PUT("/api/v1/staff/levels", { body }), "Bosqichlar saqlandi")) setDraft(null);
   }
 
   return (
-    <div className="grid items-start gap-4 lg:gap-6 min-[1400px]:grid-cols-[1fr_19rem]">
-      <Card flush>
+    <Card title="Bosqich chegaralari" flush>
+      <form onSubmit={save} noValidate>
         <LevelTable
           levels={levels}
-          maxRateBps={maxRateBps}
           disabled={!isAdmin}
-          onChange={(id, changes) => setDraft(levels.map((level) => (level.id === id ? { ...level, ...changes } : level)))}
+          onChange={(id, min_coins) => setDraft(levels.map((level) => (level.id === id ? { ...level, min_coins } : level)))}
         />
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line p-4 sm:px-5">
+        <div className="space-y-4 border-t border-line p-4 sm:px-5">
           <p className={error ? "text-error" : "text-muted"} role={error ? "alert" : undefined}>
-            {error ?? "Mahsulot foizi bo'sh bo'lsa, asosiy foiz ishlaydi. O'zgarish eski zakazlarga ta'sir qilmaydi."}
+            {error ?? "Bosqich faqat ko'rinish, foiz yoki imtiyoz bermaydi. Chegara o'zgarsa, hamma ustaning bosqichi darhol qayta hisoblanadi."}
           </p>
-          {isAdmin && (
-            <div className="ml-auto flex gap-3">
-              <Button variant="ghost" disabled={!draft || pending} onClick={() => setDraft(null)}>Bekor qilish</Button>
-              <Button disabled={!draft || error !== null} loading={pending} onClick={save}>Saqlash</Button>
-            </div>
-          )}
+          {isAdmin && <SaveRow changed={draft !== null} invalid={error !== null} pending={pending} onReset={() => setDraft(null)} />}
         </div>
-      </Card>
-      <CashbackCalculator levels={levels} />
-    </div>
+      </form>
+    </Card>
+  );
+}
+
+function validatePeriods(values: Periods) {
+  const wrong = PERIODS.filter(({ key, min, max }) => values[key] === null || values[key] < min || values[key] > max);
+  return Object.fromEntries(wrong.map(({ key, min, max }) => [key, `${min} dan ${max} gacha`])) as Partial<Record<keyof Periods, string>>;
+}
+
+function PeriodForm({ saved }: { saved: Periods }) {
+  const { isAdmin } = useSession();
+  const { values, errors, set, handle } = useForm(saved, validatePeriods);
+  const { run, pending } = useAction();
+  const submit = handle(async (body) => {
+    // Tekshiruvdan o'tgan: bo'sh qiymat yo'q
+    await run(() => api.PATCH("/api/v1/staff/settings", { body: body as Record<keyof Periods, number> }), "Hisoblash davri saqlandi");
+  });
+  return (
+    <Card title="Hisoblash davri">
+      <form onSubmit={submit} noValidate className="space-y-4">
+        {PERIODS.map(({ key, label }) => (
+          <NumberInput key={key} label={label} value={values[key]} error={errors[key]} disabled={!isAdmin} onChange={(days) => set(key, days)} />
+        ))}
+        <p className="text-muted">Coin olgan usta darhol ko'tariladi. Olmasa, bosqichi bittadan tushib boradi. Sarflangan coin ta'sir qilmaydi.</p>
+        {isAdmin && (
+          <SaveRow
+            changed={PERIODS.some(({ key }) => values[key] !== saved[key])}
+            pending={pending}
+            onReset={() => PERIODS.forEach(({ key }) => set(key, saved[key]))}
+          />
+        )}
+      </form>
+    </Card>
   );
 }
 
 function Levels() {
   const levels = useLevels();
-  const settings = $api.useQuery("get", "/api/v1/staff/settings");
+  const settings = useSettings();
   return (
-    <QueryView query={levels}>
-      {(saved) => <QueryView query={settings}>{({ max_rate_bps: max }) => <LevelEditor saved={saved} maxRateBps={max} />}</QueryView>}
-    </QueryView>
+    <div className="grid items-start gap-4 lg:gap-6 xl:grid-cols-[1fr_24rem]">
+      <QueryView query={levels}>{(saved) => <Limits saved={saved} />}</QueryView>
+      <QueryView query={settings}>
+        {({ level_window_days, level_drop_days }) => <PeriodForm key={`${level_window_days} ${level_drop_days}`} saved={{ level_window_days, level_drop_days }} />}
+      </QueryView>
+    </div>
   );
 }
 
@@ -85,7 +115,7 @@ export function LevelSettings() {
   const [tab, setTab] = useState<"levels" | "general">("levels");
   return (
     <>
-      <PageHeader title="Foiz va bosqichlar" subtitle="Ustalar oladigan cashback foizi, bosqich chegaralari va umumiy qoidalar" />
+      <PageHeader title="Sozlamalar" subtitle="Bosqich chegaralari va umumiy qoidalar" />
       <Tabs label="Sozlamalar bo'limi" value={tab} onChange={setTab} tabs={[{ key: "levels", label: "Bosqichlar" }, { key: "general", label: "Umumiy" }]}>
         {tab === "levels" ? <Levels /> : <GeneralSettings />}
       </Tabs>

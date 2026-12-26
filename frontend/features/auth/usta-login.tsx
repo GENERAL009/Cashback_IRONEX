@@ -1,43 +1,53 @@
 "use client";
 
-import { Phone, Send } from "lucide-react";
+import { Phone } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { SkeletonLoader } from "@/components/ui/states";
-import { $api } from "@/lib/api/query";
-import { CodeLogin } from "./code-login";
+import { Button } from "@/components/ui/button";
+import { PhoneInput } from "@/components/ui/field";
+import { FormError } from "@/components/ui/form-message";
+import { api, unwrap } from "@/lib/api/client";
+import type { LoginCode } from "@/lib/api/types";
+import { type Failure, useAttempt } from "@/lib/use-attempt";
+import { isPhone, PHONE_ERROR, useForm } from "@/lib/use-form";
+import { CodeStep } from "./code-step";
+import { useSignedInRedirect } from "./use-redirect";
 
-/** Asosiy yo'l Telegram bot. Telefon va kod: Telegram boshqa qurilmada bo'lsa yoki bot ulanmagan bo'lsa. */
+const LINK = "font-semibold text-gold-light underline underline-offset-4";
+
+const waitText = (seconds: number) => (seconds < 60 ? `${seconds} soniyadan` : `${Math.ceil(seconds / 60)} daqiqadan`);
+const sendError = ({ text, retryAfter }: Failure) => (retryAfter ? `Kodni ${waitText(retryAfter)} keyin qayta so'rash mumkin` : text);
+
+/** Usta parolsiz kiradi: telefon raqamini yozadi va unga kelgan kodni kiritadi */
 export function UstaLogin() {
-  const { data, isPending } = $api.useQuery("get", "/api/v1/auth/telegram");
-  const [withCode, setWithCode] = useState(false);
-  const url = data?.url;
+  const { values, errors, set, handle } = useForm({ phone: "" }, ({ phone }): { phone?: string } => (isPhone(phone) ? {} : { phone: PHONE_ERROR }));
+  const { attempt, pending, failure } = useAttempt();
+  const [sent, setSent] = useState<LoginCode | null>(null);
+  useSignedInRedirect();
 
-  if (isPending) return <SkeletonLoader className="h-52" />;
-  return (
-    <div className="space-y-4">
-      {url && !withCode ? (
-        <TelegramLogin url={url} onCode={() => setWithCode(true)} />
-      ) : (
-        <>
-          <CodeLogin />
-          {url && <Button variant="ghost" block onClick={() => setWithCode(false)}><Send className="size-4" aria-hidden />Telegram orqali kirish</Button>}
-        </>
-      )}
-      <p className="text-muted">Hali usta emasmisiz? <Link href="/ariza" className="text-gold-light underline underline-offset-4">Ariza qoldiring</Link></p>
-    </div>
-  );
-}
+  const send = () => attempt(async () => {
+    setSent(await unwrap(api.POST("/api/v1/auth/otp/request", { body: { phone: values.phone } })));
+  });
 
-function TelegramLogin({ url, onCode }: { url: string; onCode: () => void }) {
   return (
     <>
-      <ButtonLink href={url} target="_blank" size="lg" block><Send className="size-4.5" aria-hidden />Telegram orqali kirish</ButtonLink>
-      <p className="text-muted">Telegramda botimiz ochiladi. Raqamingizni yuboring, keyin bot bergan "Kabinetga kirish" tugmasini bosing.</p>
-      <p className="text-center text-small text-muted">yoki</p>
-      <Button variant="secondary" size="lg" block onClick={onCode}><Phone className="size-4.5" aria-hidden />Telefon raqam va kod bilan</Button>
-      <p className="text-small text-muted">Telegram boshqa qurilmangizda bo'lsa, shu yo'l qulay: kod botga keladi.</p>
+      {sent ? (
+        <>
+          <CodeStep key={sent.request_id} phone={values.phone} sent={sent} resending={pending} onResend={send} onBack={() => setSent(null)} />
+          {failure && <div className="mt-4"><FormError>{sendError(failure)}</FormError></div>}
+        </>
+      ) : (
+        <form onSubmit={handle(send)} noValidate className="space-y-4">
+          <PhoneInput label="Telefon raqam" icon={Phone} autoComplete="tel-national" value={values.phone} error={errors.phone} onChange={(phone) => set("phone", phone)} />
+          {failure && <FormError>{sendError(failure)}</FormError>}
+          <Button type="submit" size="lg" block loading={pending}>Kod olish</Button>
+          <p className="text-small text-muted">Shu raqamga SMS kod keladi.</p>
+        </form>
+      )}
+      <div className="mt-6 space-y-2 border-t border-line pt-5 text-muted">
+        <p>Hali usta emasmisiz? <Link href="/ariza" className={LINK}>Ariza qoldiring</Link></p>
+        <p><Link href="/kirish/xodim" className={LINK}>Xodimlar uchun kirish</Link></p>
+      </div>
     </>
   );
 }

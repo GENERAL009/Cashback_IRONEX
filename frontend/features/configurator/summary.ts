@@ -3,7 +3,7 @@ import { rangeOf } from "./calc/polygon";
 import { runningMetres } from "./calc/sheets";
 import { PROFILES } from "./catalog";
 import { type Plan, slopeCount } from "./plan/plan";
-import { cutsOf, type Estimate, type EstimateRow, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
+import { countsByPlan, cutsOf, type Estimate, type EstimateRow, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
 
 /** Backend cheklovi: izoh 1000 belgidan oshmaydi */
 const NOTE_LIMIT = 1000;
@@ -12,6 +12,9 @@ const NBSP = /\u00a0/g;
 const amountOf = ({ quantity, unit }: EstimateRow) => `${formatDecimal(quantity, 1)} ${unit}`;
 const cutsText = (model: Model, part: (typeof PART_KEYS)[number]) =>
   cutsOf(model.panels[part]).map(({ length, count }) => `${formatDecimal(length)} m × ${count}`).join(", ");
+
+/** Taxminiy hisobda list qisqaroq chiqadi: buyurtma beradigan odam buni bilsin */
+export const PLAN_NOTE = "List uzunligi uy eni bo'yicha, qiyalik va karniz qo'shilmagan";
 
 /** Uy haqida bir qator: tom turi, qiyaligi va yuzasi */
 export function describeRoof(plan: Plan, { roof }: Model, { house: { pitch, mansard } }: Settings) {
@@ -35,6 +38,7 @@ export function describeLead(plan: Plan, model: Model, settings: Settings, { tri
   const lines = [
     describeRoof(plan, model, settings),
     ...parts,
+    ...(countsByPlan(settings.house) ? [PLAN_NOTE] : []),
     ...(needed.length ? [`Detallar: ${needed.map(({ trim, count }) => `${trim.name} ${count} dona`).join(", ")}`] : []),
     `Taxminan ${formatNumber(total)} so'm`,
   ];
@@ -42,7 +46,7 @@ export function describeLead(plan: Plan, model: Model, settings: Settings, { tri
   return text.length <= NOTE_LIMIT ? text : `${text.slice(0, NOTE_LIMIT - 1)}…`;
 }
 
-/** "Buyurtmani nusxalash": Telegram ga tashlash uchun matn */
+/** "Buyurtmani nusxalash": birovga yuborish uchun matn */
 export function describeOrder(model: Model, { house, materials }: Settings, { rows, total }: Estimate) {
   const cuts = PART_KEYS.filter((part) => model.panels[part].length > 0)
     .map((part) => `${PARTS[part]} listlari (${materials[part].ral}): ${cutsText(model, part)}`);
@@ -51,6 +55,7 @@ export function describeOrder(model: Model, { house, materials }: Settings, { ro
     ...rows.map((row) => `${row.name}: ${amountOf(row)}, ${formatNumber(row.sum)} so'm`),
     `Listning ishchi eni: ${formatDecimal(house.sheet.working)} m`,
     ...cuts,
+    ...(countsByPlan(house) ? [PLAN_NOTE] : []),
     `Jami, taxminan: ${formatNumber(total)} so'm`,
   ].join("\n").replace(NBSP, " ");
 }

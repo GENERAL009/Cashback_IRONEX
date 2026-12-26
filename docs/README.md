@@ -1,26 +1,22 @@
 # IRONEX Cashback: system design
 
-IRONEX profnastil ishlab chiqaradi, metall rezka va gibka qiladi, stellajlar yasaydi. Profnastilni o'rnatib beradigan ustalar kompaniyaga mijoz olib keladi. Bu tizim har bir usta olib kelgan zakazni hisoblaydi, unga cashback (coin) beradi, bosqichga yetganda sovg'a ochadi va ustalar orasida reyting yuritadi.
+IRONEX profnastil ishlab chiqaradi, metall rezka va gibka qiladi, stellajlar yasaydi. Bu tizim korxona bilan ishlaydigan ustalarni rag'batlantiradi: admin ustani o'zi tanlab coin beradi, usta coinni sovg'aga almashtiradi, oxirgi davrda olingan coin esa bosqich rangi va reytingni belgilaydi.
 
-Holat: loyihalash bosqichi, kod hali yozilmagan. Sana: 2026-12-24.
+Oxirgi yangilanish: 2026-12-26.
 
 ## Tizim bir qarashda
 
 ```mermaid
 flowchart LR
-    A[Usta forma to'ldiradi] --> B{Tasdiqlash usuli}
-    B -->|Telegram bot| C[Invoice bo'limi]
-    B -->|Faqat telefon| C
-    C --> D[Operator tekshiradi]
+    A[Usta saytda ariza to'ldiradi] --> C[Invoice bo'limi]
+    C --> D[Operator qo'ng'iroq qilib tekshiradi]
     D -->|Mos kelmadi| X[Rad etiladi]
-    D -->|Tasdiqlandi| E[Usta kabineti va 1 ta ruletka spin]
-    E --> F[Usta mijoz olib keladi]
-    F --> G[Zakaz to'landi va bajarildi]
-    G --> H[Coin va ball yoziladi]
-    H --> I[Reyting yangilanadi]
-    H --> J{Yangi bosqichga yetdimi}
-    J -->|Ha| K[Sovg'a ochiladi]
-    K --> L[Usta sovg'ani oladi]
+    D -->|Qabul qilindi| E[Usta SMS kod bilan kabinetga kiradi, 1 ta ruletka spin]
+    E --> F[Admin ustaga coin beradi]
+    F --> I[Reyting yangilanadi]
+    F --> J[Bosqich rangi yangilanadi]
+    F --> S[Usta coinni sovg'aga almashtiradi]
+    S --> L[Usta sovg'ani oladi]
 ```
 
 ## Hujjatlar
@@ -28,7 +24,7 @@ flowchart LR
 | Fayl | Nima haqida |
 |---|---|
 | [01-talablar-va-rollar.md](01-talablar-va-rollar.md) | MVP chegarasi, 3 ta rol, ruxsatlar jadvali, ekranlar |
-| [02-biznes-qoidalar.md](02-biznes-qoidalar.md) | Foiz, coin, ball, bosqich, promokod, ruletka qoidalari va hisob misoli |
+| [02-biznes-qoidalar.md](02-biznes-qoidalar.md) | Coin, bosqich, promokod va ruletka qoidalari |
 | [03-oqimlar.md](03-oqimlar.md) | Usta kirishidan sovg'a olishigacha 12 ta oqim, diagrammalar bilan |
 | [04-arxitektura.md](04-arxitektura.md) | Modular monolit, Django, Redis, Next.js tanlovi va asoslari |
 | [05-malumotlar-modeli.md](05-malumotlar-modeli.md) | Jadvallar, bog'lanishlar, cheklovlar |
@@ -41,19 +37,22 @@ flowchart LR
 
 | Savol | Tavsiya | Qisqa sabab |
 |---|---|---|
-| Mikroservis yoki monolit | **Modular monolit** | Zakaz, coin, bosqich va sovg'a bitta tranzaksiyada yozilishi kerak |
+| Mikroservis yoki monolit | **Modular monolit** | Coin, bosqich va sovg'a bitta tranzaksiyada yozilishi kerak |
 | Python framework | **Django 5.2 LTS + Django Ninja** | Ruxsatlar, migratsiya va tranzaksiyalar tayyor keladi |
 | Ma'lumotlar bazasi | **PostgreSQL 18** | Pul hisobi uchun yagona haqiqat manbai |
-| Kesh | **Redis** | Reyting, sozlamalar, OTP va so'rov limiti |
+| Kesh | **Redis** | Reyting va so'rov limiti |
 | Ma'lumot transporti | **PostgreSQL outbox + Celery, broker Redis** | Kafka yoki RabbitMQ bu hajmda ortiqcha |
 | Frontend | **TypeScript, Next.js 16, React 19** | Keyin 3D uchun React Three Fiber shu ilovaga qo'shiladi |
-| Telegram bot | **aiogram 3** | Python, asosiy kod bilan bitta repozitoriyda |
 
 ## Tasdiqlangan qarorlar
 
 | Sana | Qaror |
 |---|---|
 | 2026-12-24 | Coin naqd pulga yechilmaydi. Usta uni faqat tovarga almashtiradi, masalan mikroto'lqinli pech |
+| 2026-12-26 | Arizalar boshidan oxirigacha saytda yuradi |
+| 2026-12-26 | Usta SMS kod bilan kiradi, SMS ni korxonaning SIM kartali telefoni yuboradi. SMS ketmasa yoki 2 daqiqada kelmasa, kodni Telegram bot beradi. Bot boshqa ish qilmaydi |
+| 2026-12-26 | Coinni faqat admin beradi, qaysi ustaga berishni o'zi tanlaydi. Usta mijoz yozdirmaydi, zakaz coin bermaydi |
+| 2026-12-26 | Bosqich rangi faqat ko'rinish: foiz va imtiyoz bermaydi. Oxirgi davrda olingan coinga qaraydi, coin kelmasa asta tushadi, sarflash ta'sir qilmaydi |
 
 ## Taxminlar
 
@@ -62,23 +61,17 @@ Topshiriqda aytilmagan joylarni o'zimiz tanladik. Matnda ular `[T-1]` ko'rinishi
 | Belgi | Taxmin |
 |---|---|
 | T-1 | 1 coin = 1 so'm |
-| T-2 | "Qaysidir foizga yetganda sovg'a" degani: bosqichga yetish. Har bosqichning o'z cashback foizi va o'z sovg'asi bor |
-| T-3 | Ball zakaz summasidan hisoblanadi: har 10 000 so'm uchun 1 ball. Ball sarflanmaydi |
-| T-4 | Boshlang'ich bosqichlar: Bronza 2%, Kumush 2,5%, Oltin 3%, Platina 4% |
-| T-5 | Cashback yetkazib berish va o'rnatish xizmatisiz, faqat mahsulot summasidan olinadi |
-| T-6 | Cashback zakaz to'liq to'lanib, bajarilgandan 7 kun keyin ochiladi |
-| T-7 | Mijoz uni birinchi yozdirgan ustaga 180 kun biriktiriladi |
-| T-9 | Telegramni tasdiqlamagan ariza 30 daqiqadan keyin "faqat telefon" bo'lib Invoice ga tushadi |
-| T-10 | Telegramsiz ustalar saytga SMS kod bilan kiradi |
-| T-11 | Reyting oylik, ball bo'yicha. Promokod va ruletka yutug'i reytingga qo'shilmaydi |
-| T-12 | Operator bitta zakazdan 1 000 000 coin gacha cashbackni o'zi o'tkazadi, undan yuqorisini Admin tasdiqlaydi |
+| T-2 | Bosqich davri oxirgi 90 kun. Coin kelmasa bitta bosqich pastga, keyingisiga yana 30 kundan keyin |
+| T-3 | Ball olib tashlandi: bosqich va reyting admin bergan coindan hisoblanadi |
+| T-4 | Boshlang'ich chegaralar: Bronza 0, Kumush 1 000 000, Oltin 3 000 000, Platina 6 000 000 coin |
+| T-10 | Ustaga parol kerak emas, u faqat kod bilan kiradi. Xodimlar esa parol va autentifikator bilan kiradi |
+| T-11 | Reyting oylik, shu oyda admin bergan coin bo'yicha. Promokod va ruletka yutug'i reytingga qo'shilmaydi |
 | T-13 | MVP interfeysi o'zbek tilida (lotin), keyin rus tili qo'shiladi |
 | T-14 | Zakazni operator adminkaga qo'lda kiritadi, 1C yoki CRM bilan ulanish MVP ga kirmaydi |
 
 ## Sizdan javob kerak bo'lgan savollar
 
-Quyidagi uchtasi tizim tuzilishiga yoki xarajatga ta'sir qiladi. Javob kelguncha jadvaldagi taxmin bilan ketamiz.
+Javob kelguncha jadvaldagi taxmin bilan ketamiz.
 
-1. **"Foizga yetganda sovg'a" ni to'g'ri tushundikmi?** Hozircha bosqich deb oldik (T-2).
-2. **Bitta mijoz qayta zakaz bersa, ustaga yana cashback beriladimi?** Hozircha 180 kun ichida ha (T-7).
-3. **Zakazlar hozir qayerda yuritiladi (1C, Excel, CRM)?** Bu keyingi integratsiyani belgilaydi (T-14).
+1. **90 kun, 30 kun va chegaralar to'g'rimi?** Hammasi adminkadan o'zgaradi (T-2, T-4).
+2. **Zakazlar hozir qayerda yuritiladi (1C, Excel, CRM)?** Bu keyingi integratsiyani belgilaydi (T-14).

@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import ArrayField, DateTimeRangeField, RangeOperators
 from django.db import models
-from django.db.models import F, Func, Q
+from django.db.models import F, Func
 
 from modules.core.models import BaseModel, EditableModel
 from modules.core.phone import validate_phone
@@ -22,12 +22,14 @@ class Usta(EditableModel):
     district = models.CharField(max_length=100, blank=True)
     experience_years = models.PositiveSmallIntegerField(default=0)
     specialties = ArrayField(models.CharField(max_length=32), default=list, blank=True)
-    referral_code = models.CharField(max_length=32, unique=True)
+    # Eski yozuvlardagi referal kod. Yangi ustaga berilmaydi
+    referral_code = models.CharField(max_length=32, unique=True, null=True, blank=True)
     level = models.ForeignKey("loyalty.Level", on_delete=models.PROTECT, related_name="ustas")
-    # Joriy bosqich olingan paytdagi chegara: admin uni keyin ko'tarsa, usta bosqichini yo'qotmaydi
-    level_min_ball = models.PositiveIntegerField(default=0)
+    # Oxirgi marta bosqichi tushgan kun, keyingisi shundan sanaladi. Ko'tarilsa bo'shaydi
+    level_dropped_at = models.DateField(null=True, blank=True)
     # "Sizni quvib o'tishdi" kabi reyting xabarlari
     competition_messages = models.BooleanField(default=True)
+    # Eski yozuvlardagi shaxsiy foiz, endi ishlatilmaydi
     personal_rate_bps = models.PositiveIntegerField(null=True, blank=True)
 
     def __str__(self):
@@ -43,13 +45,12 @@ class Client(EditableModel):
 
 
 class ClientAttribution(BaseModel):
-    """Mijoz qaysi ustaga va qachongacha biriktirilgan."""
+    """Mijozlar ustalarga biriktirilgan davrdan qolgan yozuvlar. Yangisi yaratilmaydi."""
 
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="attributions")
     usta = models.ForeignKey(Usta, on_delete=models.PROTECT, related_name="attributions")
     starts_at = models.DateTimeField()
     ends_at = models.DateTimeField()
-    # Admin qayta biriktirganda majburiy
     reason = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True
@@ -85,16 +86,19 @@ class LeadStatus(models.TextChoices):
 
 
 class LeadSource(models.TextChoices):
+    CONFIGURATOR_3D = "configurator_3d"
+    # Eski yozuvlar: ustalar yozdirgan mijozlar
     USTA_FORM = "usta_form"
     REFERRAL = "referral"
-    CONFIGURATOR_3D = "configurator_3d"
 
 
 class Lead(EditableModel):
+    """Saytdagi 3D konfiguratordan kelgan so'rov."""
+
     Source = LeadSource
     Status = LeadStatus
 
-    # Bo'sh bo'lsa: mijoz saytdan o'zi so'rov qoldirgan
+    # Faqat eski yozuvlarda
     usta = models.ForeignKey(
         Usta, on_delete=models.PROTECT, null=True, blank=True, related_name="leads"
     )
@@ -102,7 +106,7 @@ class Lead(EditableModel):
     category = models.ForeignKey(
         "catalog.ProductCategory", on_delete=models.PROTECT, null=True, blank=True
     )
-    source = models.CharField(max_length=32, choices=Source, default=Source.USTA_FORM)
+    source = models.CharField(max_length=32, choices=Source, default=Source.CONFIGURATOR_3D)
     status = models.CharField(max_length=16, choices=Status, default=Status.NEW)
     note = models.TextField(blank=True)
     context = models.JSONField(default=dict, blank=True)
@@ -126,6 +130,7 @@ class SalesOrder(EditableModel):
     number = models.CharField(max_length=32, unique=True)
     document_ref = models.CharField(max_length=64)
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="orders")
+    # Faqat eski yozuvlarda
     usta = models.ForeignKey(
         Usta, on_delete=models.PROTECT, null=True, blank=True, related_name="orders"
     )
@@ -133,9 +138,8 @@ class SalesOrder(EditableModel):
         Lead, on_delete=models.PROTECT, null=True, blank=True, related_name="orders"
     )
     status = models.CharField(max_length=16, choices=Status, default=Status.DRAFT)
-    eligible_amount = models.PositiveBigIntegerField(default=0)
     total_amount = models.PositiveBigIntegerField(default=0)
-    # Yetkazish va o'rnatish: cashback hisobiga kirmaydi (T-5)
+    # Yetkazish va o'rnatish
     service_amount = models.PositiveBigIntegerField(default=0)
     paid_amount = models.PositiveBigIntegerField(default=0)
     returned_amount = models.PositiveBigIntegerField(default=0)
@@ -144,11 +148,6 @@ class SalesOrder(EditableModel):
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
 
     class Meta:
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(eligible_amount__lte=F("total_amount")), name="order_eligible_lte_total"
-            )
-        ]
         indexes = [models.Index(fields=["status", "-created_at"])]
 
     def __str__(self):
@@ -170,6 +169,7 @@ class OrderItem(BaseModel):
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     unit = models.CharField(max_length=8, choices=Unit)
     amount = models.PositiveBigIntegerField()
+    # Eski yozuvlarda: qatorga cashback berilganmi
     cashback_eligible = models.BooleanField(default=True)
 
 

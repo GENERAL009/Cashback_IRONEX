@@ -4,14 +4,14 @@ import { RefreshCw } from "lucide-react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input, Select, Toggle } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
-import { NumberInput, RateInput } from "@/components/ui/number-input";
+import { NumberInput } from "@/components/ui/number-input";
 import { api } from "@/lib/api/client";
-import { $api } from "@/lib/api/query";
 import type { Promocode, PromoType } from "@/lib/api/types";
 import { optionsOf, PROMO_AUDIENCE, PROMO_TYPE } from "@/lib/domain/labels";
-import { formatNumber, formatRate, tashkent } from "@/lib/format";
+import { formatNumber, tashkent } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { useForm } from "@/lib/use-form";
+import { useSettings } from "./lists";
 
 const MIN_CODE = 8;
 const MAX_CODE = 32;
@@ -35,11 +35,10 @@ const toValues = (promo: Promocode): Values => ({
   maxTotal: promo.max_total, maxPerUsta: promo.max_per_usta, audience: promo.audience, active: promo.is_active,
 });
 
-function validate(values: Values, maxRateBps: number) {
+function validate(values: Values) {
   const errors: Partial<Record<keyof Values, string>> = {};
   if (values.code.length < MIN_CODE) errors.code = `Kod kamida ${MIN_CODE} belgi bo'lsin`;
   if (!values.value) errors.value = "Qiymatni kiriting";
-  else if (values.type === "rate_boost" && values.value > maxRateBps) errors.value = `Ko'pi bilan ${formatRate(maxRateBps)}`;
   if (!values.expires) errors.expires = "Muddatni tanlang";
   else if (values.expires < dayOf(new Date().toISOString())) errors.expires = "Bu sana o'tib ketgan";
   if (!values.maxTotal) errors.maxTotal = "Limitni kiriting";
@@ -49,9 +48,10 @@ function validate(values: Values, maxRateBps: number) {
 
 /** Tahrirlashda kodning o'zi va turi o'zgarmaydi: uni ustalarga berib bo'lingan */
 export function PromoFormModal({ promo, onClose }: { promo?: Promocode; onClose: () => void }) {
-  const { data: settings } = $api.useQuery("get", "/api/v1/staff/settings");
-  const { values, errors, set, handle } = useForm(promo ? toValues(promo) : EMPTY, (current) => validate(current, settings?.max_rate_bps ?? 0));
+  const { values, errors, set, handle } = useForm(promo ? toValues(promo) : EMPTY, validate);
   const { run, pending } = useAction();
+  const { data: settings } = useSettings();
+  const waitsForRoulette = values.type === "spin" && settings?.roulette_enabled === false;
 
   const submit = handle(async ({ code, type, value, expires, maxTotal, maxPerUsta, audience, active }) => {
     const body = {
@@ -67,10 +67,9 @@ export function PromoFormModal({ promo, onClose }: { promo?: Promocode; onClose:
     );
     if (saved) onClose();
   });
-  const valueProps = { value: values.value, error: errors.value, onChange: (value: number | null) => set("value", value) };
 
   return (
-    <Modal open onClose={onClose} title={promo ? promo.code : "Yangi promokod"} footer={<><Button variant="ghost" onClick={onClose}>Bekor qilish</Button><Button loading={pending} disabled={!settings} onClick={() => submit()}>Saqlash</Button></>}>
+    <Modal open onClose={onClose} title={promo ? promo.code : "Yangi promokod"} footer={<><Button variant="ghost" onClick={onClose}>Bekor qilish</Button><Button loading={pending} onClick={() => submit()}>Saqlash</Button></>}>
       <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
         {!promo && (
           <div className="flex items-start gap-2 sm:col-span-2">
@@ -85,14 +84,13 @@ export function PromoFormModal({ promo, onClose }: { promo?: Promocode; onClose:
           options={optionsOf(PROMO_TYPE)}
           value={values.type}
           disabled={promo !== undefined}
+          hint={waitsForRoulette ? "Ruletka yashirilgan: bu kod ruletka yoqilgandan keyin ishlaydi" : undefined}
           onChange={(event) => {
             set("type", event.target.value as PromoType);
             set("value", null);
           }}
         />
-        {values.type === "rate_boost"
-          ? <RateInput label="Qo'shimcha foiz" {...valueProps} />
-          : <NumberInput label={values.type === "coin" ? "Bonus coin" : "Spin soni"} {...valueProps} />}
+        <NumberInput label={values.type === "coin" ? "Bonus coin" : "Spin soni"} value={values.value} error={errors.value} onChange={(value) => set("value", value)} />
         <Input label="Amal qilish muddati" type="date" value={values.expires} error={errors.expires} onChange={(event) => set("expires", event.target.value)} />
         <Select label="Kimlar uchun" options={optionsOf(PROMO_AUDIENCE)} value={values.audience} onChange={(event) => set("audience", event.target.value as Values["audience"])} />
         <NumberInput label="Umumiy limit, marta" value={values.maxTotal} error={errors.maxTotal} hint={promo && `${formatNumber(promo.used_count)} marta ishlatilgan`} onChange={(limit) => set("maxTotal", limit)} />

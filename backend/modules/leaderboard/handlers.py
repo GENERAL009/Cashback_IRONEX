@@ -1,15 +1,10 @@
-from modules.notifications.services import notify, notify_operators, on_event
+from modules.notifications.services import notify, on_event
 
 from .services import Usta
 
 
 def _user(event):
     return Usta.objects.select_related("user").get(pk=event.payload["usta_id"]).user
-
-
-@on_event("leaderboard.closed")
-def closed(event):
-    notify_operators(f"{event.payload['period']} reytingi yopildi. Mukofotlarni tasdiqlang.")
 
 
 @on_event("leaderboard.awarded")
@@ -27,5 +22,6 @@ def overtaken(event):
 
 @on_event("leaderboard.progress")
 def progress(event):
-    text = f"Reytingda 3-o'ringacha {event.payload['left']} ball qoldi."
+    left = f"{event.payload['left']:,}".replace(",", " ")
+    text = f"Reytingda 3-o'ringacha {left} coin qoldi."
     notify(_user(event), event.type, text, title="Birinchi uchlikka yaqinsiz")

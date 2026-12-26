@@ -1,12 +1,13 @@
 "use client";
 
 import { keepPreviousData } from "@tanstack/react-query";
-import { Ban, CircleCheck, Coins, Eye, PencilLine } from "lucide-react";
+import { Ban, CircleCheck, Eye, HandCoins, PencilLine } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { CoinAmount } from "@/components/brand/coin";
 import { LevelBadge } from "@/components/brand/level";
 import { Avatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CompactSelect } from "@/components/ui/compact-select";
 import { type Column, ServerTable } from "@/components/ui/data-table";
@@ -22,26 +23,25 @@ import { $api } from "@/lib/api/query";
 import { useSession } from "@/lib/api/session";
 import type { OrderingOf, Usta, UserStatus } from "@/lib/api/types";
 import { optionsOf, REGION_OPTIONS, USER_STATUS } from "@/lib/domain/labels";
-import { formatDate, formatNumber, formatRate } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import { useList } from "@/lib/use-list";
-import { CoinAdjustmentDialog } from "./coin-adjustment";
 import { toOptions, useLevels } from "./lists";
 import { UstaDetailsModal } from "./usta-details";
 import { UstaFormModal } from "./usta-form";
 
 type Ordering = OrderingOf<"/api/v1/staff/ustas">;
-type Dialog = { kind: "view" | "edit" | "coins" | "status"; usta: Usta };
+type Dialog = { kind: "view" | "edit" | "status"; usta: Usta };
 
 const nameOf = (usta: Usta) => `${usta.first_name} ${usta.last_name}`;
+const grantPage = (usta: Usta) => `/admin/coin?usta=${usta.id}`;
 
 const COLUMNS: Column<Usta, Ordering>[] = [
   { key: "name", header: "Usta", ordering: "first_name", cell: (usta) => <span className="flex items-center gap-3 font-medium"><Avatar name={nameOf(usta)} level={usta.level_name} className="size-9 text-small" />{nameOf(usta)}</span> },
   { key: "phone", header: "Telefon", from: 900, cell: (usta) => <PhoneLink phone={usta.phone} /> },
   { key: "level", header: "Daraja", from: 590, ordering: "level", cell: (usta) => <LevelBadge name={usta.level_name} /> },
-  { key: "rate", header: "Foiz", align: "right", from: 960, cell: (usta) => <span className="num">{formatRate(usta.personal_rate_bps ?? usta.rate_bps ?? 0)}</span> },
-  { key: "ball", header: "Ball", align: "right", from: 700, ordering: "ball", cell: (usta) => <span className="num">{formatNumber(usta.ball)}</span> },
+  { key: "window", header: "Davrdagi coin", align: "right", from: 960, ordering: "window_coins", cell: (usta) => <span className="num">{formatNumber(usta.window_coins)}</span> },
   { key: "balance", header: "Balans", align: "right", from: 700, ordering: "coin_balance", cell: (usta) => <CoinAmount amount={usta.coin_balance} /> },
-  { key: "pending", header: "Kutilmoqda", align: "right", from: 1120, cell: (usta) => <span className="num text-muted">{formatNumber(usta.coin_pending)}</span> },
+  { key: "granted", header: "Berilgan coin", align: "right", from: 1120, ordering: "coins_granted", cell: (usta) => <span className="num text-muted">{formatNumber(usta.coins_granted)}</span> },
   { key: "registered", header: "Sana", align: "right", from: 1120, ordering: "created_at", cell: (usta) => <span className="num text-muted">{formatDate(usta.created_at)}</span> },
   { key: "status", header: "Holat", from: 340, cell: (usta) => <StatusBadge {...USER_STATUS[usta.status]} /> },
 ];
@@ -54,7 +54,7 @@ function StatusDialog({ usta, onClose }: { usta: Usta; onClose: () => void }) {
       onClose={onClose}
       title={blocking ? "Ustani bloklaysizmi?" : "Ustani faollashtirasizmi?"}
       description={blocking
-        ? `${nameOf(usta)} kabinetga kira olmaydi va reytingda ko'rinmaydi. Coin va ballari saqlanadi.`
+        ? `${nameOf(usta)} kabinetga kira olmaydi va reytingda ko'rinmaydi. Coinlari saqlanadi.`
         : `${nameOf(usta)} yana kabinetga kira oladi.`}
       confirmLabel={blocking ? "Bloklash" : "Faollashtirish"}
       danger={blocking}
@@ -68,6 +68,7 @@ function StatusDialog({ usta, onClose }: { usta: Usta; onClose: () => void }) {
 
 export function Ustas() {
   const { isAdmin } = useSession();
+  const router = useRouter();
   const [level_id, setLevel] = useState("");
   const [status, setStatus] = useState<UserStatus | "">("");
   const [region, setRegion] = useState("");
@@ -79,9 +80,9 @@ export function Ustas() {
 
   /** Pul va huquqqa tegishli amallar faqat adminda: server ham shunday tekshiradi */
   const menuOf = (usta: Usta): MenuItem[] => [
+    { label: "Coin berish", icon: HandCoins, onSelect: () => router.push(grantPage(usta)) },
     { label: "Batafsil", icon: Eye, onSelect: () => setDialog({ kind: "view", usta }) },
     { label: "Tahrirlash", icon: PencilLine, onSelect: () => setDialog({ kind: "edit", usta }) },
-    { label: "Coinni tuzatish", icon: Coins, onSelect: () => setDialog({ kind: "coins", usta }) },
     usta.status === "active"
       ? { label: "Bloklash", icon: Ban, danger: true, onSelect: () => setDialog({ kind: "status", usta }) }
       : { label: "Faollashtirish", icon: CircleCheck, onSelect: () => setDialog({ kind: "status", usta }) },
@@ -109,16 +110,16 @@ export function Ustas() {
           onClose={close}
           footer={isAdmin && (
             <>
-              <Button variant="secondary" onClick={() => setDialog({ kind: "edit", usta: dialog.usta })}>Tahrirlash</Button>
-              <Button variant={dialog.usta.status === "active" ? "danger" : "primary"} onClick={() => setDialog({ kind: "status", usta: dialog.usta })}>
+              <Button variant={dialog.usta.status === "active" ? "danger" : "secondary"} onClick={() => setDialog({ kind: "status", usta: dialog.usta })}>
                 {dialog.usta.status === "active" ? "Bloklash" : "Faollashtirish"}
               </Button>
+              <Button variant="secondary" onClick={() => setDialog({ kind: "edit", usta: dialog.usta })}>Tahrirlash</Button>
+              <ButtonLink href={grantPage(dialog.usta)}>Coin berish</ButtonLink>
             </>
           )}
         />
       )}
       {dialog?.kind === "edit" && <UstaFormModal usta={dialog.usta} onClose={close} />}
-      {dialog?.kind === "coins" && <CoinAdjustmentDialog usta={dialog.usta} onClose={close} />}
       {dialog?.kind === "status" && <StatusDialog usta={dialog.usta} onClose={close} />}
     </>
   );

@@ -1,8 +1,9 @@
 import type { Option } from "@/components/ui/field";
 import type {
-  ApplicationStatus, CashbackStatus, ClaimSource, ClaimStatus, LeadSource, LeadStatus, OrderStatus, PaymentMethod,
-  PaymentStatus, PrizeType, PromoType, RejectReason, ReturnStatus, StaffRole, Unit, UserStatus, Verification,
+  Application, ApplicationStatus, ClaimSource, ClaimStatus, LeadStatus, OrderStatus, PaymentMethod, PaymentStatus, PrizeType,
+  PromoType, RejectReason, ReturnStatus, StaffRole, Unit, UserStatus,
 } from "@/lib/api/types";
+import { isOpenApplication } from "./rules";
 
 export type Tone = "neutral" | "gold" | "success" | "error" | "info";
 export type Label = { text: string; tone: Tone };
@@ -29,23 +30,18 @@ export const LEAD_STATUS: Record<LeadStatus, Label> = {
   lost: { text: "Rad etdi", tone: "error" },
 };
 
-export const LEAD_SOURCE: Record<LeadSource, string> = {
-  usta_form: "Usta yozdirgan",
-  referral: "Referal kod",
-  configurator_3d: "3D konfigurator",
-};
+/** Raqam egasini kod bilan tekshirib bo'lmaydi: operator qo'ng'iroq qilib tasdiqlaydi */
+export const PHONE_CHECK = { true: "Raqam tasdiqlangan", false: "Raqam tasdiqlanmagan" };
 
-/** `none`: Telegram tasdig'isiz, telefon orqali kelgan ariza */
-export const VERIFICATION: Record<Verification, Label> = {
-  telegram_ok: { text: "Telegram", tone: "success" },
-  none: { text: "Telefon", tone: "info" },
-  phone_mismatch: { text: "Raqam mos emas", tone: "gold" },
-};
+export function phoneCheckOf(application: Application): Label {
+  if (application.phone_confirmed) return { text: "Tasdiqlangan", tone: "success" };
+  if (!isOpenApplication(application)) return { text: "Tasdiqlanmagan", tone: "neutral" };
+  return application.contact_attempts > 0 ? { text: "Javob bermadi", tone: "error" } : { text: "Qo'ng'iroq kerak", tone: "gold" };
+}
 
 export const APPLICATION_STATUS: Record<ApplicationStatus, Label> = {
   new: { text: "Yangi", tone: "gold" },
   in_review: { text: "Ko'rilmoqda", tone: "info" },
-  awaiting_telegram: { text: "Telegram kutilmoqda", tone: "neutral" },
   approved: { text: "Tasdiqlandi", tone: "success" },
   rejected: { text: "Rad etildi", tone: "error" },
 };
@@ -87,21 +83,6 @@ export const RETURN_STATUS: Record<ReturnStatus, Label> = {
   rejected: { text: "Rad etildi", tone: "error" },
 };
 
-export const CASHBACK_STATUS: Record<CashbackStatus, Label> = {
-  needs_approval: { text: "Tasdiq kerak", tone: "gold" },
-  pending: { text: "Kutilmoqda", tone: "info" },
-  available: { text: "Hamyonda", tone: "success" },
-  cancelled: { text: "Bekor qilingan", tone: "error" },
-  reversed: { text: "Qaytarib olingan", tone: "error" },
-};
-
-/** Cashback nega avtomatik o'tmagani */
-export const APPROVAL_REASON: Record<string, string> = {
-  limit: "Summa katta",
-  daily_limit: "Kunlik chegara oshgan",
-  same_phone: "Mijoz va usta raqami bir xil",
-};
-
 export const CLAIM_STATUS: Record<ClaimStatus, Label> = {
   unlocked: { text: "Ochildi", tone: "gold" },
   requested: { text: "So'raldi", tone: "neutral" },
@@ -120,7 +101,6 @@ export const CLAIM_SOURCE: Record<ClaimSource, string> = {
 
 export const PROMO_TYPE: Record<PromoType, string> = {
   coin: "Bonus coin",
-  rate_boost: "Qo'shimcha foiz",
   spin: "Qo'shimcha spin",
 };
 

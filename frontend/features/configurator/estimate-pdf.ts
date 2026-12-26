@@ -6,7 +6,7 @@ import { wallAt } from "./calc/roof";
 import { runningMetres } from "./calc/sheets";
 import { colorOf, PROFILES } from "./catalog";
 import type { Plan } from "./plan/plan";
-import { cutsOf, type Estimate, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
+import { countsByPlan, cutsOf, type Estimate, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
 import { describeRoof } from "./summary";
 
 type Project = { plan: Plan; model: Model; settings: Settings; estimate: Estimate };
@@ -140,6 +140,7 @@ function drawFacts(sheet: Sheet, { model, settings: { house, materials } }: Proj
     ["Karniz chiqishi", `${formatDecimal(house.overhang)} m`],
     ["Listning ishchi eni", `${formatDecimal(house.sheet.working)} m`],
     ["Listning to'liq eni", `${formatDecimal(house.sheet.full)} m`],
+    ["List uzunligi hisobi", countsByPlan(house) ? "uy eni bo'yicha" : "qiyalik bilan"],
     ...PART_KEYS.filter((part) => panels[part].length > 0).map((part): [string, string] => {
       const { profile, ral } = materials[part];
       return [PARTS[part], `${PROFILES[profile].name}, ${colorOf(ral).ral}`];

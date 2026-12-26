@@ -12,10 +12,9 @@ from pydantic import Field, StringConstraints
 from modules.core.idempotency import run_once
 from modules.core.models import Setting
 from modules.core.ordering import sort
-from modules.core.schemas import IdempotencyKey, Name, ReasonIn, file_url
+from modules.core.schemas import IdempotencyKey, ReasonIn, file_url
 from modules.identity.permissions import admin_only, staff_only, usta_only
 from modules.loyalty import services as loyalty
-from modules.loyalty.api import RateBps, StaffLevelOut
 
 from . import services
 from .models import Gift, GiftClaim
@@ -24,7 +23,6 @@ usta_router = Router(auth=usta_only)
 staff_router = Router(auth=staff_only)
 
 GiftName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-Color = Annotated[str, StringConstraints(pattern=r"^(#[0-9a-fA-F]{6})?$")]
 
 
 class ShopGiftOut(Schema):
@@ -322,7 +320,7 @@ class GiftIn(Schema):
     description: str = Field("", max_length=2000)
     image_id: UUID | None = None
     coin_price: int | None = Field(
-        None, gt=0, le=10**12, description="Bo'sh: do'konda sotilmaydi, faqat bosqich yoki ruletka"
+        None, gt=0, le=10**12, description="Bo'sh: do'konda sotilmaydi, faqat ruletka"
     )
     stock: int = Field(0, ge=0, le=1_000_000)
     is_active: bool = True
@@ -335,42 +333,6 @@ class GiftPatch(Schema):
     coin_price: int | None = Field(None, gt=0, le=10**12)
     stock: int = Field(None, ge=0, le=1_000_000)
     is_active: bool = None
-
-
-class LevelIn(Schema):
-    name: Name
-    min_ball: int = Field(ge=0, le=2_000_000_000)
-    rate_bps: RateBps
-    color: Color = ""
-    gift_ids: list[UUID] = []
-
-
-class CategoryRateIn(Schema):
-    category_id: UUID
-    rate_bps: RateBps
-
-
-class LevelRowIn(Schema):
-    id: UUID
-    min_ball: int = Field(ge=0, le=2_000_000_000)
-    rate_bps: RateBps
-    gift_ids: list[UUID]
-    category_rates: list[CategoryRateIn] = Field(
-        description="Ro'yxatda yo'q tur uchun asosiy foiz ishlaydi"
-    )
-
-
-class LevelsIn(Schema):
-    levels: list[LevelRowIn] = Field(min_length=1, max_length=50)
-
-
-class LevelPatch(Schema):
-    name: Name = None
-    min_ball: int = Field(None, ge=0, le=2_000_000_000)
-    rate_bps: RateBps = None
-    color: Color = None
-    is_active: bool = None
-    gift_ids: list[UUID] = None
 
 
 @staff_router.get("/gifts", response=list[StaffGiftOut])
@@ -395,33 +357,6 @@ def update_gift(request, gift_id: UUID, data: GiftPatch):
 
 @staff_router.delete("/gifts/{gift_id}", auth=admin_only, response={204: None})
 def delete_gift(request, gift_id: UUID):
-    """So'rovi, bosqichi yoki ruletka sektori bor sovg'a: 409 `gift_in_use`."""
+    """So'rovi yoki ruletka sektori bor sovg'a: 409 `gift_in_use`."""
     services.delete_gift(actor=request.auth, gift_id=gift_id)
     return Status(204, None)
-
-
-@staff_router.get("/levels", response=list[StaffLevelOut])
-def staff_levels(request, include_inactive: bool = False):
-    return loyalty.list_levels(include_inactive)
-
-
-@staff_router.put("/levels", auth=admin_only, response=list[StaffLevelOut])
-def update_levels(request, data: LevelsIn):
-    """Jadvalni bitta tranzaksiyada saqlaydi. Yuborilmagan bosqich o'zgarmaydi."""
-    services.save_levels(actor=request.auth, rows=data.dict()["levels"])
-    return loyalty.list_levels()
-
-
-@staff_router.post("/levels", auth=admin_only, response=StaffLevelOut)
-def create_level(request, data: LevelIn):
-    """Yangi bosqich oxiriga qo'shiladi, chegarasi oldingisidan katta bo'lishi kerak."""
-    level = services.save_level(actor=request.auth, level_id=None, changes=data.dict())
-    return loyalty.list_levels(include_inactive=True).get(pk=level.pk)
-
-
-@staff_router.patch("/levels/{level_id}", auth=admin_only, response=StaffLevelOut)
-def update_level(request, level_id: UUID, data: LevelPatch):
-    """Chegara ko'tarilsa ham, avval yetgan usta bosqichini yo'qotmaydi."""
-    changes = data.dict(exclude_unset=True)
-    services.save_level(actor=request.auth, level_id=level_id, changes=changes)
-    return loyalty.list_levels(include_inactive=True).get(pk=level_id)

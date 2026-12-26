@@ -18,8 +18,9 @@ import { Toolbar } from "@/components/ui/toolbar";
 import { api } from "@/lib/api/client";
 import { $api } from "@/lib/api/query";
 import { useSession } from "@/lib/api/session";
-import type { Application, ApplicationStatus, OrderingOf, Verification } from "@/lib/api/types";
-import { APPLICATION_STATUS, optionsOf, REGION_OPTIONS, VERIFICATION } from "@/lib/domain/labels";
+import type { Application, ApplicationDetail, ApplicationStatus, OrderingOf } from "@/lib/api/types";
+import { APPLICATION_STATUS, optionsOf, PHONE_CHECK, phoneCheckOf, REGION_OPTIONS } from "@/lib/domain/labels";
+import { isOpenApplication } from "@/lib/domain/rules";
 import { formatRecent } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { useList } from "@/lib/use-list";
@@ -28,22 +29,24 @@ import { claimApplication, type Review, ReviewDialog } from "./review-dialog";
 
 type Ordering = OrderingOf<"/api/v1/staff/applications">;
 
-const COLUMNS: Column<Application, "created_at" | "first_name" | "verification">[] = [
+const COLUMNS: Column<Application, Ordering>[] = [
   { key: "name", header: "Usta", ordering: "first_name", cell: (item) => <span className="font-medium">{item.first_name} {item.last_name}</span> },
   { key: "phone", header: "Telefon", from: 590, cell: (item) => <PhoneLink phone={item.phone} /> },
   { key: "region", header: "Hudud", from: 760, cell: (item) => item.region },
-  { key: "verification", header: "Tasdiqlash", ordering: "verification", cell: (item) => <StatusBadge {...VERIFICATION[item.verification]} /> },
+  { key: "check", header: "Tasdiqlash", cell: (item) => <StatusBadge {...phoneCheckOf(item)} /> },
   { key: "time", header: "Vaqt", align: "right", from: 700, ordering: "created_at", cell: (item) => <span className="num">{formatRecent(item.created_at)}</span> },
 ];
 
-const isOpen = ({ status }: Application) => status === "new" || status === "in_review";
 const isWide = () => window.matchMedia("(min-width: 80rem)").matches;
 
-function Actions({ application, onReview, onDone }: { application: Application; onReview: (review: Review) => void; onDone: () => void }) {
+function Actions({ application, onReview, onDone }: {
+  application: ApplicationDetail; onReview: (review: Review) => void; onDone: () => void;
+}) {
   const { user, isAdmin } = useSession();
   const { run, pending } = useAction();
   const path = { application_id: application.id };
   const reviewing = application.status === "in_review";
+  const registered = application.existing_usta_id !== null;
   const mine = !reviewing || isAdmin || application.assigned_to_id === user?.id;
   if (!mine) return <p className="text-small text-muted">Bu arizani hozir {application.assigned_to_name} ko'ryapti.</p>;
 
@@ -57,8 +60,8 @@ function Actions({ application, onReview, onDone }: { application: Application; 
 
   return (
     <div className="grid w-full grid-cols-2 gap-3">
-      <Button variant="danger" onClick={() => onReview({ application, decision: "reject" })}>Rad etish</Button>
-      <Button onClick={() => onReview({ application, decision: "approve" })}>Tasdiqlash</Button>
+      <Button variant="danger" className={registered ? "col-span-2" : undefined} onClick={() => onReview({ application, decision: "reject" })}>Rad etish</Button>
+      {!registered && <Button onClick={() => onReview({ application, decision: "approve" })}>Tasdiqlash</Button>}
       <Button variant="ghost" className={reviewing ? undefined : "col-span-2"} disabled={pending} onClick={noAnswer}><PhoneOff className="size-4" aria-hidden />Javob bermadi</Button>
       {reviewing && (
         <Button variant="ghost" disabled={pending} onClick={() => run(() => api.POST("/api/v1/staff/applications/{application_id}/release", { params: { path } }), "Ariza ro'yxatga qaytarildi")}>
@@ -71,14 +74,15 @@ function Actions({ application, onReview, onDone }: { application: Application; 
 
 export function Invoices() {
   const [status, setStatus] = useState<ApplicationStatus | "">("new");
-  const [verification, setVerification] = useState<Verification | "">("");
+  const [checked, setChecked] = useState<keyof typeof PHONE_CHECK | "">("");
   const [region, setRegion] = useState("");
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
 
-  const { state, params } = useList({ filters: { status, verification, region }, ordering: "-created_at" as Ordering });
-  const list = $api.useQuery("get", "/api/v1/staff/applications", { params: { query: params } }, { placeholderData: keepPreviousData });
+  const { state, params } = useList({ filters: { status, checked, region }, ordering: "-created_at" as Ordering });
+  const { checked: chosenCheck, ...query } = params;
+  const list = $api.useQuery("get", "/api/v1/staff/applications", { params: { query: { ...query, phone_confirmed: chosenCheck && chosenCheck === "true" } } }, { placeholderData: keepPreviousData });
   // Tanlanmagan bo'lsa, ro'yxatdagi birinchisi ochiq turadi
   const selectedId = chosenId ?? list.data?.items[0]?.id;
   const details = $api.useQuery("get", "/api/v1/staff/applications/{application_id}", { params: { path: { application_id: selectedId ?? "" } } }, { enabled: selectedId !== undefined });
@@ -89,7 +93,7 @@ export function Invoices() {
     setDetailsOpen(false);
   }
 
-  const actions = selected && isOpen(selected) && <Actions application={selected} onReview={setReview} onDone={finish} />;
+  const actions = selected && isOpenApplication(selected) && <Actions application={selected} onReview={setReview} onDone={finish} />;
   return (
     <>
       <PageHeader title="Invoice" subtitle="Usta bo'lish uchun kelgan arizalar" />
@@ -98,7 +102,7 @@ export function Invoices() {
           <Toolbar>
             <SearchBar label="Ism yoki telefon" value={state.search} onChange={state.setSearch} />
             <CompactSelect label="Holat" emptyLabel="Barcha holatlar" options={optionsOf(APPLICATION_STATUS)} value={status} onChange={setStatus} />
-            <CompactSelect label="Tasdiqlash usuli" emptyLabel="Barcha usullar" options={optionsOf(VERIFICATION)} value={verification} onChange={setVerification} />
+            <CompactSelect label="Telefon tekshiruvi" emptyLabel="Barcha raqamlar" options={optionsOf(PHONE_CHECK)} value={checked} onChange={setChecked} />
             <CompactSelect label="Hudud" emptyLabel="Barcha hududlar" options={REGION_OPTIONS} value={region} onChange={setRegion} />
           </Toolbar>
           <ServerTable

@@ -12,10 +12,11 @@ from ninja.decorators import decorate_view
 from ninja.pagination import paginate
 from pydantic import Field, StringConstraints
 
-from modules.core.schemas import Name, Phone
+from modules.core.schemas import Name, Password, Phone
+from modules.notifications.models import SmsStatus
 from modules.notifications.services import inbox, mark_all_read
 
-from . import services
+from . import otp, services
 from .models import User
 from .permissions import admin_only, any_user, staff_self, usta_only
 
@@ -24,14 +25,7 @@ usta_router = Router(auth=usta_only)
 staff_router = Router(auth=admin_only)
 
 Code = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]
-Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
 StaffRole = Literal["operator", "admin"]
-
-
-class StaffLoginIn(Schema):
-    phone: str
-    password: str
-    totp_code: str | None = None
 
 
 class MeOut(Schema):
@@ -42,28 +36,32 @@ class MeOut(Schema):
     totp_enabled: bool
 
 
+class LoginIn(Schema):
+    phone: Phone
+    password: str
+    totp_code: str | None = Field(None, description="Faqat TOTP yoqilgan xodim uchun")
+
+
 class OtpRequestIn(Schema):
     phone: Phone
 
 
-class OtpVerifyIn(Schema):
-    phone: Phone
-    code: Code
-
-
 class OtpRequestOut(Schema):
-    message: str
+    request_id: UUID
+    sms_status: SmsStatus = Field(description="`failed`: SMS yuborib bo'lmaydi, darhol Telegram")
     expires_in: int
     resend_in: int
-    dev_code: str | None = Field(description="Faqat DEBUG=True da kod, serverda doim null")
+    telegram_url: str | None = Field(description="Bot havolasi. Bot ulanmagan bo'lsa null")
+    telegram_in: int = Field(description="SMS shuncha soniyada kelmasa, Telegram taklif qilinadi")
+    dev_code: str | None = Field(
+        description="Faqat DEBUG=True da, SMS ham, bot ham sozlanmagan bo'lsa"
+    )
 
 
-class TelegramLoginOut(Schema):
-    url: str | None = Field(description="Bot havolasi. Bot ulanmagan bo'lsa null")
-
-
-class TelegramVerifyIn(Schema):
-    token: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+class OtpStatusOut(Schema):
+    sms_status: SmsStatus
+    expires_in: int
+    telegram_sent: bool = Field(description="Bot yangi kod berdi, SMS dagi eskisi ishlamaydi")
 
 
 class TotpSetupOut(Schema):
@@ -88,51 +86,23 @@ def csrf(request):
 
 @router.post("/otp/request", response=OtpRequestOut)
 def otp_request(request, data: OtpRequestIn):
-    """Usta uchun kirish kodi: Telegram ulangan bo'lsa bot orqali, bo'lmasa SMS.
+    """Usta uchun kirish kodi. Raqam ro'yxatda bo'lmasa ham javob bir xil.
 
-    Raqam tizimda bo'lmasa ham javob bir xil. Bir raqamga daqiqada 1 ta, soatda 5 ta kod.
+    Bir raqamga daqiqada 1 ta, soatda 5 ta kod. Limitdan oshsa, 429 va `error.retry_after`.
     """
-    dev_code = services.request_otp(data.phone)
-    return {
-        "message": "Kod yuborildi",
-        "expires_in": services.OTP_TTL,
-        "resend_in": 60,
-        "dev_code": dev_code,
-    }
+    return otp.request_code(data.phone)
 
 
-@router.post("/otp/verify", response=MeOut)
+@router.get("/otp/{request_id}", response=OtpStatusOut)
+def otp_status(request, request_id: UUID):
+    return otp.code_status(request_id)
+
+
+@router.post("/login", response=MeOut)
 @decorate_view(csrf_protect)
-def otp_verify(request, data: OtpVerifyIn):
-    """Kod to'g'ri bo'lsa sessiya ochiladi. Bitta kodga 5 ta urinish."""
-    user = services.verify_otp(data.phone, data.code)
-    login(request, user)
-    return user
-
-
-@router.get("/telegram", response=TelegramLoginOut)
-def telegram_login(request):
-    """Usta uchun asosiy kirish yo'li: bot raqamni so'raydi va bir martalik havola beradi."""
-    return {"url": services.telegram_login_url()}
-
-
-@router.post("/telegram/verify", response=MeOut)
-@decorate_view(csrf_protect)
-def telegram_verify(request, data: TelegramVerifyIn):
-    """Bot bergan `/kirish/telegram#<token>` havolasidagi token. 5 daqiqa, bir marta ishlaydi.
-
-    Eskirgan yoki ishlatilgan bo'lsa, 401 `invalid_link`.
-    """
-    user = services.verify_login_link(data.token)
-    login(request, user)
-    return user
-
-
-@router.post("/staff/login", response=MeOut)
-@decorate_view(csrf_protect)
-def staff_login(request, data: StaffLoginIn):
-    """TOTP yoqilgan xodimga kodsiz so'rovda 401 `totp_required` qaytadi."""
-    user = services.staff_login(request, data.phone, data.password, data.totp_code)
+def password_login(request, data: LoginIn):
+    """Xodimlar uchun. TOTP yoqilgan bo'lsa, kodsiz so'rovga 401 `totp_required`."""
+    user = services.password_login(request, **data.dict())
     login(request, user)
     return user
 
@@ -175,7 +145,7 @@ def change_password(request, data: PasswordChangeIn):
 
 class NotificationOut(Schema):
     id: UUID
-    type: str = Field(alias="template", description="Voqea nomi: cashback.pending, gift.ready ...")
+    type: str = Field(alias="template", description="Voqea nomi: coins.granted, gift.ready ...")
     title: str
     text: str
     created_at: datetime

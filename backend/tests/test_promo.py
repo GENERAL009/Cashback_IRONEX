@@ -1,16 +1,22 @@
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta
+from importlib import import_module
 
 import pytest
+from django.apps import apps
+from django.db.models import F
 from django.utils import timezone
 
+from modules.core.models import Setting
 from modules.crm.models import Usta
-from modules.loyalty.models import AccrualLine, CashbackAccrual, Wallet
+from modules.loyalty.models import Wallet
 from modules.promo import rules
-from modules.promo.models import RouletteCampaign, RouletteSegment, SpinGrant, SpinResult
-from modules.promo.services import grant_spins
+from modules.promo.models import Promocode, RouletteCampaign, RouletteSegment, SpinGrant, SpinResult
+from modules.promo.services import active_campaign, grant_new_usta_spins, grant_spins
 from modules.rewards.models import Gift, GiftClaim
 from tests.conftest import Api
+
+DAY = timedelta(days=1)
 
 
 @pytest.fixture
@@ -69,23 +75,12 @@ def test_guessing_is_limited(usta_api):
     redeem(usta_api, "TAXMIN99", status=429)
 
 
-def test_rate_boost_is_used_once(usta, usta_api, make_code, make_order):
-    make_code("BAHOR2027", "rate_boost", 100)
-    make_code("KUZ2027X", "rate_boost", 100)
-    redeem(usta_api, "BAHOR2027")
-    assert usta_api.get("/usta/promocodes/active") == {"rate_boost_bps": 100}
-    assert redeem_error(usta_api, "KUZ2027X") == "boost_already_active"
-    assert make_order(usta)["cashback_amount"] == 300_000
-    line = AccrualLine.objects.get()
-    assert (line.rate_bps, line.promo_bps) == (200, 100)
-    assert make_order(usta)["cashback_amount"] == 200_000
-    assert CashbackAccrual.objects.count() == 2
-
-
-def test_boost_respects_maximum(usta, usta_api, admin_api, make_code, make_order):
-    make_code("BAHOR2027", "rate_boost", 900)
-    redeem(usta_api, "BAHOR2027")
-    assert make_order(usta)["cashback_amount"] == 1_000_000  # 2% + 9% emas, 10%
+def test_old_rate_boost_code_does_not_work(usta_api, admin_api, make_code):
+    """Zakaz foizini oshiruvchi kodlar bazada qolgan, lekin ishlamaydi va ro'yxatda yo'q."""
+    make_code("BAHOR2027")
+    Promocode.objects.update(type="rate_boost", is_active=False)
+    assert redeem_error(usta_api, "BAHOR2027") == "promo_invalid"
+    assert admin_api.get("/staff/promocodes")["count"] == 0
 
 
 # --- Ruletka ------------------------------------------------------------------------------
@@ -183,9 +178,66 @@ def test_wheel_validation(admin_api, operator_api):
         operator_api.post(path, body, status=403)
 
 
-def test_roulette_can_be_switched_off(usta, usta_api, admin_api):
+# --- O'chirib yoqish ----------------------------------------------------------------------
+
+
+def switch(admin_api, **settings):
+    admin_api.patch("/staff/settings", settings)
+
+
+def test_roulette_switch(usta, usta_api, admin_api, operator_api, make_code):
+    make_code("OMADLI01", type="spin", value=1)
     grant_spins(usta.pk, 1, SpinGrant.Reason.PROMO)
-    campaign = RouletteCampaign.objects.get()
-    admin_api.post(f"/staff/roulette/campaigns/{campaign.pk}/deactivate")
+    operator_api.patch("/staff/settings", {"roulette_enabled": False}, status=403)
+    switch(admin_api, roulette_enabled=False)
+    assert usta_api.get("/usta/me")["features"] == {"roulette": False, "promocodes": True}
     assert usta_api.get("/usta/roulette")["is_active"] is False
     assert usta_api.error("post", "/usta/roulette/spin") == "roulette_disabled"
+    # Spin beradigan kod behuda sarflanmaydi, yangi ustaga ham ko'rinmaydigan spin berilmaydi
+    assert redeem_error(usta_api, "OMADLI01") == "promo_invalid"
+    grant_new_usta_spins(usta.pk)
+    assert SpinGrant.objects.count() == 1
+
+    switch(admin_api, roulette_enabled=True)
+    assert usta_api.get("/usta/me")["features"]["roulette"] is True
+    usta_api.post("/usta/roulette/spin")
+    redeem(usta_api, "OMADLI01")
+
+
+def test_spins_do_not_expire_while_roulette_is_off(usta, usta_api, admin_api):
+    grant_spins(usta.pk, 1, SpinGrant.Reason.PROMO, ttl_days=3)
+    grant_spins(usta.pk, 1, SpinGrant.Reason.PROMO, ttl_days=-20)
+    switch(admin_api, roulette_enabled=False)
+    # 10 kun o'chiq turdi
+    Setting.objects.filter(key="roulette_enabled").update(updated_at=F("updated_at") - DAY * 10)
+    SpinGrant.objects.update(expires_at=F("expires_at") - DAY * 10)
+    assert usta_api.get("/usta/me")["spins_available"] == 0
+    switch(admin_api, roulette_enabled=True)
+    wheel = usta_api.get("/usta/roulette")
+    assert wheel["spins_available"] == 1
+    left = datetime.fromisoformat(wheel["spins_expire_at"]) - timezone.now()
+    assert DAY * 2 < left <= DAY * 3
+    switch(admin_api, roulette_enabled=True)  # qayta bosilsa, muddat yana uzaymaydi
+    assert usta_api.get("/usta/roulette")["spins_expire_at"] == wheel["spins_expire_at"]
+
+
+def test_promocodes_switch(usta_api, admin_api, make_code):
+    make_code()
+    switch(admin_api, promocodes_enabled=False)
+    assert usta_api.get("/usta/me")["features"] == {"roulette": True, "promocodes": False}
+    assert redeem_error(usta_api, "IRONEX50") == "promocodes_disabled"
+    assert admin_api.get("/staff/promocodes")["items"][0]["used_count"] == 0
+    switch(admin_api, promocodes_enabled=True)
+    assert redeem(usta_api, "IRONEX50")["coin_balance"] == 50_000
+
+
+def test_roulette_stopped_the_old_way_stays_off(seeded):
+    """Yangilanishdan oldin o'chirib qo'yilgan ruletka o'z-o'zidan yoqilib qolmaydi."""
+    migration = import_module("modules.promo.migrations.0004_roulette_switch")
+    migration.keep_roulette_off(apps, None)
+    assert active_campaign() is not None
+    RouletteCampaign.objects.update(is_active=False)
+    migration.keep_roulette_off(apps, None)
+    assert active_campaign() is None
+    Setting.objects.filter(key="roulette_enabled").update(value=True)
+    assert active_campaign() is not None
