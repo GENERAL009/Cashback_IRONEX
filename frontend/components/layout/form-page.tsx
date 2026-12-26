@@ -19,10 +19,13 @@ export function FormPage({ title, text, back, children }: { title: string; text?
           <div className="mt-6">{children}</div>
         </main>
       </div>
-      <div className="relative hidden border-l border-line lg:block">
-        {/* Telefonda surat ko'rinmaydi: `1px` eng kichik nusxani tanlatadi */}
-        <Image src="/images/roof-closeup.webp" alt="" fill sizes="(min-width: 1024px) 60vw, 1px" loading="eager" className="object-cover" />
-        <div className="absolute inset-0 bg-linear-to-r from-black/70 to-transparent" />
+      <div className="hidden border-l border-line lg:block">
+        {/* Forma uzun bo'lsa ham surat ekran balandligida qoladi, cho'zilib xiralashmaydi */}
+        <div className="sticky top-0 h-dvh">
+          {/* Telefonda surat ko'rinmaydi: `1px` eng kichik nusxani tanlatadi */}
+          <Image src="/images/roof-closeup.webp" alt="" fill sizes="(min-width: 1024px) 60vw, 1px" loading="eager" className="object-cover" />
+          <div className="absolute inset-0 bg-linear-to-r from-black/70 to-transparent" />
+        </div>
       </div>
     </div>
   );
