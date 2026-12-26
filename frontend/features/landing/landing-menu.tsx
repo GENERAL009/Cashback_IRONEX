@@ -2,8 +2,7 @@
 
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
-import { IconButton } from "@/components/ui/button";
+import { useEffect, useRef } from "react";
 
 const LINKS = [
   { href: "/#qanday", title: "Qanday ishlaydi" },
@@ -12,8 +11,49 @@ const LINKS = [
   { href: "/kirish", title: "Kirish" },
 ];
 
+/** Telefondagi menyu <details>: sahifa skriptlari sekin internetda hali yuklanmagan bo'lsa ham ochiladi */
+function MobileMenu() {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const close = () => menu.current?.removeAttribute("open");
+
+  useEffect(() => {
+    const onPointer = (event: PointerEvent) => {
+      if (!menu.current?.contains(event.target as Node)) close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !menu.current?.open) return;
+      close();
+      menu.current.querySelector("summary")?.focus();
+    };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  return (
+    // Menyu React ulanishidan oldin ochilgan bo'lishi mumkin, bu xato emas
+    <details ref={menu} suppressHydrationWarning className="group md:hidden">
+      <summary aria-label="Menyu" className="grid size-11 list-none place-items-center rounded-md transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden">
+        <Menu className="size-6 group-open:hidden" aria-hidden />
+        <X className="hidden size-6 group-open:block" aria-hidden />
+      </summary>
+      <nav aria-label="Asosiy menyu" className="absolute inset-x-4 top-18 z-10 animate-rise rounded-lg border border-line bg-card p-2 shadow-pop">
+        <ul>
+          {LINKS.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} onClick={close} className="flex min-h-12 items-center rounded-md px-4 font-medium hover:bg-surface">{link.title}</Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </details>
+  );
+}
+
 export function LandingMenu() {
-  const [open, setOpen] = useState(false);
   return (
     <>
       <nav aria-label="Asosiy menyu" className="hidden md:block">
@@ -23,22 +63,7 @@ export function LandingMenu() {
           ))}
         </ul>
       </nav>
-      <div className="md:hidden">
-        <IconButton label={open ? "Menyuni yopish" : "Menyu"} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? <X className="size-6" /> : <Menu className="size-6" />}
-        </IconButton>
-        {open && (
-          <nav aria-label="Asosiy menyu" className="absolute inset-x-4 top-18 z-10 animate-rise rounded-lg border border-line bg-card p-2 shadow-pop">
-            <ul>
-              {LINKS.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} onClick={() => setOpen(false)} className="flex min-h-12 items-center rounded-md px-4 font-medium hover:bg-surface">{link.title}</Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
-      </div>
+      <MobileMenu />
     </>
   );
 }
