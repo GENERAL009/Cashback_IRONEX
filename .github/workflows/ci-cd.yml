@@ -1,0 +1,70 @@
+# Har push da testlar ishlaydi. main da hammasi o'tsa, shu commit serverga chiqadi.
+name: Test va deploy
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Shu repodagi branch push da tekshiriladi, PR faqat forkdan kelganda qayta ishlaydi
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image larni yig'ish
+        run: docker compose build
+      # Butun tizim bo'sh bazada ko'tariladi: migratsiya, boshlang'ich ma'lumot, healthcheck
+      - name: Tizimni ishga tushirish
+        run: docker compose up -d
+      - name: Kod uslubi
+        run: docker compose exec -T api ruff check .
+      - name: Modul chegaralari
+        run: docker compose exec -T api lint-imports
+      - name: Yozilmagan migratsiya yo'qligi
+        run: docker compose exec -T api python manage.py makemigrations --check --dry-run
+      - name: Backend testlari
+        run: docker compose exec -T api pytest
+      - name: TypeScript
+        run: docker compose exec -T web npm run typecheck
+      - name: Sayt proxy orqali ochilishi
+        run: |
+          curl -fsS --retry 5 --retry-all-errors http://127.0.0.1:8080/api/v1/health
+          curl -fsS --retry 5 --retry-all-errors -o /dev/null http://127.0.0.1:8080/
+      - name: Xato bo'lsa, loglar
+        if: failure()
+        run: docker compose ps -a; docker compose logs --tail 100
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Ikki deploy bir vaqtda ishlamaydi, boshlangani yarmida uzilmaydi
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      SERVER: root@65.108.60.27
+      # Serverning ochiq kaliti: boshqa server o'zini shu server qilib ko'rsata olmaydi
+      SERVER_KEY: 65.108.60.27 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDqW3Pb9LlFkd9kFjB5hItBjZ+qGZo8+LWBn5AaT7ZGP
+    steps:
+      - name: Serverga chiqarish
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "::error::DEPLOY_SSH_KEY secret qo'shilmagan (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$SERVER_KEY" > ~/.ssh/known_hosts
+          # Bu kalit serverda faqat infra/deploy.sh ni ishga tushiradi, unga commit raqami beriladi
+          ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=30 \
+            "$SERVER" "$GITHUB_SHA"

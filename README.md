@@ -128,6 +128,14 @@ docker compose up --build -V --remove-orphans           yangi kod olingandan key
 docker compose down                                     to'xtatish, ma'lumot saqlanadi
 ```
 
+## Serverga chiqarish
+
+`main` ga push qilinsa, GitHub Actions (`.github/workflows/ci-cd.yml`) tizimni ko'tarib, testlarni o'tkazadi. Hammasi o'tsa, `infra/deploy.sh` serverda shu commit ni chiqaradi. Test yiqilsa, serverga tegilmaydi. Boshqa branch larda faqat test ishlaydi.
+
+- `.env` va baza volume lariga tegilmaydi. Har deploy oldidan baza nusxasi `/root/ironex-db-backups` ga yoziladi.
+- Kodni serverda qo'lda o'zgartirmang: deploy to'xtab qoladi.
+- GitHub dagi `DEPLOY_SSH_KEY` secret serverda faqat `infra/deploy.sh` ni ishga tushira oladi.
+
 ## Hozircha yo'q
 
 Bu lokal ishlab chiqish muhiti, internetga shu holatda chiqarilmaydi. Keyingi bosqichlarda qo'shiladi:
