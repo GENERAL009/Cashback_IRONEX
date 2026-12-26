@@ -41,6 +41,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/applications/{status_token}/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Application Media
+         * @description Ishlardan rasm (5 MB gacha) yoki video (50 MB gacha), har faylga bitta so'rov.
+         *
+         *     Bitta arizaga 5 ta fayl saqlanadi, ortiqchasi xatosiz tashlab yuboriladi.
+         */
+        post: operations["modules_applications_api_add_application_media"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/applications/{status_token}": {
         parameters: {
             query?: never;
@@ -1926,6 +1948,33 @@ export interface components {
              * @default []
              */
             specialties?: string[];
+            /** Age */
+            age?: number | null;
+            /** Team Size */
+            team_size?: number | null;
+            /** Monthly Objects */
+            monthly_objects?: number | null;
+            /**
+             * Work Areas
+             * @default
+             */
+            work_areas?: string;
+            /**
+             * Price Per M2
+             * @description So'm
+             */
+            price_per_m2?: number | null;
+            /**
+             * Warranty
+             * @default
+             */
+            warranty?: string;
+            /**
+             * Reference Phones
+             * @description Oxirgi buyurtmachilar, ularning roziligi bilan
+             * @default []
+             */
+            reference_phones?: string[];
             /** Consent */
             consent: boolean;
             channel: components["schemas"]["Channel"];
@@ -3248,12 +3297,47 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Age */
+            age: number | null;
+            /** Team Size */
+            team_size: number | null;
+            /** Monthly Objects */
+            monthly_objects: number | null;
+            /** Work Areas */
+            work_areas: string;
+            /** Price Per M2 */
+            price_per_m2: number | null;
+            /** Warranty */
+            warranty: string;
+            /** Reference Phones */
+            reference_phones: string[];
+            /**
+             * Media
+             * @description Bajargan ishlaridan rasm va videolar
+             */
+            media: components["schemas"]["ApplicationMediaOut"][];
             /**
              * Previous
              * @description Shu raqamdan kelgan oldingi arizalar
              */
             previous: components["schemas"]["ApplicationOut"][];
         };
+        /** ApplicationMediaOut */
+        ApplicationMediaOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Url */
+            url: string;
+            kind: components["schemas"]["Kind"];
+        };
+        /**
+         * Kind
+         * @enum {string}
+         */
+        Kind: "image" | "video" | "model_3d";
         /** ApprovedOut */
         ApprovedOut: {
             /**
@@ -4680,6 +4764,36 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ApplicationCreatedOut"];
                 };
+            };
+        };
+    };
+    modules_applications_api_add_application_media: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                status_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * File
+                     * Format: binary
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -4,10 +4,12 @@ from uuid import UUID
 
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from ninja import Router, Schema
+from ninja import File, Router, Schema, Status, UploadedFile
 from ninja.pagination import paginate
 from pydantic import Field, StringConstraints, field_validator
 
+from modules.catalog.api import MediaOut
+from modules.catalog.models import MediaAsset
 from modules.core.ordering import by_choice, sort
 from modules.core.schemas import Name, OptionalName, Phone
 from modules.identity.permissions import staff_only
@@ -31,6 +33,15 @@ class ApplicationIn(Schema):
     district: OptionalName = ""
     experience_years: int = Field(0, ge=0, le=70)
     specialties: list[Specialty] = Field([], max_length=10)
+    age: int | None = Field(None, ge=16, le=80)
+    team_size: int | None = Field(None, ge=1, le=500)
+    monthly_objects: int | None = Field(None, ge=1, le=100)
+    work_areas: str = Field("", max_length=255)
+    price_per_m2: int | None = Field(None, ge=1, le=100_000_000, description="So'm")
+    warranty: str = Field("", max_length=100)
+    reference_phones: list[Phone] = Field(
+        [], max_length=2, description="Oxirgi buyurtmachilar, ularning roziligi bilan"
+    )
     consent: bool
     channel: Application.Channel
     website: str = Field(
@@ -61,6 +72,16 @@ def create_application(request, data: ApplicationIn):
     """Raqam tizimda bor bo'lsa ham javob shu ko'rinishda qaytadi."""
     fields = data.dict(exclude={"consent", "website"})
     return services.submit(is_spam=bool(data.website), **fields)
+
+
+@public_router.post("/applications/{status_token}/media", response={204: None})
+def add_application_media(request, status_token: str, file: File[UploadedFile]):
+    """Ishlardan rasm (5 MB gacha) yoki video (50 MB gacha), har faylga bitta so'rov.
+
+    Bitta arizaga 5 ta fayl saqlanadi, ortiqchasi xatosiz tashlab yuboriladi.
+    """
+    services.add_media(token=status_token, file=file)
+    return Status(204, None)
 
 
 @public_router.get("/applications/{status_token}", response=ApplicationStatusOut)
@@ -100,8 +121,24 @@ class ApplicationOut(Schema):
         return user.full_name or user.phone if user else None
 
 
+class ApplicationMediaOut(MediaOut):
+    kind: MediaAsset.Kind
+
+
 class ApplicationDetailOut(ApplicationOut):
+    age: int | None
+    team_size: int | None
+    monthly_objects: int | None
+    work_areas: str
+    price_per_m2: int | None
+    warranty: str
+    reference_phones: list[str]
+    media: list[ApplicationMediaOut] = Field(description="Bajargan ishlaridan rasm va videolar")
     previous: list[ApplicationOut] = Field(description="Shu raqamdan kelgan oldingi arizalar")
+
+    @staticmethod
+    def resolve_media(application):
+        return application.media.order_by("created_at", "id")
 
     @staticmethod
     def resolve_previous(application):

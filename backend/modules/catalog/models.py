@@ -6,6 +6,7 @@ from modules.core.models import EditableModel
 class MediaAsset(EditableModel):
     class Kind(models.TextChoices):
         IMAGE = "image"
+        VIDEO = "video"
         MODEL_3D = "model_3d"
 
     class Status(models.TextChoices):

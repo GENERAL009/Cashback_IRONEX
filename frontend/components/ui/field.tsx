@@ -112,6 +112,38 @@ export function Segmented<V extends string | number>({ label, options, value, on
   );
 }
 
+/** Bir nechta variantni tanlash mumkin */
+export function Choices({ label, options, value, onChange, error }: {
+  label: string; options: string[]; value: string[]; onChange: (value: string[]) => void; error?: string;
+}) {
+  const id = useId();
+  return (
+    <fieldset aria-describedby={error ? `${id}-note` : undefined}>
+      <legend className="mb-1.5 text-small font-medium text-muted">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => (
+          <label key={option} className="relative cursor-pointer">
+            <input
+              type="checkbox"
+              checked={value.includes(option)}
+              aria-invalid={error ? true : undefined}
+              onChange={(event) => onChange(event.target.checked ? [...value, option] : value.filter((item) => item !== option))}
+              className="peer sr-only"
+            />
+            <span className={cn(
+              "grid min-h-11 place-items-center rounded-md border bg-surface px-3.5 font-medium text-muted transition-colors hover:text-ink peer-checked:border-gold peer-checked:bg-gold peer-checked:text-on-gold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold",
+              error ? "border-error" : "border-line",
+            )}>
+              {option}
+            </span>
+          </label>
+        ))}
+      </div>
+      {error && <p id={`${id}-note`} className="mt-1.5 text-small text-error">{error}</p>}
+    </fieldset>
+  );
+}
+
 /** Foydalanuvchi faqat 9 ta raqam yozadi, qiymat "+998XXXXXXXXX" ko'rinishida saqlanadi */
 export function PhoneInput({ value, onChange, ...props }: Omit<ComponentProps<"input">, "value" | "onChange"> & FieldProps & {
   value: string; onChange: (value: string) => void;
