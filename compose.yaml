@@ -4,6 +4,8 @@ name: ironex
 x-backend: &backend
   build: ./backend
   image: ironex-backend
+  # Xotira yetmay to'xtasa yoki server qayta yonsa, o'zi ishga tushadi
+  restart: unless-stopped
   volumes:
     - ./backend:/app
   environment:
@@ -32,6 +34,7 @@ x-backend: &backend
 services:
   proxy:
     image: caddy:2-alpine
+    restart: unless-stopped
     ports:
       # Sayt portsiz ochiladi: http://<kompyuter IP si>
       - "${APP_PORT:-80}:80"
@@ -47,6 +50,7 @@ services:
 
   web:
     build: ./frontend
+    restart: unless-stopped
     volumes:
       - ./frontend:/app
       # Konteynerning o'z paketlari: Windows dagi node_modules bilan aralashmasin
@@ -88,6 +92,7 @@ services:
   # Bir marta ishlaydi: migratsiya, boshlang'ich ma'lumot va bo'sh bazaga namuna
   migrate:
     <<: *backend
+    restart: "no"
     command: sh -c "python manage.py migrate --noinput && python manage.py seed && python manage.py seed_demo --auto"
     depends_on:
       db:
@@ -97,6 +102,7 @@ services:
 
   db:
     image: postgres:18-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ironex}
       POSTGRES_USER: ${POSTGRES_USER:-ironex}
@@ -112,6 +118,7 @@ services:
 
   redis:
     image: redis:8-alpine
+    restart: unless-stopped
     # noeviction: xotira to'lganda navbatdagi vazifalar o'chib ketmasin
     command: redis-server --appendonly yes --maxmemory-policy noeviction
     volumes:
