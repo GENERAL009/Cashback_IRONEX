@@ -183,9 +183,9 @@ function drawCuts(sheet: Sheet, { panels }: Model) {
 function drawSlopes(sheet: Sheet, { panels: { roof } }: Model) {
   const edges = [560, 840, sheet.right];
   sheet.heading("Tom qiyaliklari", roof.length + 1);
-  sheet.row(["Qiyalik", "Eni", "Bo'yi", "Yonma-yon list"], edges, { color: MUTED });
-  roof.forEach(({ width, length, columns }, index) =>
-    sheet.row([String(index + 1), `${formatDecimal(width)} m`, `${formatDecimal(length)} m`, formatNumber(columns)], edges));
+  sheet.row(["Qiyalik", "Eni", "Bo'yi", "Listlar soni"], edges, { color: MUTED });
+  roof.forEach(({ width, length, sheets }, index) =>
+    sheet.row([String(index + 1), `${formatDecimal(width)} m`, `${formatDecimal(length)} m`, formatNumber(sheets.length)], edges));
 }
 
 export async function downloadEstimate(project: Project) {

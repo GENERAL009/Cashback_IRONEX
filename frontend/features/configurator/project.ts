@@ -1,6 +1,6 @@
 import { areaOf } from "./calc/polygon";
 import { buildRoof, type Roof } from "./calc/roof";
-import { coverSurface, cutList, type Panel, runningMetres, type Sheet, type SheetSize, type SheetWidth, slopesOf } from "./calc/sheets";
+import { countByArea, coverSurface, cutList, type Panel, runningMetres, type Sheet, type SheetSize, type SheetWidth, slopesOf } from "./calc/sheets";
 import { type CountedTrim, countTrim, runsOf } from "./calc/trims";
 import { claddingOf, fenceLines, fenceSurface, lineLength, type Opening, openingsOf, type Wall, wallsOf } from "./calc/walls";
 import { EXTRAS, type ExtraKey, PROFILES, type ProfileKey, type Ral } from "./catalog";
@@ -80,9 +80,9 @@ export function buildModel(plan: Plan, house: House): Model {
   const shape = { pitch, overhang, shed: plan.shed, mansard: mansard.enabled ? mansard : null };
   const roof = buildRoof(plan.points, plan.gables, shape);
   const drawnRoof = slopesOf(roof.faces).map((slope) => coverSurface(slope, roofSheet));
-  const countedRoof = countsByPlan(house)
-    ? slopesOf(buildRoof(plan.points, plan.gables, { ...shape, overhang: 0 }).faces, true).map((slope) => coverSurface(slope, roofSheet))
-    : drawnRoof;
+  const countedSlopes = countsByPlan(house)
+    ? slopesOf(buildRoof(plan.points, plan.gables, { ...shape, overhang: 0 }).faces, true)
+    : drawnRoof.map(({ surface }) => surface);
   const walls = wallsOf(plan.points, roof);
   const yardFence = fence.enabled ? fenceLines(plan.points).map((line) => coverSurface(fenceSurface(line, fence.height), fenceSheet)) : [];
   const straight = fence.length === null ? null : fenceSurface({ a: [0, 0], b: [fence.length, 0], outward: [0, 1] }, fence.height);
@@ -90,7 +90,7 @@ export function buildModel(plan: Plan, house: House): Model {
     roof, walls, drawnRoof, yardFence,
     openings: openingsOf(walls, wallHeight),
     panels: {
-      roof: countedRoof,
+      roof: countedSlopes.map((slope) => countByArea(slope, roofSheet)),
       walls: cladWalls ? walls.map((wall) => coverSurface(claddingOf(wall, roof, wallHeight), wallSheet)) : [],
       fence: fence.enabled && straight ? [coverSurface(straight, fenceSheet)] : yardFence,
     },

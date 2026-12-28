@@ -15,6 +15,7 @@ export type SheetSize = SheetWidth & { maxLength: number };
 
 /** Bir tekislikdagi yuza. Ko'pburchaklar shu tekislikda, metrda: u eni bo'ylab, v pastdan yuqoriga. */
 export type Surface = { origin: Vector; u: Vector; v: Vector; polygons: Polygon[] };
+/** `polygons`: list yopadigan joy. Yuzadan hisoblanganda (`countByArea`) bo'sh. */
 export type Sheet = { surface: Surface; polygons: Polygon[]; length: number };
 /** Yopilgan yuza: eni bo'yicha nechta list, jami nechta bo'lak */
 export type Panel = { surface: Surface; width: number; length: number; columns: number; sheets: Sheet[] };
@@ -27,6 +28,14 @@ export function sheetCount(width: number, { full, working }: SheetWidth) {
   return Math.max(1, Math.ceil((width - (full - working) - TOLERANCE) / working));
 }
 
+/** Uzunasiga nechta bo'lak ketadi va har birining uzunligi: eng katta uzunlikdan oshsa, listlar ulanadi */
+function splitLength(height: number, maxLength: number) {
+  const pieces = height <= maxLength ? 1 : Math.ceil((height - END_OVERLAP) / (maxLength - END_OVERLAP));
+  const length = Math.ceil((height + END_OVERLAP * (pieces - 1)) / pieces / LENGTH_STEP - 1e-6) * LENGTH_STEP;
+  return { pieces, length: Math.round(length * 100) / 100 };
+}
+
+/** Yuzani listlarga joyma-joy bo'ladi: har list o'z joyidagi uzunlikda. 3D, devor va panjara uchun. */
 export function coverSurface(surface: Surface, size: SheetSize): Panel {
   const { polygons } = surface;
   const [start, end] = rangeOf(polygons.flat(), 0);
@@ -40,14 +49,13 @@ export function coverSurface(surface: Surface, size: SheetSize): Panel {
 
     return joinRanges(strips.map((strip) => rangeOf(strip, 1)), 0.05).flatMap(([low, high]) => {
       const height = high - low;
-      const pieces = height <= size.maxLength ? 1 : Math.ceil((height - END_OVERLAP) / (size.maxLength - END_OVERLAP));
-      const length = Math.ceil((height + END_OVERLAP * (pieces - 1)) / pieces / LENGTH_STEP - 1e-6) * LENGTH_STEP;
+      const { pieces, length } = splitLength(height, size.maxLength);
       return Array.from({ length: pieces }, (_, piece): Sheet => {
         const from = low + (height * piece) / pieces;
         const to = low + (height * (piece + 1)) / pieces;
         return {
           surface,
-          length: Math.round(length * 100) / 100,
+          length,
           polygons: strips.map((strip) => clip(clip(strip, 0, 1, -from), 0, -1, to)).filter((strip) => areaOf(strip) > 0.001),
         };
       });
@@ -55,6 +63,22 @@ export function coverSurface(surface: Surface, size: SheetSize): Panel {
   }).flat().filter(({ polygons: parts }) => parts.length > 0);
 
   return { surface, width: end - start, length: top - bottom, columns, sheets };
+}
+
+/**
+ * Tom hisobi, IRONEX qoidasi: yuza ÷ ishchi eni = pogon metr, uni qiyalik bo'yiga bo'lsak listlar soni chiqadi.
+ * Hamma list qiyalik bo'yida: 15 × 10 m uyning bir qiyaligi 15 × 5 ÷ 1,07 ≈ 70 p. m, ya'ni 5 m dan 14 ta.
+ * Uchburchak va trapetsiya qiyalikda kesilgan qoldiq o'sha qiyalikning boshqa joyiga ishlatiladi.
+ */
+export function countByArea(surface: Surface, size: SheetSize): Panel {
+  const [start, end] = rangeOf(surface.polygons.flat(), 0);
+  const [bottom, top] = rangeOf(surface.polygons.flat(), 1);
+  const height = top - bottom;
+  const area = surface.polygons.reduce((sum, polygon) => sum + areaOf(polygon), 0);
+  const columns = sheetCount(area / height, size);
+  const { pieces, length } = splitLength(height, size.maxLength);
+  const sheets = Array.from({ length: columns * pieces }, (): Sheet => ({ surface, polygons: [], length }));
+  return { surface, width: end - start, length: height, columns, sheets };
 }
 
 /** Bir tekislikdagi, lekin alohida turgan qiyaliklar alohida yopiladi (П shaklidagi uyning ikki qanoti) */
