@@ -1,9 +1,9 @@
 "use client";
 
 import { Canvas, useThree } from "@react-three/fiber";
-import { useEffect, useMemo } from "react";
-import { CanvasTexture, PMREMGenerator, Shape, SRGBColorSpace, Vector2 } from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { useMemo } from "react";
+import { NeutralToneMapping, Shape, Vector2 } from "three";
+import { pipeCount, pipeSpots } from "../calc/pipes";
 import { type Polygon, rangeOf } from "../calc/polygon";
 import { eaveLevel, type Wall } from "../calc/walls";
 import { colorOf } from "../catalog";
@@ -12,11 +12,13 @@ import { shade } from "../shade";
 import { trimAt } from "../trims";
 import { CameraRig, type Shot } from "./camera-rig";
 import { Cornice } from "./cornice-model";
-import { Eaves } from "./eaves-model";
+import { eaveRails, Eaves } from "./eaves-model";
+import { RoofEdges } from "./edge-trims";
+import { Downpipes } from "./gutter-model";
 import { Matte, WOOD } from "./materials";
-import { RoofEdges, RoofFrame, Sheets, Underlay } from "./roof-model";
-import { useDisposable } from "./use-disposable";
-import { WallsModel } from "./walls-model";
+import { RoofFrame, Sheets, Underlay } from "./roof-model";
+import { Lights, Surroundings } from "./surroundings";
+import { CLADDING, WallsModel } from "./walls-model";
 import { Fence, Yard } from "./yard-model";
 
 /** house: butun uy, cornice: karniz yaqindan */
@@ -35,73 +37,6 @@ export type SceneProps = {
 };
 
 const FOV = 34;
-const HORIZON = "#2c2f34";
-
-/** Kechki osmon */
-function sky() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 2;
-  canvas.height = 256;
-  const context = canvas.getContext("2d")!;
-  const gradient = context.createLinearGradient(0, 0, 0, 256);
-  gradient.addColorStop(0, "#0e1117");
-  gradient.addColorStop(0.45, "#1e2329");
-  gradient.addColorStop(0.62, HORIZON);
-  gradient.addColorStop(1, HORIZON);
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, 2, 256);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
-
-/** Osmon va metall yuzalarda yengil aks beradigan yorug'lik */
-function Surroundings({ size }: { size: number }) {
-  const { gl, scene, invalidate } = useThree();
-  const background = useDisposable(sky, []);
-  useEffect(() => {
-    const generator = new PMREMGenerator(gl);
-    const texture = generator.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = texture;
-    scene.environmentIntensity = 0.5;
-    invalidate();
-    return () => {
-      scene.environment = null;
-      texture.dispose();
-      generator.dispose();
-    };
-  }, [gl, scene, invalidate]);
-  return (
-    <>
-      <primitive object={background} attach="background" />
-      <fog attach="fog" args={[HORIZON, size * 3.5, size * 11]} />
-    </>
-  );
-}
-
-function Lights({ size }: { size: number }) {
-  return (
-    <>
-      <hemisphereLight args={["#c3cddd", "#3a3226", 1]} />
-      <directionalLight
-        key={size}
-        position={[size * 0.75, size * 1.15, size * 0.85]}
-        intensity={3}
-        color="#ffe6c2"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-normalBias={0.04}
-        shadow-bias={-0.0004}
-        shadow-camera-left={-size}
-        shadow-camera-right={size}
-        shadow-camera-top={size}
-        shadow-camera-bottom={-size}
-        shadow-camera-far={size * 4}
-      />
-      <directionalLight position={[-size, size * 0.6, -size * 0.6]} intensity={0.7} color="#93a9cc" />
-    </>
-  );
-}
 
 /** Devor ichki tomoni: shift cheti devordan chiqib qolmaydi */
 const WALL_THICKNESS = 0.1;
@@ -116,10 +51,12 @@ function Ceiling({ walls, level }: { walls: Wall[]; level: number }) {
 }
 
 function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps, "plan" | "model" | "settings" | "showFrame" | "laid">) {
-  const { roof, walls, drawnRoof, yardFence } = model;
+  const { roof, walls, openings, panels, drawnRoof, yardFence } = model;
   const { house: { wallHeight, overhang, sheets, fence }, materials, trims } = settings;
   const { hex } = colorOf(materials.roof.ral);
   const surfaces = useMemo(() => drawnRoof.map(({ surface }) => surface), [drawnRoof]);
+  const rails = useMemo(() => eaveRails(roof), [roof]);
+  const spots = useMemo(() => pipeSpots(walls, openings, pipeCount(roof)), [walls, openings, roof]);
   const level = eaveLevel(roof, wallHeight);
   const cornice = trimAt(trims, "cornice");
   const flashing = trimAt(trims, "eave");
@@ -132,10 +69,14 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
       <group position={[0, level, 0]}>
         {(!showFrame || laid !== null) && <Sheets panels={drawnRoof} material={materials.roof} working={sheets.roof.working} isOpen={laid !== null} laid={laid} />}
         {!isOpen && <Underlay surfaces={surfaces} />}
-        {!isOpen && <RoofEdges roof={roof} hex={hex} trims={trims} />}
+        {!isOpen && <RoofEdges roof={roof} profile={materials.roof.profile} hex={hex} trims={trims} />}
         {isOpen && <RoofFrame surfaces={surfaces} />}
-        <Eaves roof={roof} hex={hex} trims={trims} />
+        <Eaves rails={rails} roof={roof} hex={hex} trims={trims} />
       </group>
+      <Downpipes
+        spots={spots} level={level} overhang={overhang} hex={hex} cover={panels.walls.length > 0 ? CLADDING : 0}
+        clear={(cornice ? cornice.height / 100 : 0) + (flashing ? flashing.height / 100 : 0)}
+      />
       {cornice && <Cornice walls={walls} chosen={cornice} overhang={overhang} top={level - 0.03 - (flashing ? flashing.height / 100 : 0)} />}
       <Yard plan={plan} />
       {yardFence.length > 0 && <Fence plan={plan} panels={yardFence} material={materials.fence} working={sheets.fence.working} height={fence.height} />}
@@ -167,7 +108,7 @@ export default function HouseScene({ plan, view, spinning, onTouch, ...house }: 
   const corner = plan.reduce((best, point) => (point[0] + point[1] > best[0] + best[1] ? point : best));
 
   return (
-    <Canvas shadows="percentage" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV }} gl={{ antialias: true }} role="img" aria-label="Uyning 3D modeli tanlangan tom, devor va ranglar bilan">
+    <Canvas shadows="percentage" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV }} gl={{ antialias: true, toneMapping: NeutralToneMapping }} role="img" aria-label="Uyning 3D modeli tanlangan tom, devor va ranglar bilan">
       <Surroundings size={size} />
       <Lights size={size * 1.6} />
       <group position={[-center[0], 0, -center[1]]}><HouseModel plan={plan} {...house} /></group>

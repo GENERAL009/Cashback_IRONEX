@@ -9,7 +9,7 @@ import { formatDecimal, formatNumber } from "@/lib/format";
 import type { CountedTrim } from "../calc/trims";
 import { colorOf } from "../catalog";
 import type { Settings } from "../project";
-import { type ChosenTrim, toggleTrim, type Trim, type TrimPlace, TRIMS } from "../trims";
+import { type ChosenTrim, toggleTrim, type Trim, trimName, type TrimPlace, TRIMS } from "../trims";
 import { TrimPicture } from "./trim-picture";
 
 type Props = {
@@ -67,7 +67,7 @@ function TrimCard({ trim, hex, count, onClick }: { trim: Trim; hex: string; coun
       className={cn("flex size-full flex-col rounded-md border p-2 text-center transition-colors", isChosen ? "border-gold bg-gold/8" : "border-line bg-surface/50 hover:border-line-strong")}
     >
       <span className="block rounded-sm bg-black px-2 py-1"><TrimPicture trim={trim} hex={hex} /></span>
-      <span className="mt-2 font-medium leading-snug">{trim.name}</span>
+      <span className="mt-2 font-medium leading-snug">{trimName(trim)}</span>
       <span className={cn("mt-auto flex items-center justify-center gap-1.5 pb-1 pt-2 text-small font-semibold", isChosen ? "text-gold-light" : "text-muted")}>
         <Icon className="size-4" aria-hidden />{isChosen ? `Qo'shildi: ${formatNumber(count)} dona` : "Qo'shish"}
       </span>
@@ -79,10 +79,10 @@ function TrimCard({ trim, hex, count, onClick }: { trim: Trim; hex: string; coun
 const WITH_HEIGHT: TrimPlace[] = ["eave", "cornice"];
 
 function TrimFields({ item: { trim, chosen, count, metres }, onChange }: { item: CountedTrim; onChange: (changes: Partial<ChosenTrim>) => void }) {
-  const { name, place } = trim;
+  const { place } = trim;
   return (
     <fieldset className="rounded-md border border-line bg-surface/40 p-3.5">
-      <legend className="px-1.5 font-semibold">{name}</legend>
+      <legend className="px-1.5 font-semibold">{trimName(chosen)}</legend>
       <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <NumberInput label="Donasi narxi, so'm" value={chosen.price} onChange={(price) => onChange({ price: price ?? 0 })} />
         <DecimalInput label="Detal uzunligi, m" min={0.3} max={12} value={chosen.length} onChange={(length) => onChange({ length })} />

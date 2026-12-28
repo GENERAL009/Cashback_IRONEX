@@ -8,11 +8,12 @@ import { shade } from "../shade";
 import { type ChosenTrim, trimAt } from "../trims";
 import { type Beam, Beams } from "./instances";
 import { type Rail, railGeometry } from "./geometry";
+import { Gutter } from "./gutter-model";
 import { Metal } from "./materials";
 import { useDisposable } from "./use-disposable";
 
 /** Karniz chiziqlari tashqi yo'nalishi bilan. Burchakda ikki tomon tutashadi. */
-function railsOf(roof: Roof): Rail[] {
+export function eaveRails(roof: Roof): Rail[] {
   const runs = runsOf(roof.edges, "eave").map(({ a, b, length }) => {
     const [x, y] = [-(b[2] - a[2]) / length, (b[0] - a[0]) / length];
     const sign = roof.covers((a[0] + b[0]) / 2 + x * 0.05, (a[2] + b[2]) / 2 + y * 0.05) ? -1 : 1;
@@ -25,30 +26,21 @@ function railsOf(roof: Roof): Rail[] {
 
 /** Tom chetidan pastga tushgan tasma */
 const strip = (thickness: number, top: number, bottom: number): Polygon => [[0, top], [thickness, top], [thickness, bottom], [0, bottom]];
-const FASCIA = { top: 0.02, bottom: -0.13 };
-const GUTTER: Polygon = Array.from({ length: 13 }, (_, index) => {
-  const angle = Math.PI * (1 + index / 12);
-  return [0.1 + 0.07 * Math.cos(angle), 0.07 * Math.sin(angle) - 0.04];
-});
+const FASCIA = { top: 0.02, bottom: -0.15 };
 
-/** Karniz tasmasi va tarnov */
-export function Eaves({ roof, hex, trims }: { roof: Roof; hex: string; trims: ChosenTrim[] }) {
-  const rails = useMemo(() => railsOf(roof), [roof]);
+/** Karniz taxtasi, uning plankasi va tarnov */
+export function Eaves({ rails, roof, hex, trims }: { rails: Rail[]; roof: Roof; hex: string; trims: ChosenTrim[] }) {
   const flashing = trimAt(trims, "eave");
   const height = flashing ? Math.max(0.03, flashing.height / 100) : 0;
   const hasGuard = trimAt(trims, "snow") !== undefined;
 
-  const fascia = useDisposable(
-    () => railGeometry(rails, height > 0 ? strip(0.045, 0.03, FASCIA.bottom - height) : strip(0.025, FASCIA.top, FASCIA.bottom), { caps: true }),
-    [rails, height],
-  );
-  const gutter = useDisposable(() => railGeometry(rails, GUTTER, { smooth: true }), [rails]);
+  const fascia = useDisposable(() => railGeometry(rails, strip(0.012, FASCIA.top, FASCIA.bottom - height), { caps: true }), [rails, height]);
   const guards = useMemo(() => (hasGuard ? rails.flatMap((rail) => snowGuard(rail, roof)) : []), [hasGuard, rails, roof]);
   return (
     <>
-      <mesh geometry={fascia} castShadow receiveShadow><Metal color={shade(hex, height > 0 ? 0.14 : 0)} /></mesh>
-      <mesh geometry={gutter} castShadow receiveShadow><Metal color={shade(hex, -0.1)} /></mesh>
-      <Beams beams={guards} width={0.05} round><Metal color={shade(hex, 0.14)} /></Beams>
+      <mesh geometry={fascia} castShadow receiveShadow><Metal color={shade(hex, height > 0 ? 0.06 : -0.08)} /></mesh>
+      <Gutter rails={rails} hex={hex} />
+      <Beams beams={guards} width={0.05} round><Metal color={shade(hex, 0.06)} /></Beams>
     </>
   );
 }

@@ -5,6 +5,7 @@ import type { SheetWidth } from "./calc/sheets";
 import { PROFILES } from "./catalog";
 import { type Plan, slopeCount } from "./plan/plan";
 import { countsByPlan, cutsOf, type Estimate, type EstimateRow, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
+import { trimName } from "./trims";
 
 /** Backend cheklovi: izoh 1000 belgidan oshmaydi */
 const NOTE_LIMIT = 1000;
@@ -43,7 +44,7 @@ export function describeLead(plan: Plan, model: Model, settings: Settings, { tri
     describeRoof(plan, model, settings),
     ...parts,
     ...(countsByPlan(settings.house) ? [PLAN_NOTE] : []),
-    ...(needed.length ? [`Detallar: ${needed.map(({ trim, count }) => `${trim.name} ${count} dona`).join(", ")}`] : []),
+    ...(needed.length ? [`Detallar: ${needed.map(({ chosen, count }) => `${trimName(chosen)} ${count} dona`).join(", ")}`] : []),
     `Taxminan ${formatNumber(total)} so'm`,
   ];
   const text = `${lines.join(". ")}.`.replace(NBSP, " ");

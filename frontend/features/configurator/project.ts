@@ -1,11 +1,12 @@
 import { areaOf } from "./calc/polygon";
+import { eavesLength, pipeCount } from "./calc/pipes";
 import { buildRoof, type Roof } from "./calc/roof";
 import { countByArea, coverSurface, cutList, type Panel, runningMetres, type Sheet, type SheetSize, type SheetWidth, slopesOf } from "./calc/sheets";
-import { type CountedTrim, countTrim, runsOf } from "./calc/trims";
+import { type CountedTrim, countTrim } from "./calc/trims";
 import { claddingOf, fenceLines, fenceSurface, lineLength, type Opening, openingsOf, type Wall, wallsOf } from "./calc/walls";
-import { EXTRAS, type ExtraKey, PROFILES, type ProfileKey, type Ral } from "./catalog";
+import { EXTRAS, type ExtraKey, PIECE, PROFILES, type ProfileKey, type Ral } from "./catalog";
 import type { Plan } from "./plan/plan";
-import type { ChosenTrim } from "./trims";
+import { type ChosenTrim, trimName } from "./trims";
 
 export type PartKey = "roof" | "walls" | "fence";
 export const PARTS: Record<PartKey, string> = { roof: "Tom", walls: "Devor", fence: "Panjara" };
@@ -117,11 +118,10 @@ export function estimate(model: Model, settings: Settings): Estimate {
   const { materials, extras, byTotalLength } = settings;
   const trims = settings.trims.map((chosen) => countTrim(chosen, { edges: roof.edges, byTotalLength }));
 
-  const eaves = runsOf(roof.edges, "eave").reduce((sum, { length }) => sum + length, 0);
   const covered = Object.values(panels).flat().flatMap(({ surface }) => surface.polygons).reduce((sum, polygon) => sum + areaOf(polygon), 0);
   const quantities: Record<ExtraKey, number> = {
-    gutter: Math.ceil(eaves / 3 - 1e-6),
-    pipe: Math.max(2, Math.ceil(eaves / 10)) * Math.ceil(settings.house.wallHeight / 3 - 1e-6),
+    gutter: Math.ceil(eavesLength(roof) / PIECE - 1e-6),
+    pipe: pipeCount(roof) * Math.ceil(settings.house.wallHeight / PIECE - 1e-6),
     // 1 m² ga 7 ta
     screw: Math.ceil(covered * 7),
   };
@@ -135,7 +135,7 @@ export function estimate(model: Model, settings: Settings): Estimate {
     })),
     ...(Object.keys(EXTRAS) as ExtraKey[]).map((key) => row({ key, name: EXTRAS[key].name, quantity: quantities[key], unit: "dona", price: extras[key] })),
     // Rejada joyi bo'lmagan detal (to'rtburchak uyda endova) smetada turmaydi
-    ...trims.filter(({ count }) => count > 0).map(({ trim, chosen, count }) => row({ key: trim.id, name: trim.name, quantity: count, unit: "dona", price: chosen.price })),
+    ...trims.filter(({ count }) => count > 0).map(({ trim, chosen, count }) => row({ key: trim.id, name: trimName(chosen), quantity: count, unit: "dona", price: chosen.price })),
   ];
   return {
     rows, trims,

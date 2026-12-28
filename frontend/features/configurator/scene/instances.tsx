@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
-import { type InstancedMesh, Matrix4, Vector3 } from "three";
+import { type BufferGeometry, CylinderGeometry, type InstancedMesh, Matrix4, Vector3 } from "three";
 import type { Vector } from "../calc/roof";
 
 /** Bir xil shakldagi ko'p narsa bitta chaqiruvda chiziladi */
@@ -40,6 +40,9 @@ function beamMatrix({ a, b, up = [0, 1, 0] }: Beam, width: number, height: numbe
     .setPosition((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
 }
 
+/** Yotiq silindr. Bir marta buriladi: JSX ichida burilsa, har qayta chizishda yana buriladi. */
+const ROUND: BufferGeometry = new CylinderGeometry(0.5, 0.5, 1, 20).rotateZ(Math.PI / 2);
+
 /** Bir xil kesimli brus yoki trubalar */
 export function Beams({ beams, width, height = width, round, children }: {
   beams: Beam[]; width: number; height?: number; round?: boolean; children: ReactNode;
@@ -47,7 +50,7 @@ export function Beams({ beams, width, height = width, round, children }: {
   const matrices = useMemo(() => beams.map((beam) => beamMatrix(beam, width, height)), [beams, width, height]);
   return (
     <Instances matrices={matrices}>
-      {round ? <cylinderGeometry args={[0.5, 0.5, 1, 14]} onUpdate={(geometry) => geometry.rotateZ(Math.PI / 2)} /> : <boxGeometry />}
+      {round ? <primitive object={ROUND} attach="geometry" /> : <boxGeometry />}
       {children}
     </Instances>
   );
