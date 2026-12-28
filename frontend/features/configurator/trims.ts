@@ -22,8 +22,6 @@ export type Trim = {
   height: number;
   /** Devordan chiqishi, sm. Berilmasa, tom karnizi bo'yicha. */
   depth?: number;
-  /** Tom rangidagi tunukadan bukilgan karniz, qolganlari och rangda */
-  isMetal?: boolean;
 };
 
 const RIGHT = Math.PI / 2;
@@ -93,22 +91,22 @@ export const TRIMS: Trim[] = [
   strip("joint", "top", "Shtrobasiz tutashuv", [[20, 18], [20, 60], [30, 66], [88, 66]]),
   strip("joint-cut", "top", "Shtrobali tutashuv", [[10, 18], [22, 18], [22, 62], [32, 66], [88, 66], [94, 72]]),
   strip("snow", "snow", "Qor to'sig'i", [[12, 74], [24, 72], [50, 20], [76, 72], [88, 74]]),
-  cornice("cornice-classic", "Klassik karniz", [[1, 0], [1, 0.12], ...wave([0.96, 0.14], [0.64, 0.44]), [0.58, 0.45], [0.58, 0.55], ...bulge([0.56, 0.56], [0.24, 0.8]), ...roll(0.2, 0.82, 0.95, 0.09), [0.16, 0.95], [0.1, 1], [0, 1]]),
-  cornice("cornice-round", "Yumaloq karniz", [[1, 0], [1, 0.1], [0.94, 0.1], ...bulge([0.94, 0.14], [0.2, 0.86]), [0.14, 0.86], ...roll(0.12, 0.88, 1, 0.08), [0, 1]]),
-  cornice("cornice-cove", "Botiq karniz", [[1, 0], [1, 0.14], ...roll(0.92, 0.14, 0.3, 0.09), [0.86, 0.3], ...cove([0.84, 0.32], [0.18, 0.86]), ...roll(0.16, 0.86, 1, 0.08), [0, 1]]),
-  cornice("cornice-wave", "To'lqinsimon karniz", [[1, 0], [1, 0.1], ...wave([0.95, 0.12], [0.12, 0.9]), [0.12, 1], [0, 1]]),
-  cornice("cornice-double", "Qo'sh valikli karniz", [[1, 0], [1, 0.08], [0.78, 0.08], ...roll(0.78, 0.1, 0.46, 0.2), [0.58, 0.48], [0.58, 0.54], ...roll(0.46, 0.56, 0.92, 0.2), [0.2, 0.94], [0.2, 1], [0, 1]], { height: 28 }),
+  cornice("cornice-classic", "Klassik karniz", [[0, 0], [1, 0], [1, 0.12], ...wave([0.96, 0.14], [0.64, 0.44]), [0.58, 0.45], [0.58, 0.55], ...bulge([0.56, 0.56], [0.24, 0.8]), ...roll(0.2, 0.82, 0.95, 0.09), [0.16, 0.95], [0.1, 1], [0, 1]]),
+  cornice("cornice-round", "Yumaloq karniz", [[0, 0], [1, 0], [1, 0.1], [0.94, 0.1], ...bulge([0.94, 0.14], [0.2, 0.86]), [0.14, 0.86], ...roll(0.12, 0.88, 1, 0.08), [0, 1]]),
+  cornice("cornice-cove", "Botiq karniz", [[0, 0], [1, 0], [1, 0.14], ...roll(0.92, 0.14, 0.3, 0.09), [0.86, 0.3], ...cove([0.84, 0.32], [0.18, 0.86]), ...roll(0.16, 0.86, 1, 0.08), [0, 1]]),
+  cornice("cornice-wave", "To'lqinsimon karniz", [[0, 0], [1, 0], [1, 0.1], ...wave([0.95, 0.12], [0.12, 0.9]), [0.12, 1], [0, 1]]),
+  cornice("cornice-double", "Qo'sh valikli karniz", [[0, 0], [1, 0], [1, 0.08], [0.78, 0.08], ...roll(0.78, 0.1, 0.46, 0.2), [0.58, 0.48], [0.58, 0.54], ...roll(0.46, 0.56, 0.92, 0.2), [0.2, 0.94], [0.2, 1], [0, 1]], { height: 28 }),
   // Nomi va o'lchami taxminiy: zavodnikilar kelgach shu yerda almashtiriladi
   cornice("cornice-ironex-1", "IRONEX karniz 1", traced(750, [
     [0, 260], ...arc([4, 262], [161, 467], 72), [239, 468], ...arc([239, 470], [354, 712], -93), [356, 800], [411, 800], [428, 940], [390, 1000],
-  ]), { height: 25, depth: 11, isMetal: true }),
+  ]), { height: 25, depth: 11 }),
   cornice("cornice-ironex-2", "IRONEX karniz 2", traced(385, [
     [0, 255], [70, 268], [58, 342], ...arc([60, 344], [147, 612], 90), [195, 640], ...arc([195, 642], [269, 905], -88), [245, 1028], [165, 1080],
-  ]), { height: 30, depth: 8, isMetal: true }),
+  ]), { height: 30, depth: 8 }),
   cornice("cornice-ironex-3", "IRONEX karniz 3", traced(520, [
     [0, 170], [80, 172], [80, 275], [160, 277], ...arc([160, 280], [195, 620], -80), [75, 706], ...arc([75, 710], [75, 1146], 105),
     [160, 1181], [165, 1351], [275, 1353], [280, 1526], [130, 1686],
-  ]), { height: 35, depth: 8, isMetal: true }),
+  ]), { height: 35, depth: 8 }),
 ];
 
 /** Hisobga qo'shilgan detal: o'lchamlarini mijoz o'zgartirishi mumkin */

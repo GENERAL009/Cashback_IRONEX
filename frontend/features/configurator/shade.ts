@@ -8,5 +8,8 @@ export function shade(hex: string, amount: number) {
   return `#${channels.join("")}`;
 }
 
-/** Bezakli karnizlar tom rangida emas, doim och rangda */
-export const CORNICE_HEX = "#e4ddcf";
+/** Och rangni yana oqartirib bo'lmaydi: uning hajmi soya bilan ko'rsatiladi */
+export function isLight(hex: string) {
+  const [red, green, blue] = [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+  return red * 0.3 + green * 0.59 + blue * 0.11 > 150;
+}
