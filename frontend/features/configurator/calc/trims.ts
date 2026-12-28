@@ -1,7 +1,6 @@
 import { type ChosenTrim, type Trim, trimOf } from "../trims";
 import { joinRanges } from "./polygon";
 import type { EdgeKind, RoofEdge, Vector } from "./roof";
-import type { Opening, Wall } from "./walls";
 
 export type Run = { a: Vector; b: Vector; length: number };
 
@@ -34,27 +33,17 @@ function barsFor(length: number, bar: number, overlap: number) {
 
 export type TrimContext = {
   edges: RoofEdge[];
-  walls: Wall[];
-  openings: Opening[];
-  windows: { count: number; width: number };
   /** Qoldiqlar keyingi tomonda ishlatiladi: detallar umumiy uzunlikdan sanaladi */
   byTotalLength: boolean;
 };
 
-const DOOR_WIDTH = 1.3;
-
 /** Detal turadigan tomonlar uzunligi, metr */
-function sidesOf(trim: Trim, { edges, walls, openings }: TrimContext) {
+function sidesOf(trim: Trim, { edges }: TrimContext) {
   const lengthsOf = (kind: EdgeKind) => runsOf(edges, kind).map(({ length }) => length);
   switch (trim.place) {
     case "ridge": return [...lengthsOf("ridge"), ...lengthsOf("hip")];
     case "snow":
     case "cornice": return lengthsOf("eave");
-    case "plinth": {
-      const door = openings.find(({ kind }) => kind === "door")?.wall;
-      return walls.map(({ length }, index) => Math.max(0, length - (index === door ? DOOR_WIDTH : 0)));
-    }
-    case "sill": return [];
     default: return lengthsOf(trim.place);
   }
 }
@@ -67,13 +56,6 @@ export function countTrim(chosen: ChosenTrim, context: TrimContext): CountedTrim
   const overlap = Math.min(bar / 2, Math.max(0, chosen.overlap) / 100);
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
-  if (trim.place === "sill" && chosen.metres === null) {
-    const { count, width } = context.windows;
-    // Suv qaytargich derazaning ikki yonidan 5 sm dan chiqib turadi
-    const one = width + 0.1;
-    const perBar = Math.floor(bar / one + 1e-6);
-    return { trim, chosen, count: perBar > 0 ? Math.ceil(count / perBar) : count * barsFor(one, bar, overlap), metres: count * one };
-  }
   const sides = chosen.metres === null ? sidesOf(trim, context) : [chosen.metres];
   const metres = sum(sides);
   const count = context.byTotalLength ? barsFor(metres, bar, overlap) : sum(sides.map((side) => barsFor(side, bar, overlap)));

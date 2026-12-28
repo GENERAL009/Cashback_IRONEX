@@ -1,10 +1,9 @@
 import type { Point, Polygon } from "./calc/polygon";
 
 /** Detal turadigan joy: uzunligi shunga qarab hisoblanadi */
-export type TrimPlace = "eave" | "verge" | "ridge" | "valley" | "top" | "snow" | "cornice" | "sill" | "plinth";
-export type TrimDecor = "teeth" | "brackets" | "beads";
+export type TrimPlace = "eave" | "verge" | "ridge" | "valley" | "top" | "snow" | "cornice";
 /** Bir guruhdan hisobda bitta detal turadi: uyga ikki xil kon'yok qo'yilmaydi */
-type TrimGroup = "eave" | "verge" | "ridge" | "valley" | "top" | "snow" | "cornice" | "sill" | "plinth";
+type TrimGroup = "eave" | "verge" | "ridge" | "valley" | "top" | "snow" | "cornice";
 
 export type Trim = {
   id: string;
@@ -13,7 +12,6 @@ export type Trim = {
   group: TrimGroup;
   /** Kesimi. Karnizda: [devordan chiqishi 0…1, tomdan pastga 0…1]; qolganida rasm uchun nuqtalar. */
   section: Polygon;
-  decor?: TrimDecor;
   /** Bitta detal uchun, so'm. Namuna narxlar. */
   price: number;
   /** Bitta detal uzunligi, metr */
@@ -67,11 +65,6 @@ export const TRIMS: Trim[] = [
   cornice("cornice-cove", "Botiq karniz", 115_000, [[1, 0], [1, 0.14], ...roll(0.92, 0.14, 0.3, 0.09), [0.86, 0.3], ...cove([0.84, 0.32], [0.18, 0.86]), ...roll(0.16, 0.86, 1, 0.08), [0, 1]]),
   cornice("cornice-wave", "To'lqinsimon karniz", 125_000, [[1, 0], [1, 0.1], ...wave([0.95, 0.12], [0.12, 0.9]), [0.12, 1], [0, 1]]),
   cornice("cornice-double", "Qo'sh valikli karniz", 135_000, [[1, 0], [1, 0.08], [0.78, 0.08], ...roll(0.78, 0.1, 0.46, 0.2), [0.58, 0.48], [0.58, 0.54], ...roll(0.46, 0.56, 0.92, 0.2), [0.2, 0.94], [0.2, 1], [0, 1]], { height: 28 }),
-  cornice("cornice-teeth", "Tishli karniz", 160_000, [[1, 0], [1, 0.1], ...bulge([0.95, 0.12], [0.62, 0.38]), [0.55, 0.38], [0.55, 0.46], [0.3, 0.46], [0.3, 0.78], ...bulge([0.34, 0.78], [0.14, 0.94]), [0.1, 1], [0, 1]], { height: 28, decor: "teeth" }),
-  cornice("cornice-brackets", "Kronshteynli karniz", 190_000, [[1, 0], [1, 0.12], ...wave([0.95, 0.14], [0.8, 0.3]), [0.22, 0.32], [0.22, 0.76], ...roll(0.18, 0.78, 0.94, 0.1), [0.12, 1], [0, 1]], { height: 32, decor: "brackets" }),
-  cornice("cornice-beads", "Sharchali karniz", 175_000, [[1, 0], [1, 0.12], ...bulge([0.95, 0.14], [0.55, 0.48]), [0.45, 0.5], [0.3, 0.52], [0.3, 0.74], ...cove([0.28, 0.76], [0.1, 0.96]), [0.1, 1], [0, 1]], { height: 28, decor: "beads" }),
-  strip("sill", "sill", "Deraza suv qaytargichi", 40_000, [[14, 30], [14, 42], [82, 62], [82, 74], [74, 72]], { overlap: 0, height: 5 }),
-  strip("plinth", "plinth", "Sokol suv qaytargichi", 38_000, [[24, 20], [24, 44], [78, 62], [78, 76], [70, 72]], { overlap: 5, height: 7 }),
 ];
 
 /** Hisobga qo'shilgan detal: narx va o'lchamlarini mijoz o'zgartirishi mumkin */

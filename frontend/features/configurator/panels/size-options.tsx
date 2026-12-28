@@ -2,8 +2,7 @@
 
 import { Card } from "@/components/ui/card";
 import { DecimalInput } from "@/components/ui/number-input";
-import { type House, sheetSize } from "../project";
-import { QuickCount } from "./quick-count";
+import type { House } from "../project";
 
 /** List uzunligi va devor o'lchamlari. List eni gofra bilan birga tanlanadi. */
 export function SizeOptions({ house, onChange }: { house: House; onChange: (changes: Partial<House>) => void }) {
@@ -15,7 +14,6 @@ export function SizeOptions({ house, onChange }: { house: House; onChange: (chan
           <DecimalInput label="Devor balandligi, m" min={2} max={8} value={house.wallHeight} onChange={(wallHeight) => onChange({ wallHeight })} />
           <DecimalInput label="Karniz chiqishi, m" min={0} max={1.2} value={house.overhang} onChange={(overhang) => onChange({ overhang })} />
         </div>
-        <QuickCount sheet={sheetSize(house, "roof")} />
       </div>
     </Card>
   );

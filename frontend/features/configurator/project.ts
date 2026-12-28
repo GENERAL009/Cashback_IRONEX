@@ -21,8 +21,6 @@ export type House = {
   sheets: Record<PartKey, SheetWidth>;
   /** Listning eng katta uzunligi */
   maxLength: number;
-  /** plan: tom listining uzunligi uy enidan olinadi (eni / 2), real: qiyalik va karniz ham qo'shiladi */
-  roofLength: "plan" | "real";
   /** Devor ham list bilan yopiladi. Aks holda suvoq. */
   cladWalls: boolean;
   /** `length` null: hovli chegarasi bo'yicha */
@@ -35,8 +33,6 @@ export type Settings = {
   house: House;
   materials: Record<PartKey, Material>;
   trims: ChosenTrim[];
-  /** `count` null: rejadagi derazalar */
-  windows: { count: number | null; width: number };
   /** Qoldiqlar keyingi tomonda ishlatiladi */
   byTotalLength: boolean;
   extras: Record<ExtraKey, number>;
@@ -52,13 +48,11 @@ export const DEFAULT_SETTINGS: Settings = {
     mansard: { enabled: false, height: 2.5, pitch: 65 },
     sheets: { roof: PROFILES.mp20.sheet, walls: PROFILES.mp20.sheet, fence: PROFILES.mp20.sheet },
     maxLength: 6,
-    roofLength: "plan",
     cladWalls: false,
     fence: { enabled: false, length: null, height: 2 },
   },
   materials: { roof: material("RAL 3005"), walls: material("RAL 1014"), fence: material("RAL 7024") },
   trims: [],
-  windows: { count: null, width: 1.35 },
   byTotalLength: false,
   extras: { gutter: EXTRAS.gutter.price, pipe: EXTRAS.pipe.price, screw: EXTRAS.screw.price },
 };
@@ -69,14 +63,14 @@ export type Model = {
   openings: Opening[];
   /** Har bir qismning list bilan yopilgan yuzalari. Hisobga kirmagan qismda bo'sh. */
   panels: Record<PartKey, Panel[]>;
-  /** 3D dagi tom har doim haqiqiy o'lchamda, hisob esa `roofLength` ga qarab yuradi */
+  /** 3D dagi tom har doim haqiqiy o'lchamda, hisob esa oddiy tomda uy enidan olinadi */
   drawnRoof: Panel[];
   /** Panjara hovli chegarasida: o'lcham qo'lda yozilsa ham 3D da shu ko'rinadi */
   yardFence: Panel[];
 };
 
-/** Mansardning pastki qismi deyarli tik: uni uy enidan hisoblab bo'lmaydi */
-export const countsByPlan = ({ roofLength, mansard }: House) => roofLength === "plan" && !mansard.enabled;
+/** Oddiy tomda list uzunligi uy enidan olinadi (eni / 2). Mansardning pastki qismi deyarli tik: uni bunday hisoblab bo'lmaydi. */
+export const countsByPlan = ({ mansard }: House) => !mansard.enabled;
 
 export const sheetSize = ({ sheets, maxLength }: House, part: PartKey): SheetSize => ({ ...sheets[part], maxLength });
 
@@ -106,7 +100,6 @@ export function buildModel(plan: Plan, house: House): Model {
 export const sheetsOf = (panels: Panel[]): Sheet[] => panels.flatMap(({ sheets }) => sheets);
 export const cutsOf = (panels: Panel[]) => cutList(sheetsOf(panels));
 export const autoFenceLength = (plan: Plan) => fenceLines(plan.points).reduce((sum, line) => sum + lineLength(line), 0);
-export const windowsIn = ({ openings }: Model) => openings.filter(({ kind }) => kind === "window").length;
 
 export type EstimateRow = { key: PartKey | ExtraKey | ChosenTrim["id"]; name: string; quantity: number; unit: "p. m" | "dona"; price: number; sum: number };
 
@@ -120,11 +113,9 @@ export type Estimate = {
 };
 
 export function estimate(model: Model, settings: Settings): Estimate {
-  const { roof, walls, openings, panels } = model;
-  const { materials, extras, windows, byTotalLength } = settings;
-  const trims = settings.trims.map((chosen) => countTrim(chosen, {
-    edges: roof.edges, walls, openings, byTotalLength, windows: { count: windows.count ?? windowsIn(model), width: windows.width },
-  }));
+  const { roof, panels } = model;
+  const { materials, extras, byTotalLength } = settings;
+  const trims = settings.trims.map((chosen) => countTrim(chosen, { edges: roof.edges, byTotalLength }));
 
   const eaves = runsOf(roof.edges, "eave").reduce((sum, { length }) => sum + length, 0);
   const covered = Object.values(panels).flat().flatMap(({ surface }) => surface.polygons).reduce((sum, polygon) => sum + areaOf(polygon), 0);

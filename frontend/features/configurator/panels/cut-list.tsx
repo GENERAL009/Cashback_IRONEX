@@ -11,14 +11,6 @@ const CUTS: Column<Cut>[] = [
   { key: "metres", header: "P. m", align: "right", cell: ({ length, count }) => <span className="num">{formatDecimal(length * count)}</span> },
 ];
 
-type Slope = Panel & { number: number };
-const SLOPES: Column<Slope>[] = [
-  { key: "number", header: "Qiyalik", cell: ({ number }) => <span className="num">{number}</span> },
-  { key: "width", header: "Eni", align: "right", cell: ({ width }) => <span className="num">{formatDecimal(width)} m</span> },
-  { key: "length", header: "Bo'yi", align: "right", cell: ({ length }) => <span className="num">{formatDecimal(length)} m</span> },
-  { key: "columns", header: "Yonma-yon list", align: "right", cell: ({ columns }) => <span className="num font-semibold">{formatNumber(columns)}</span> },
-];
-
 /** Kesish ro'yxati: qaysi uzunlikdagi listdan nechta kerak */
 export function CutList({ model: { panels }, sheets }: { model: Model; sheets: Record<PartKey, SheetWidth> }) {
   const parts = PART_KEYS.filter((part) => panels[part].length > 0);
@@ -31,10 +23,6 @@ export function CutList({ model: { panels }, sheets }: { model: Model; sheets: R
           <Summary panels={panels[part]} working={sheets[part].working} />
         </section>
       ))}
-      <section className="border-t border-line">
-        <h3 className="px-3 pt-4 font-semibold sm:px-5">Tom qiyaliklari</h3>
-        <DataTable caption="Tom qiyaliklari" columns={SLOPES} rows={panels.roof.map((panel, index) => ({ ...panel, number: index + 1 }))} rowKey={({ number }) => String(number)} pageSize={12} footer={panels.roof.length > 12} />
-      </section>
     </Card>
   );
 }

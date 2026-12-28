@@ -18,7 +18,7 @@ import { SizeOptions } from "./panels/size-options";
 import { TrimCatalog } from "./panels/trim-catalog";
 import { PlanEditor } from "./plan/plan-editor";
 import { usePlan } from "./plan/use-plan";
-import { autoFenceLength, buildModel, estimate, sheetsOf, windowsIn } from "./project";
+import { autoFenceLength, buildModel, estimate, sheetsOf } from "./project";
 import { RequestModal } from "./request-modal";
 import type { View } from "./scene/house-scene";
 import { HouseViewer } from "./scene/house-viewer";
@@ -71,13 +71,13 @@ export function Configurator() {
             </section>
           </div>
           <div className="space-y-5 lg:col-start-1">
-            <RoofOptions plan={plan} dispatch={dispatch} house={settings.house} slopeLength={Math.max(...model.drawnRoof.map(({ length }) => length))} onChange={changeHouse} />
+            <RoofOptions plan={plan} dispatch={dispatch} house={settings.house} onChange={changeHouse} />
             <MaterialOptions settings={settings} yardLength={autoFenceLength(house)} onHouse={changeHouse} onMaterial={changeMaterial} />
             <SizeOptions house={settings.house} onChange={changeHouse} />
           </div>
         </div>
 
-        <TrimCatalog settings={settings} counted={result.trims} windows={windowsIn(model)} onChange={change} onAdd={(trim) => trim.place === "cornice" && setView("cornice")} />
+        <TrimCatalog settings={settings} counted={result.trims} onChange={change} onAdd={(trim) => trim.place === "cornice" && setView("cornice")} />
         {plan.closed ? (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <CutList model={model} sheets={settings.house.sheets} />
