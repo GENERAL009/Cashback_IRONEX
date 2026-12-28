@@ -44,7 +44,7 @@ Tizim "bu raqam bor" deb aytmaydi, aks holda begona odam kim ro'yxatdan o'tganin
 
 ## 3.3. Invoice: operator tekshiruvi
 
-Hamma arizalar bitta ro'yxatda turadi. Operator arizadagi javob va rasmlarni ko'radi, keyin qo'ng'iroq qilib ism, hudud va ishini so'raydi. **"Raqam tasdiqlandi"** belgisi ikki yo'l bilan qo'yiladi: usta kod bilan kirib ko'rgan bo'lsa o'zi chiqadi, bo'lmasa operator gaplashgach qabul qilayotganda belgilaydi. Belgisiz ham qabul qilsa bo'ladi, lekin bu adminkada va jurnalda ko'rinib turadi.
+Hamma arizalar bitta ro'yxatda turadi. Operator arizadagi javob va rasmlarni ko'radi, keyin qo'ng'iroq qilib ism, hudud va ishini so'raydi. Forma hududni so'ramaydi, viloyatni operator qabul qilayotganda tanlaydi. **"Raqam tasdiqlandi"** belgisi ikki yo'l bilan qo'yiladi: usta kod bilan kirib ko'rgan bo'lsa o'zi chiqadi, bo'lmasa operator gaplashgach qabul qilayotganda belgilaydi. Belgisiz ham qabul qilsa bo'ladi, lekin bu adminkada va jurnalda ko'rinib turadi.
 
 ```mermaid
 stateDiagram-v2

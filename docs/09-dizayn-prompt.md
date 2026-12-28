@@ -80,7 +80,7 @@ Mobile landing page, 390 px wide, tall scroll. Hero: a real photo of a craftsman
 ### B3. Ariza formasi
 
 ```text
-Mobile screen. Title: "Usta arizasi". Fields: "Ism", "Familiya", "Telefon raqam" with prefix +998, "Yoshingiz", "Necha yildan beri tom yopasiz?", "Ish faoliyatingiz qayerda?" (region select), "Qanday tomlar qilgansiz?" (chips), "Bajargan ishlaringizdan rasm yoki video", "Brigadangizda necha kishi bor?", "Bir oyda nechta obyekt ola olasiz?", "Qaysi tuman va viloyatlarda ishlay olasiz?", "1 m² ish haqingiz qancha?", "Qilgan ishingizga kafolat berasizmi, qancha muddatga?", "Oxirgi 2 ta buyurtmachingizning telefon raqami". Checkbox: "Ma'lumotlarimni qayta ishlashga roziman". Primary button: "Ariza yuborish". Small helper text under the button: "Operator sizga qo'ng'iroq qiladi".
+Mobile screen. Title: "Usta arizasi". Fields: "Ism", "Familiya", "Telefon raqam" with prefix +998, "Yoshingiz", "Necha yildan beri tom yopasiz?", "Qanday tomlar qilgansiz?" (chips), "Bajargan ishlaringizdan rasm yoki video yuboring", "Brigadangizda necha kishi bor?", "Bir oyda nechta obyekt ola olasiz?", "Qilgan ishingizga kafolat bera olasizmi?" (Ha / Yo'q), and only after "Ha" two phone fields under "2 ta buyurtmachingizning telefon raqamini qoldiring". Checkbox: "Ma'lumotlarimni qayta ishlashga roziman". Primary button: "Ariza yuborish". Small helper text under the button: "Operator sizga qo'ng'iroq qiladi".
 ```
 
 ### B4. Ariza holati

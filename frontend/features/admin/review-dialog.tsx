@@ -5,7 +5,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { Checkbox, Input, Select } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
 import type { ApplicationDetail, RejectReason } from "@/lib/api/types";
-import { optionsOf, REJECT_REASON } from "@/lib/domain/labels";
+import { optionsOf, REGION_OPTIONS, REJECT_REASON } from "@/lib/domain/labels";
 import { formatPhone } from "@/lib/format";
 import { useForm } from "@/lib/use-form";
 
@@ -59,6 +59,8 @@ function RejectDialog({ application, onClose, onDone }: Props) {
 
 function ApproveDialog({ application, onClose, onDone }: Props) {
   const [confirmed, setConfirmed] = useState(application.phone_confirmed);
+  // Forma hududni so'ramaydi: operator uni qo'ng'iroqda bilib oladi
+  const { values, errors, set, check } = useForm({ region: application.region }, ({ region }) => (region ? {} : { region: "Viloyatni tanlang" }));
   const name = nameOf(application);
   return (
     <ConfirmationDialog
@@ -68,12 +70,14 @@ function ApproveDialog({ application, onClose, onDone }: Props) {
       description={`${name} uchun kabinet ochiladi. U telefon raqamiga keladigan kod bilan kiradi.`}
       confirmLabel="Tasdiqlash"
       success="Usta kabineti ochildi"
+      isValid={check}
       onConfirm={async () => {
         await claimApplication(application);
-        await api.POST("/api/v1/staff/applications/{application_id}/approve", { params: pathOf(application), body: { phone_confirmed: confirmed } });
+        await api.POST("/api/v1/staff/applications/{application_id}/approve", { params: pathOf(application), body: { phone_confirmed: confirmed, region: values.region } });
         onDone();
       }}
     >
+      <Select label="Qaysi viloyatda ishlaydi?" placeholder="Tanlang" options={REGION_OPTIONS} value={values.region} error={errors.region} onChange={(event) => set("region", event.target.value)} />
       <Checkbox
         label={<span className="text-ink">Qo'ng'iroq qildim, <span className="num">{formatPhone(application.phone)}</span> shu ustaning raqami</span>}
         checked={confirmed}

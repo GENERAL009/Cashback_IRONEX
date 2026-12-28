@@ -32,7 +32,7 @@ type Ordering = OrderingOf<"/api/v1/staff/applications">;
 const COLUMNS: Column<Application, Ordering>[] = [
   { key: "name", header: "Usta", ordering: "first_name", cell: (item) => <span className="font-medium">{item.first_name} {item.last_name}</span> },
   { key: "phone", header: "Telefon", from: 590, cell: (item) => <PhoneLink phone={item.phone} /> },
-  { key: "region", header: "Hudud", from: 760, cell: (item) => item.region },
+  { key: "region", header: "Hudud", from: 760, cell: (item) => item.region || "Aniqlanmagan" },
   { key: "check", header: "Tasdiqlash", cell: (item) => <StatusBadge {...phoneCheckOf(item)} /> },
   { key: "time", header: "Vaqt", align: "right", from: 700, ordering: "created_at", cell: (item) => <span className="num">{formatRecent(item.created_at)}</span> },
 ];

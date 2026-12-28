@@ -840,6 +840,8 @@ export interface paths {
         /**
          * Approve Application
          * @description Usta, hamyon va ruletka spini birga yaratiladi.
+         *
+         *     Arizada hudud bo'lmasa, `region` yuborilishi shart, aks holda 409 `region_required`.
          */
         post: operations["modules_applications_api_approve_application"];
         delete?: never;
@@ -1652,8 +1654,11 @@ export interface components {
             last_name: string;
             /** Phone */
             phone: string;
-            /** Region */
-            region: string;
+            /**
+             * Region
+             * @default
+             */
+            region?: string;
             /**
              * District
              * @default
@@ -1675,16 +1680,6 @@ export interface components {
             team_size?: number | null;
             /** Monthly Objects */
             monthly_objects?: number | null;
-            /**
-             * Work Areas
-             * @default
-             */
-            work_areas?: string;
-            /**
-             * Price Per M2
-             * @description So'm
-             */
-            price_per_m2?: number | null;
             /**
              * Warranty
              * @default

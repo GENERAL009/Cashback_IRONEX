@@ -109,23 +109,24 @@ export function RangeInput({ label, text, value, onChange, ...props }: Omit<Comp
 }
 
 /** Bir nechta variantdan bittasi: yonma-yon tugmalar ko'rinishida */
-export function Segmented<V extends string | number>({ label, options, value, onChange }: {
-  label: string; options: { value: V; label: string; disabled?: boolean }[]; value: V | null; onChange: (value: V) => void;
+export function Segmented<V extends string | number>({ label, options, value, onChange, error }: {
+  label: string; options: readonly { value: V; label: string; disabled?: boolean }[]; value: V | null; onChange: (value: V) => void; error?: string;
 }) {
   const name = useId();
   return (
-    <fieldset>
+    <fieldset aria-describedby={error ? `${name}-note` : undefined}>
       <legend className="mb-1.5 text-small font-medium text-muted">{label}</legend>
-      <div className="flex gap-1 rounded-lg border border-line bg-surface p-1">
+      <div className={cn("flex gap-1 rounded-lg border bg-surface p-1", error ? "border-error" : "border-line")}>
         {options.map((option) => (
           <label key={option.value} className="relative flex-1 cursor-pointer has-disabled:cursor-not-allowed">
-            <input type="radio" name={name} checked={value === option.value} disabled={option.disabled} onChange={() => onChange(option.value)} className="peer sr-only" />
+            <input type="radio" name={name} aria-invalid={error ? true : undefined} checked={value === option.value} disabled={option.disabled} onChange={() => onChange(option.value)} className="peer sr-only" />
             <span className="grid min-h-11 place-items-center whitespace-nowrap rounded-md px-2 font-semibold text-muted transition-colors hover:text-ink peer-checked:bg-gold peer-checked:text-on-gold peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold peer-disabled:opacity-40">
               {option.label}
             </span>
           </label>
         ))}
       </div>
+      {error && <p id={`${name}-note`} className="mt-1.5 text-small text-error">{error}</p>}
     </fieldset>
   );
 }

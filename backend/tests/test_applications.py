@@ -209,9 +209,7 @@ ANSWERS = {
     "age": 34,
     "team_size": 4,
     "monthly_objects": 3,
-    "work_areas": "Zangiota, Sirdaryo",
-    "price_per_m2": 45_000,
-    "warranty": "Ha, 2 yil",
+    "warranty": "Ha",
     "reference_phones": ["+998901110011", "+998901110022"],
 }
 JPG = b"\xff\xd8\xff" + b"0" * 20
@@ -235,12 +233,30 @@ def test_operator_sees_work_answers(seeded, operator_api):
     assert ANSWERS.items() <= detail(operator_api).items()
 
 
+def test_old_answers_stay_visible(seeded, operator_api):
+    """Formadan olingan savollarning javobi eski arizalarda ko'rinib turadi."""
+    apply()
+    old = {"work_areas": "Zangiota", "price_per_m2": 45_000, "warranty": "Ha, 2 yil"}
+    Application.objects.update(**old)
+    assert old.items() <= detail(operator_api).items()
+
+
+def test_operator_sets_region_on_approval(seeded, operator_api):
+    form = {key: value for key, value in FORM.items() if key not in ("region", "district")}
+    Api().post("/public/applications", form)
+    path = claim(operator_api)
+    assert operator_api.get(path)["region"] == ""
+    assert operator_api.error("post", f"{path}/approve") == "region_required"
+    assert operator_api.get(path)["status"] == "in_review"
+    result = operator_api.post(f"{path}/approve", {"region": "Samarqand"})
+    assert Usta.objects.get(pk=result["usta_id"]).region == "Samarqand"
+
+
 @pytest.mark.parametrize(
     "answer",
     [
         {"age": 15},
         {"team_size": 0},
-        {"price_per_m2": 0},
         {"reference_phones": ["123"]},
         {"reference_phones": ["+998901110011"] * 3},
     ],

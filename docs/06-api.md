@@ -61,16 +61,13 @@ POST /api/v1/public/applications
   "first_name": "Jasur",
   "last_name": "Karimov",
   "phone": "+998901234567",
-  "region": "Toshkent viloyati",
   "experience_years": 6,
   "specialties": ["Profnastil", "Shifer"],
   "age": 34,
   "team_size": 4,
   "monthly_objects": 3,
-  "work_areas": "Zangiota, Sirdaryo",
-  "price_per_m2": 45000,
-  "warranty": "Ha, 2 yil",
-  "reference_phones": ["+998901110011"],
+  "warranty": "Ha",
+  "reference_phones": ["+998901110011", "+998901110022"],
   "consent": true
 }
 ```
@@ -180,7 +177,7 @@ Kirish xatolari. Vaqt va urinishlar soni `error` ichida keladi:
 | GET | `/staff/applications?status=new&phone_confirmed=false` | O, A |
 | POST | `/staff/applications/{id}/claim` | O, A |
 | POST | `/staff/applications/{id}/no-answer` | O, A |
-| POST | `/staff/applications/{id}/approve` (`phone_confirmed` bilan) | O, A |
+| POST | `/staff/applications/{id}/approve` (`phone_confirmed` bilan; arizada hudud bo'lmasa `region` shart, aks holda 409 `region_required`) | O, A |
 | POST | `/staff/applications/{id}/reject` | O, A |
 | GET | `/staff/ustas`, `/staff/ustas/{id}` | O, A |
 | PATCH | `/staff/ustas/{id}` (profil) | A |

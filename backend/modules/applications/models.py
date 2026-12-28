@@ -30,8 +30,8 @@ class Application(EditableModel):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     phone = models.CharField(max_length=13, validators=[validate_phone])
-    region = models.CharField(max_length=100)
-    # Arizada so'ralmaydi, operator qo'ng'iroqda aniqlashi mumkin
+    # Hudud arizada so'ralmaydi, uni operator qo'ng'iroqda aniqlaydi
+    region = models.CharField(max_length=100, blank=True)
     district = models.CharField(max_length=100, blank=True)
     experience_years = models.PositiveSmallIntegerField(default=0)
     specialties = ArrayField(models.CharField(max_length=32), default=list, blank=True)
@@ -39,6 +39,7 @@ class Application(EditableModel):
     age = models.PositiveSmallIntegerField(null=True, blank=True)
     team_size = models.PositiveSmallIntegerField(null=True, blank=True)
     monthly_objects = models.PositiveSmallIntegerField(null=True, blank=True)
+    # Bu ikki savol formadan olingan, javobi faqat eski arizalarda bor
     work_areas = models.CharField(max_length=255, blank=True)
     price_per_m2 = models.PositiveIntegerField(null=True, blank=True)
     warranty = models.CharField(max_length=100, blank=True)

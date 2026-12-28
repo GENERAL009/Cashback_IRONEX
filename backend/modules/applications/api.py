@@ -35,15 +35,13 @@ class ApplicationIn(Schema):
     first_name: Name
     last_name: Name
     phone: Phone
-    region: Name
+    region: OptionalName = ""
     district: OptionalName = ""
     experience_years: int = Field(0, ge=0, le=70)
     specialties: list[Specialty] = Field([], max_length=10)
     age: int | None = Field(None, ge=16, le=80)
     team_size: int | None = Field(None, ge=1, le=500)
     monthly_objects: int | None = Field(None, ge=1, le=100)
-    work_areas: str = Field("", max_length=255)
-    price_per_m2: int | None = Field(None, ge=1, le=100_000_000, description="So'm")
     warranty: str = Field("", max_length=100)
     reference_phones: list[Phone] = Field(
         [], max_length=2, description="Oxirgi buyurtmachilar, ularning roziligi bilan"
@@ -260,7 +258,10 @@ def application_no_answer(request, application_id: UUID):
 
 @staff_router.post("/applications/{application_id}/approve", response=ApprovedOut)
 def approve_application(request, application_id: UUID, data: ApproveIn | None = None):
-    """Usta, hamyon va ruletka spini birga yaratiladi."""
+    """Usta, hamyon va ruletka spini birga yaratiladi.
+
+    Arizada hudud bo'lmasa, `region` yuborilishi shart, aks holda 409 `region_required`.
+    """
     corrections = data.dict(exclude_unset=True) if data else {}
     usta = services.approve(
         actor=request.auth, application_id=application_id, corrections=corrections

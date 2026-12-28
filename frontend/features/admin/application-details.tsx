@@ -75,7 +75,7 @@ export function ApplicationDetails({ application }: { application: ApplicationDe
     ["Telefon", <PhoneLink key="phone" phone={application.phone} />],
     ["Tasdiqlash", <StatusBadge key="check" {...phoneCheckOf(application)} />],
     application.age !== null && ["Yoshi", application.age],
-    ["Ish faoliyati hududi", [application.region, application.district].filter(Boolean).join(", ")],
+    application.region !== "" && ["Ish faoliyati hududi", [application.region, application.district].filter(Boolean).join(", ")],
     ["Tajriba", `${application.experience_years} yil`],
     application.specialties.length > 0 && ["Qilgan tomlari", application.specialties.join(", ")],
     application.team_size !== null && ["Brigadasi", `${application.team_size} kishi`],

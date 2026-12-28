@@ -188,6 +188,8 @@ def approve(*, actor: User, application_id: UUID, corrections: dict) -> Usta:
         application.phone_confirmed = False  # eski raqam tasdiqlangan edi
     for field, value in corrections.items():
         setattr(application, field, value)
+    if not application.region:
+        raise AppError("region_required", "Usta ishlaydigan viloyatni tanlang")
     application.status = Status.APPROVED
     application.reviewed_at = timezone.now()
     application.assigned_to = actor

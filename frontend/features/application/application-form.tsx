@@ -1,11 +1,11 @@
 "use client";
 
-import { Banknote, CalendarDays, ChevronRight, FileText, Hammer, House, MapPin, Phone, ShieldCheck, UserRound, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronRight, FileText, Hammer, House, Phone, UserRound, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Choices, Input, PhoneInput, Select, Textarea } from "@/components/ui/field";
+import { Checkbox, Choices, Input, PhoneInput, Segmented } from "@/components/ui/field";
 import { FormError } from "@/components/ui/form-message";
 import { Honeypot } from "@/components/ui/honeypot";
 import { MediaPicker } from "@/components/ui/media-picker";
@@ -13,10 +13,9 @@ import { NumberInput } from "@/components/ui/number-input";
 import { useToast } from "@/components/ui/toast";
 import { api, unwrap } from "@/lib/api/client";
 import { uploadApplicationMedia } from "@/lib/api/media";
-import { REGION_OPTIONS } from "@/lib/domain/labels";
 import { useAttempt } from "@/lib/use-attempt";
 import { useForm } from "@/lib/use-form";
-import { EMPTY, OTHER_ROOF, ROOF_TYPES, toBody, validate } from "./answers";
+import { EMPTY, OTHER_ROOF, ROOF_TYPES, toBody, validate, WARRANTY } from "./answers";
 import { saveApplication, useSavedApplication } from "./saved";
 
 // Serverdagi chegaralar bilan bir xil
@@ -71,24 +70,23 @@ export function ApplicationForm() {
         <NumberInput label="Yoshingiz" icon={CalendarDays} maxLength={2} value={values.age} error={errors.age} onChange={(age) => set("age", age)} />
         <PhoneInput label="Telefon raqam" icon={Phone} value={values.phone} error={errors.phone} onChange={(phone) => set("phone", phone)} />
         <Input label="Necha yildan beri tom yopasiz?" icon={Hammer} inputMode="numeric" value={values.experience} error={errors.experience} onChange={(event) => set("experience", event.target.value.replace(/\D/g, "").slice(0, 2))} />
-        <Select label="Ish faoliyatingiz qayerda?" icon={MapPin} placeholder="Viloyatni tanlang" options={REGION_OPTIONS} value={values.region} error={errors.region} onChange={(event) => set("region", event.target.value)} />
         <Choices label="Qanday tomlar qilgansiz?" options={ROOF_TYPES} value={values.roofs} error={errors.roofs} onChange={(roofs) => set("roofs", roofs)} />
         {values.roofs.includes(OTHER_ROOF) && (
           <Input label="Boshqa tom turi" icon={House} maxLength={32} value={values.otherRoof} error={errors.otherRoof} onChange={(event) => set("otherRoof", event.target.value)} />
         )}
-        <MediaPicker label="Bajargan ishlaringizdan rasm yoki video" hint={`Ixtiyoriy. ${MAX_FILES} tagacha fayl, video ${MAX_VIDEO_MB} MB gacha`} files={values.files} onChange={(files) => set("files", files)} max={MAX_FILES} maxVideoMb={MAX_VIDEO_MB} disabled={pending} />
+        <MediaPicker label="Bajargan ishlaringizdan rasm yoki video yuboring" hint={`Ixtiyoriy. ${MAX_FILES} tagacha fayl, video ${MAX_VIDEO_MB} MB gacha`} files={values.files} onChange={(files) => set("files", files)} max={MAX_FILES} maxVideoMb={MAX_VIDEO_MB} disabled={pending} />
         <NumberInput label="Brigadangizda necha kishi bor?" icon={UsersRound} maxLength={3} value={values.teamSize} error={errors.teamSize} onChange={(teamSize) => set("teamSize", teamSize)} />
         <NumberInput label="Bir oyda nechta obyekt ola olasiz?" icon={House} maxLength={3} value={values.monthlyObjects} error={errors.monthlyObjects} onChange={(monthlyObjects) => set("monthlyObjects", monthlyObjects)} />
-        <Textarea label="Qaysi tuman va viloyatlarda ishlay olasiz?" rows={2} maxLength={255} value={values.workAreas} error={errors.workAreas} onChange={(event) => set("workAreas", event.target.value)} />
-        <NumberInput label="1 m² ish haqingiz qancha? (so'm)" icon={Banknote} value={values.price} error={errors.price} onChange={(price) => set("price", price)} />
-        <Input label="Qilgan ishingizga kafolat berasizmi, qancha muddatga?" icon={ShieldCheck} placeholder="Masalan: ha, 2 yil" maxLength={100} value={values.warranty} error={errors.warranty} onChange={(event) => set("warranty", event.target.value)} />
-        <fieldset>
-          <legend className="mb-3 text-small font-medium text-muted">Oxirgi 2 ta buyurtmachingizning telefon raqami (ularning roziligi bilan), ixtiyoriy</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <PhoneInput label="1-buyurtmachi" autoComplete="off" value={values.reference1} error={errors.reference1} onChange={(phone) => set("reference1", phone)} />
-            <PhoneInput label="2-buyurtmachi" autoComplete="off" value={values.reference2} error={errors.reference2} onChange={(phone) => set("reference2", phone)} />
-          </div>
-        </fieldset>
+        <Segmented label="Qilgan ishingizga kafolat bera olasizmi?" options={WARRANTY} value={values.warranty} error={errors.warranty} onChange={(warranty) => set("warranty", warranty)} />
+        {values.warranty === "Ha" && (
+          <fieldset>
+            <legend className="mb-3 text-small font-medium text-muted">2 ta buyurtmachingizning telefon raqamini qoldiring (ularning roziligi bilan)</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <PhoneInput label="1-buyurtmachi" autoComplete="off" value={values.reference1} error={errors.reference1} onChange={(phone) => set("reference1", phone)} />
+              <PhoneInput label="2-buyurtmachi" autoComplete="off" value={values.reference2} error={errors.reference2} onChange={(phone) => set("reference2", phone)} />
+            </div>
+          </fieldset>
+        )}
         <Checkbox label="Ma'lumotlarimni qayta ishlashga roziman" checked={values.consent} error={errors.consent} onChange={(event) => set("consent", event.target.checked)} />
         {failure && <FormError>{failure.text}</FormError>}
         {pending && uploading > 0 && <p role="status" className="text-center text-small text-muted">Fayllar yuklanmoqda: {uploading} / {values.files.length}. Sahifani yopmang</p>}
