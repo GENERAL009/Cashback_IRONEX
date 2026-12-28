@@ -117,7 +117,7 @@ function Ceiling({ walls, level }: { walls: Wall[]; level: number }) {
 
 function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps, "plan" | "model" | "settings" | "showFrame" | "laid">) {
   const { roof, walls, drawnRoof, yardFence } = model;
-  const { house: { wallHeight, overhang, sheet, fence }, materials, trims } = settings;
+  const { house: { wallHeight, overhang, sheets, fence }, materials, trims } = settings;
   const { hex } = colorOf(materials.roof.ral);
   const surfaces = useMemo(() => drawnRoof.map(({ surface }) => surface), [drawnRoof]);
   const level = eaveLevel(roof, wallHeight);
@@ -130,7 +130,7 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
       <WallsModel model={model} settings={settings} />
       <Ceiling walls={walls} level={wallHeight - 0.03} />
       <group position={[0, level, 0]}>
-        {(!showFrame || laid !== null) && <Sheets panels={drawnRoof} material={materials.roof} working={sheet.working} isOpen={laid !== null} laid={laid} />}
+        {(!showFrame || laid !== null) && <Sheets panels={drawnRoof} material={materials.roof} working={sheets.roof.working} isOpen={laid !== null} laid={laid} />}
         {!isOpen && <Underlay surfaces={surfaces} />}
         {!isOpen && <RoofEdges roof={roof} hex={hex} trims={trims} />}
         {isOpen && <RoofFrame surfaces={surfaces} />}
@@ -138,7 +138,7 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
       </group>
       {cornice && <Cornice walls={walls} chosen={cornice} overhang={overhang} top={level - 0.03 - (flashing ? flashing.height / 100 : 0)} />}
       <Yard plan={plan} />
-      {yardFence.length > 0 && <Fence plan={plan} panels={yardFence} material={materials.fence} working={sheet.working} height={fence.height} />}
+      {yardFence.length > 0 && <Fence plan={plan} panels={yardFence} material={materials.fence} working={sheets.fence.working} height={fence.height} />}
     </>
   );
 }

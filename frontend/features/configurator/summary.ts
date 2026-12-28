@@ -1,6 +1,7 @@
 import { formatDecimal, formatNumber } from "@/lib/format";
 import { rangeOf } from "./calc/polygon";
 import { runningMetres } from "./calc/sheets";
+import type { SheetWidth } from "./calc/sheets";
 import { PROFILES } from "./catalog";
 import { type Plan, slopeCount } from "./plan/plan";
 import { countsByPlan, cutsOf, type Estimate, type EstimateRow, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
@@ -12,6 +13,9 @@ const NBSP = /\u00a0/g;
 const amountOf = ({ quantity, unit }: EstimateRow) => `${formatDecimal(quantity, 1)} ${unit}`;
 const cutsText = (model: Model, part: (typeof PART_KEYS)[number]) =>
   cutsOf(model.panels[part]).map(({ length, count }) => `${formatDecimal(length)} m × ${count}`).join(", ");
+
+/** "1,15 / 1,07 m": to'liq va ishchi eni */
+export const widthText = ({ full, working }: SheetWidth) => `${formatDecimal(full, 3)} / ${formatDecimal(working, 3)} m`;
 
 /** Taxminiy hisobda list qisqaroq chiqadi: buyurtma beradigan odam buni bilsin */
 export const PLAN_NOTE = "List uzunligi uy eni bo'yicha, qiyalik va karniz qo'shilmagan";
@@ -32,7 +36,7 @@ export function describeLead(plan: Plan, model: Model, settings: Settings, { tri
   const parts = PART_KEYS.filter((part) => model.panels[part].length > 0).map((part) => {
     const { profile, ral } = settings.materials[part];
     const sheets = sheetsOf(model.panels[part]);
-    return `${PARTS[part]}: ${PROFILES[profile].name}, ${ral}, ${sheets.length} ta list, ${formatDecimal(runningMetres(sheets), 1)} p. m (${cutsText(model, part)})`;
+    return `${PARTS[part]}: ${PROFILES[profile].name}, eni ${widthText(settings.house.sheets[part])}, ${ral}, ${sheets.length} ta list, ${formatDecimal(runningMetres(sheets), 1)} p. m (${cutsText(model, part)})`;
   });
   const needed = trims.filter(({ count }) => count > 0);
   const lines = [
@@ -49,11 +53,10 @@ export function describeLead(plan: Plan, model: Model, settings: Settings, { tri
 /** "Buyurtmani nusxalash": birovga yuborish uchun matn */
 export function describeOrder(model: Model, { house, materials }: Settings, { rows, total }: Estimate) {
   const cuts = PART_KEYS.filter((part) => model.panels[part].length > 0)
-    .map((part) => `${PARTS[part]} listlari (${materials[part].ral}): ${cutsText(model, part)}`);
+    .map((part) => `${PARTS[part]} listlari (${PROFILES[materials[part].profile].name}, eni ${widthText(house.sheets[part])}, ${materials[part].ral}): ${cutsText(model, part)}`);
   return [
     "IRONEX, tom hisobi",
     ...rows.map((row) => `${row.name}: ${amountOf(row)}, ${formatNumber(row.sum)} so'm`),
-    `Listning ishchi eni: ${formatDecimal(house.sheet.working)} m`,
     ...cuts,
     ...(countsByPlan(house) ? [PLAN_NOTE] : []),
     `Jami, taxminan: ${formatNumber(total)} so'm`,

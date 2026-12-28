@@ -28,7 +28,7 @@ const BASE: Polygon = [[0, PLINTH], [0.06, PLINTH], [0.06, 0]];
 
 export function WallsModel({ model, settings }: { model: Model; settings: Settings }) {
   const { roof, walls, openings, panels } = model;
-  const { house: { wallHeight, sheet }, materials, trims } = settings;
+  const { house: { wallHeight, sheets }, materials, trims } = settings;
   const plaster = useDisposable(() => flatGeometry(walls.map((wall) => wallSurface(wall, roof, wallHeight, 0))), [walls, roof, wallHeight]);
   const base = useDisposable(() => railGeometry(wallRails(walls, 0), BASE), [walls]);
   const isClad = panels.walls.length > 0;
@@ -37,7 +37,7 @@ export function WallsModel({ model, settings }: { model: Model; settings: Settin
     <>
       <mesh geometry={plaster} castShadow receiveShadow><Matte color={isClad ? shade(colorOf(materials.walls.ral).hex, -0.4) : PLASTER} /></mesh>
       <mesh geometry={base} castShadow receiveShadow><Matte color={STONE} /></mesh>
-      {isClad && <Sheets panels={panels.walls} material={materials.walls} working={sheet.working} />}
+      {isClad && <Sheets panels={panels.walls} material={materials.walls} working={sheets.walls.working} />}
       <Openings walls={walls} openings={openings} width={settings.windows.width} depth={isClad ? 0.06 : 0} />
       <DripEdges walls={walls} openings={openings} width={settings.windows.width} hex={colorOf(materials.roof.ral).hex} sill={trimAt(trims, "sill")?.height} plinth={trimAt(trims, "plinth")?.height} />
     </>

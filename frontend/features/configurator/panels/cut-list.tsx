@@ -2,8 +2,8 @@ import { Card } from "@/components/ui/card";
 import { type Column, DataTable } from "@/components/ui/data-table";
 import { formatDecimal, formatNumber } from "@/lib/format";
 import { areaOf } from "../calc/polygon";
-import { type Cut, type Panel, runningMetres } from "../calc/sheets";
-import { cutsOf, type Model, PART_KEYS, PARTS, sheetsOf } from "../project";
+import { type Cut, type Panel, runningMetres, type SheetWidth } from "../calc/sheets";
+import { cutsOf, type Model, type PartKey, PART_KEYS, PARTS, sheetsOf } from "../project";
 
 const CUTS: Column<Cut>[] = [
   { key: "length", header: "List uzunligi", cell: ({ length }) => <span className="num">{formatDecimal(length)} m</span> },
@@ -20,7 +20,7 @@ const SLOPES: Column<Slope>[] = [
 ];
 
 /** Kesish ro'yxati: qaysi uzunlikdagi listdan nechta kerak */
-export function CutList({ model: { panels }, working }: { model: Model; working: number }) {
+export function CutList({ model: { panels }, sheets }: { model: Model; sheets: Record<PartKey, SheetWidth> }) {
   const parts = PART_KEYS.filter((part) => panels[part].length > 0);
   return (
     <Card title="Profnastil ro'yxati" flush>
@@ -28,7 +28,7 @@ export function CutList({ model: { panels }, working }: { model: Model; working:
         <section key={part} className="border-b border-line pb-3 last:border-0">
           {parts.length > 1 && <h3 className="px-3 pt-4 font-semibold sm:px-5">{PARTS[part]}</h3>}
           <DataTable caption={`${PARTS[part]}: listlar`} columns={CUTS} rows={cutsOf(panels[part])} rowKey={({ length }) => String(length)} pageSize={12} footer={cutsOf(panels[part]).length > 12} />
-          <Summary panels={panels[part]} working={working} />
+          <Summary panels={panels[part]} working={sheets[part].working} />
         </section>
       ))}
       <section className="border-t border-line">

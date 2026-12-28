@@ -10,7 +10,8 @@ const LENGTH_STEP = 0.05;
 /** O'lchov xatosi: 1 sm uchun yangi list olinmaydi */
 const TOLERANCE = 0.01;
 
-export type SheetSize = { full: number; working: number; maxLength: number };
+export type SheetWidth = { full: number; working: number };
+export type SheetSize = SheetWidth & { maxLength: number };
 
 /** Bir tekislikdagi yuza. Ko'pburchaklar shu tekislikda, metrda: u eni bo'ylab, v pastdan yuqoriga. */
 export type Surface = { origin: Vector; u: Vector; v: Vector; polygons: Polygon[] };
@@ -22,7 +23,7 @@ export type Panel = { surface: Surface; width: number; length: number; columns: 
  * Enini yopadigan listlar soni. Har list ishchi enini yopadi. Oxirgisining ustiga hech narsa minmaydi,
  * shuning uchun u to'liq enini yopadi: 15 m uchun 13 × 1,07 + 1,15 = 15,06 m, ya'ni 14 ta.
  */
-export function sheetCount(width: number, { full, working }: Pick<SheetSize, "full" | "working">) {
+export function sheetCount(width: number, { full, working }: SheetWidth) {
   return Math.max(1, Math.ceil((width - (full - working) - TOLERANCE) / working));
 }
 

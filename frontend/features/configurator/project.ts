@@ -1,6 +1,6 @@
 import { areaOf } from "./calc/polygon";
 import { buildRoof, type Roof } from "./calc/roof";
-import { coverSurface, cutList, type Panel, runningMetres, SHEET, type Sheet, type SheetSize, slopesOf } from "./calc/sheets";
+import { coverSurface, cutList, type Panel, runningMetres, type Sheet, type SheetSize, type SheetWidth, slopesOf } from "./calc/sheets";
 import { type CountedTrim, countTrim, runsOf } from "./calc/trims";
 import { claddingOf, fenceLines, fenceSurface, lineLength, type Opening, openingsOf, type Wall, wallsOf } from "./calc/walls";
 import { EXTRAS, type ExtraKey, PROFILES, type ProfileKey, type Ral } from "./catalog";
@@ -17,7 +17,10 @@ export type House = {
   overhang: number;
   wallHeight: number;
   mansard: { enabled: boolean; height: number; pitch: number };
-  sheet: SheetSize;
+  /** List eni har qismda o'z gofrasiga qarab */
+  sheets: Record<PartKey, SheetWidth>;
+  /** Listning eng katta uzunligi */
+  maxLength: number;
   /** plan: tom listining uzunligi uy enidan olinadi (eni / 2), real: qiyalik va karniz ham qo'shiladi */
   roofLength: "plan" | "real";
   /** Devor ham list bilan yopiladi. Aks holda suvoq. */
@@ -39,7 +42,7 @@ export type Settings = {
   extras: Record<ExtraKey, number>;
 };
 
-const material = (ral: Ral): Material => ({ ral, profile: "trapetsiya", price: PROFILES.trapetsiya.price });
+const material = (ral: Ral): Material => ({ ral, profile: "mp20", price: PROFILES.mp20.price });
 
 export const DEFAULT_SETTINGS: Settings = {
   house: {
@@ -47,7 +50,8 @@ export const DEFAULT_SETTINGS: Settings = {
     overhang: 0.4,
     wallHeight: 3,
     mansard: { enabled: false, height: 2.5, pitch: 65 },
-    sheet: { ...SHEET, maxLength: 6 },
+    sheets: { roof: PROFILES.mp20.sheet, walls: PROFILES.mp20.sheet, fence: PROFILES.mp20.sheet },
+    maxLength: 6,
     roofLength: "plan",
     cladWalls: false,
     fence: { enabled: false, length: null, height: 2 },
@@ -74,24 +78,27 @@ export type Model = {
 /** Mansardning pastki qismi deyarli tik: uni uy enidan hisoblab bo'lmaydi */
 export const countsByPlan = ({ roofLength, mansard }: House) => roofLength === "plan" && !mansard.enabled;
 
+export const sheetSize = ({ sheets, maxLength }: House, part: PartKey): SheetSize => ({ ...sheets[part], maxLength });
+
 export function buildModel(plan: Plan, house: House): Model {
-  const { pitch, overhang, wallHeight, mansard, sheet, cladWalls, fence } = house;
+  const { pitch, overhang, wallHeight, mansard, cladWalls, fence } = house;
+  const [roofSheet, wallSheet, fenceSheet] = [sheetSize(house, "roof"), sheetSize(house, "walls"), sheetSize(house, "fence")];
   const shape = { pitch, overhang, shed: plan.shed, mansard: mansard.enabled ? mansard : null };
   const roof = buildRoof(plan.points, plan.gables, shape);
-  const drawnRoof = slopesOf(roof.faces).map((slope) => coverSurface(slope, sheet));
+  const drawnRoof = slopesOf(roof.faces).map((slope) => coverSurface(slope, roofSheet));
   const countedRoof = countsByPlan(house)
-    ? slopesOf(buildRoof(plan.points, plan.gables, { ...shape, overhang: 0 }).faces, true).map((slope) => coverSurface(slope, sheet))
+    ? slopesOf(buildRoof(plan.points, plan.gables, { ...shape, overhang: 0 }).faces, true).map((slope) => coverSurface(slope, roofSheet))
     : drawnRoof;
   const walls = wallsOf(plan.points, roof);
-  const yardFence = fence.enabled ? fenceLines(plan.points).map((line) => coverSurface(fenceSurface(line, fence.height), sheet)) : [];
+  const yardFence = fence.enabled ? fenceLines(plan.points).map((line) => coverSurface(fenceSurface(line, fence.height), fenceSheet)) : [];
   const straight = fence.length === null ? null : fenceSurface({ a: [0, 0], b: [fence.length, 0], outward: [0, 1] }, fence.height);
   return {
     roof, walls, drawnRoof, yardFence,
     openings: openingsOf(walls, wallHeight),
     panels: {
       roof: countedRoof,
-      walls: cladWalls ? walls.map((wall) => coverSurface(claddingOf(wall, roof, wallHeight), sheet)) : [],
-      fence: fence.enabled && straight ? [coverSurface(straight, sheet)] : yardFence,
+      walls: cladWalls ? walls.map((wall) => coverSurface(claddingOf(wall, roof, wallHeight), wallSheet)) : [],
+      fence: fence.enabled && straight ? [coverSurface(straight, fenceSheet)] : yardFence,
     },
   };
 }

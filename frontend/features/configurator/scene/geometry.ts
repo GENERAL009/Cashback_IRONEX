@@ -2,7 +2,7 @@ import { BufferGeometry, Float32BufferAttribute, ShapeUtils, Vector2, Vector3 } 
 import { clip, type Point, type Polygon, rangeOf, sliceAt } from "../calc/polygon";
 import type { Vector } from "../calc/roof";
 import type { Panel, Surface } from "../calc/sheets";
-import type { ProfileKey } from "../catalog";
+import { PROFILES, type ProfileKey } from "../catalog";
 
 type Vertex = { position: Vector3; normal: Vector3 };
 
@@ -51,7 +51,7 @@ function frameOf({ origin, u, v }: Surface) {
 }
 
 type Shape = {
-  /** Bitta listdagi to'lqinlar. Uzoqdan ko'rinishi uchun haqiqiysidan yirikroq. */
+  /** Bitta listdagi to'lqinlar */
   waves: number;
   depth: number;
   /** Bitta to'lqin kesimi: [eni bo'yicha ulush, balandlik ulushi]. Ulanish to'lqin ustiga tushadi. */
@@ -62,18 +62,22 @@ type Shape = {
 };
 
 const WAVE: Polygon = Array.from({ length: 9 }, (_, index) => [index / 8, (1 + Math.cos((Math.PI * index) / 4)) / 2]);
-const SHAPES: Record<ProfileKey, Shape> = {
-  trapetsiya: { waves: 5, depth: 0.05, section: [[0, 1], [0.16, 1], [0.26, 0], [0.74, 0], [0.84, 1], [1, 1]] },
-  tolqin: { waves: 6, depth: 0.045, section: WAVE, smooth: true },
-  cherepitsa: { waves: 5, depth: 0.045, section: WAVE, smooth: true, row: 0.36 },
-};
+const TRAPEZOID: Polygon = [[0, 1], [0.16, 1], [0.26, 0], [0.74, 0], [0.84, 1], [1, 1]];
+const TILE: Shape = { waves: PROFILES.cherepitsa.waves, depth: 0.045, section: WAVE, smooth: true, row: 0.36 };
+
+/** Past gofra uzoqdan ko'rinishi uchun haqiqiysidan sal balandroq, balandi esa ulanish chiziqlarini yopmaydigan qilib chiziladi */
+function shapeOf(profile: ProfileKey): Shape {
+  if (profile === "cherepitsa") return TILE;
+  const { waves, height } = PROFILES[profile];
+  return { waves, depth: Math.min(0.05, 0.015 + height / 1000), section: TRAPEZOID };
+}
 const ROW_LIFT = 0.04;
 
 /** Angardek katta tomda to'lqinlar baribir ko'rinmaydi: shuncha nuqtadan oshsa, list soddaroq chiziladi va sahifa qotmaydi */
 const POINT_LIMIT = 600_000;
 
 function shapeFor(profile: ProfileKey, panels: Panel[]): Shape {
-  const full = SHAPES[profile];
+  const full = shapeOf(profile);
   const zigzag: Shape = { ...full, smooth: false, section: [[0, 1], [0.5, 0], [1, 1]] };
   const flat: Shape = { waves: 1, depth: full.depth, section: [[0, 1], [1, 1]] };
   // Har bo'lakda ikkita to'rtburchak bor: yuzasi va old qirrasi

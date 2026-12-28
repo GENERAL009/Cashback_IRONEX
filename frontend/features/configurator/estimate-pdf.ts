@@ -7,7 +7,7 @@ import { runningMetres } from "./calc/sheets";
 import { colorOf, PROFILES } from "./catalog";
 import type { Plan } from "./plan/plan";
 import { countsByPlan, cutsOf, type Estimate, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
-import { describeRoof } from "./summary";
+import { describeRoof, widthText } from "./summary";
 
 type Project = { plan: Plan; model: Model; settings: Settings; estimate: Estimate };
 
@@ -138,12 +138,13 @@ function drawFacts(sheet: Sheet, { model, settings: { house, materials } }: Proj
     ["Tom balandligi", `${formatDecimal(roof.height)} m`],
     ["Devor balandligi", `${formatDecimal(house.wallHeight)} m`],
     ["Karniz chiqishi", `${formatDecimal(house.overhang)} m`],
-    ["Listning ishchi eni", `${formatDecimal(house.sheet.working)} m`],
-    ["Listning to'liq eni", `${formatDecimal(house.sheet.full)} m`],
     ["List uzunligi hisobi", countsByPlan(house) ? "uy eni bo'yicha" : "qiyalik bilan"],
-    ...PART_KEYS.filter((part) => panels[part].length > 0).map((part): [string, string] => {
+    ...PART_KEYS.filter((part) => panels[part].length > 0).flatMap((part): [string, string][] => {
       const { profile, ral } = materials[part];
-      return [PARTS[part], `${PROFILES[profile].name}, ${colorOf(ral).ral}`];
+      return [
+        [PARTS[part], `${PROFILES[profile].name}, ${colorOf(ral).ral}`],
+        [`${PARTS[part]} listi, to'liq / ishchi eni`, widthText(house.sheets[part])],
+      ];
     }),
   ];
   const left = PAGE.margin + PLAN + 40;
@@ -153,7 +154,7 @@ function drawFacts(sheet: Sheet, { model, settings: { house, materials } }: Proj
     sheet.text(value, sheet.right, { size: 22, weight: 600, align: "right" });
     sheet.skip(50);
   }
-  sheet.skip(PLAN - 40 - facts.length * 50);
+  sheet.skip(Math.max(0, PLAN - 40 - facts.length * 50));
 }
 
 function drawEstimate(sheet: Sheet, { rows, total }: Estimate) {

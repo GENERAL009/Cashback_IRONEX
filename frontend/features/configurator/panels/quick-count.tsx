@@ -34,7 +34,7 @@ export function QuickCount({ sheet }: { sheet: SheetSize }) {
         </p>
         <p>Butun tom (2 qiyalik): <strong>{formatNumber(sheets.length * 2)} ta list</strong>, {formatDecimal(runningMetres(sheets) * 2, 1)} p. m</p>
         <p className="text-small text-muted">
-          Bitta qiyalik hisobi: {formatDecimal(length)} × ({formatDecimal(width)} ÷ 2) ÷ {formatDecimal(sheet.working)} ≈ {formatNumber(Math.round((length * half) / sheet.working))} p. m. Listlar soni butun songa yaxlitlanadi.
+          Bitta qiyalik hisobi: {formatDecimal(length)} × ({formatDecimal(width)} ÷ 2) ÷ {formatDecimal(sheet.working, 3)} ≈ {formatNumber(Math.round((length * half) / sheet.working))} p. m. Listlar soni butun songa yaxlitlanadi.
         </p>
       </div>
     </div>
