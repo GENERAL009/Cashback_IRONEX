@@ -18,7 +18,7 @@ export const COLORS = [
 export type Ral = (typeof COLORS)[number]["ral"];
 export const colorOf = (ral: Ral) => COLORS.find((color) => color.ral === ral)!;
 
-export type ProfileKey = "s8" | "s10" | "ns17" | "mp20" | "ns35" | "n57" | "n75" | "cherepitsa";
+export type ProfileKey = "ns17" | "ns22" | "ns35" | "n57" | "cherepitsa";
 
 export type Profile = {
   name: string; product: string; price: number; parts: PartKey[];
@@ -35,17 +35,14 @@ const profnastil = (name: string, height: number, waves: number, sheet: SheetWid
 
 /**
  * Narx 1 pogon metr uchun, so'm. Namuna qiymatlar: haqiqiysi kelgach, shu yerda almashtiriladi.
- * MP-20 va cherepitsa eni IRONEX niki, qolgan gofralarniki odatdagi zavod o'lchamlari (GOST 24045 qatori).
- * Past gofra (C-8, C-10) tomga qo'yilmaydi, balandi (H-57 dan) devor va panjaraga olinmaydi.
+ * Ishchi enlar IRONEX niki. HC-22, HC-35 va H-57 ning to'liq eni taxminiy: zavod o'lchami kelgach almashtiriladi.
+ * Baland gofra (H-57) devor va panjaraga olinmaydi.
  */
 export const PROFILES: Record<ProfileKey, Profile> = {
-  s8: profnastil("C-8", 8, 10, { full: 1.2, working: 1.15 }, ["walls", "fence"]),
-  s10: profnastil("C-10", 10, 11, { full: 1.15, working: 1.1 }, ["walls", "fence"]),
-  ns17: profnastil("HC-17", 17, 8, { full: 1.15, working: 1.1 }, ["roof", "walls", "fence"]),
-  mp20: profnastil("MP-20", 20, 8, SHEET, ["roof", "walls", "fence"]),
+  ns17: profnastil("HC-17", 17, 8, SHEET, ["roof", "walls", "fence"]),
+  ns22: profnastil("HC-22", 22, 7, { full: 1.03, working: 0.98 }, ["roof", "walls", "fence"]),
   ns35: profnastil("HC-35", 35, 5, { full: 1.06, working: 1 }, ["roof", "walls", "fence"]),
-  n57: profnastil("H-57", 57, 4, { full: 0.801, working: 0.75 }, ["roof"]),
-  n75: profnastil("H-75", 75, 4, { full: 0.8, working: 0.75 }, ["roof"]),
+  n57: profnastil("H-57", 57, 5, { full: 0.96, working: 0.9 }, ["roof"]),
   cherepitsa: { name: "Metall cherepitsa", product: "Metall cherepitsa", price: 80_000, parts: ["roof"], sheet: SHEET, height: 25, waves: 5 },
 };
 

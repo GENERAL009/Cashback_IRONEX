@@ -38,7 +38,7 @@ export type Settings = {
   extras: Record<ExtraKey, number>;
 };
 
-const material = (ral: Ral): Material => ({ ral, profile: "mp20", price: PROFILES.mp20.price });
+const material = (ral: Ral): Material => ({ ral, profile: "ns17", price: PROFILES.ns17.price });
 
 export const DEFAULT_SETTINGS: Settings = {
   house: {
@@ -46,7 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
     overhang: 0.4,
     wallHeight: 3,
     mansard: { enabled: false, height: 2.5, pitch: 65 },
-    sheets: { roof: PROFILES.mp20.sheet, walls: PROFILES.mp20.sheet, fence: PROFILES.mp20.sheet },
+    sheets: { roof: PROFILES.ns17.sheet, walls: PROFILES.ns17.sheet, fence: PROFILES.ns17.sheet },
     maxLength: 6,
     cladWalls: false,
     fence: { enabled: false, length: null, height: 2 },
