@@ -41,6 +41,17 @@ def test_lead_keeps_parts_list(operator_api):
     assert operator_api.get("/staff/leads")["items"][0]["note"] == note
 
 
+def test_order_from_lead_keeps_house_note(operator_api, make_order):
+    """3D dan yaratilgan zakaz: uy va listlar kesimi izohda to'liq qoladi, so'rovga ulanadi."""
+    Api().post("/public/leads", LEAD)
+    lead = operator_api.get("/staff/leads")["items"][0]
+    order = make_order(client_phone=LEAD["client_phone"], done=False)
+    note = "Uy 13 × 13 m\n" + "a" * 3900
+    path = f"/staff/orders/{order['id']}"
+    assert operator_api.patch(path, {"note": note})["note"] == note
+    assert operator_api.get(path)["lead_id"] == lead["id"]
+
+
 def test_public_lead_limits(seeded):
     error = Api().error
     assert error("post", "/public/leads", LEAD | {"note": "a" * 4001}, status=422)

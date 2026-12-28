@@ -96,6 +96,12 @@ function OrderView({ order }: { order: OrderDetail }) {
         ]}
       />
       <Items order={order} />
+      {order.note && (
+        <section>
+          <h3 className="mb-1 font-semibold">Izoh</h3>
+          <p className="whitespace-pre-line text-muted">{order.note}</p>
+        </section>
+      )}
       <OrderPayments order={order} />
       <Returns returns={order.returns} />
     </div>

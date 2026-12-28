@@ -5,8 +5,8 @@ import { PROFILES } from "./catalog";
 import { DEFAULT_SETTINGS, type House, type Material, type PartKey, type Settings } from "./project";
 
 /** Rejadan tashqari hamma tanlov va uni o'zgartirish yo'llari */
-export function useSettings() {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+export function useSettings(initial = DEFAULT_SETTINGS) {
+  const [settings, setSettings] = useState(initial);
   const actions = useMemo(() => {
     return {
       change: (changes: Partial<Settings>) => setSettings((now) => ({ ...now, ...changes })),

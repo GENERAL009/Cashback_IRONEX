@@ -1,9 +1,9 @@
 "use client";
 
 import { keepPreviousData } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { House, Plus } from "lucide-react";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CompactSelect } from "@/components/ui/compact-select";
 import { type Column, ServerTable } from "@/components/ui/data-table";
@@ -63,7 +63,7 @@ export function Orders({ initialTab }: { initialTab: Tab }) {
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader title="Zakazlar" actions={<Button onClick={() => setCreating(true)}><Plus className="size-4.5" aria-hidden />Yangi zakaz</Button>} />
+      <PageHeader title="Zakazlar" actions={<><Button variant="secondary" onClick={() => setCreating(true)}><Plus className="size-4.5" aria-hidden />Oddiy zakaz</Button><ButtonLink href="/admin/zakazlar/3d"><House className="size-4.5" aria-hidden />3D zakaz</ButtonLink></>} />
       <Tabs label="Zakazlar bo'limi" value={tab} onChange={setTab} tabs={[{ key: "orders", label: "Zakazlar" }, { key: "returns", label: "Qaytarishlar" }]}>
         {tab === "orders" ? <OrderList /> : <Returns />}
       </Tabs>

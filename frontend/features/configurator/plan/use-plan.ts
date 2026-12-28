@@ -100,6 +100,6 @@ function reduce(state: PlanState, action: PlanAction): PlanState {
   }
 }
 
-export const usePlan = () => useReducer(reduce, planOf("l"), (plan): PlanState => (
+export const usePlan = (initial = planOf("l")) => useReducer(reduce, initial, (plan): PlanState => (
   { plan, house: plan, past: [], selected: null, error: null, frame: frameOf(plan) }
 ));

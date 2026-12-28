@@ -446,14 +446,14 @@ class OrderIn(Schema):
     client_name: FullName | None = None
     document_ref: DocumentRef
     service_amount: int = Field(0, ge=0, le=10**12, description="Yetkazish va o'rnatish")
-    note: str = Field("", max_length=1000)
+    note: str = Field("", max_length=4000)
     items: list[OrderItemIn] = Field(min_length=1, max_length=100)
 
 
 class OrderPatch(Schema):
     document_ref: DocumentRef = None
     service_amount: int = Field(None, ge=0, le=10**12)
-    note: str = Field(None, max_length=1000)
+    note: str = Field(None, max_length=4000)
     items: list[OrderItemIn] = Field(None, min_length=1, max_length=100)
 
 

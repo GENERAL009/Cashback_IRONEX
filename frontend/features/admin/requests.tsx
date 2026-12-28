@@ -2,8 +2,9 @@
 
 import { keepPreviousData } from "@tanstack/react-query";
 import { Inbox } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, DetailList } from "@/components/ui/card";
 import { CompactSelect } from "@/components/ui/compact-select";
 import { type Column, ServerTable } from "@/components/ui/data-table";
@@ -13,22 +14,17 @@ import { PhoneLink } from "@/components/ui/phone-link";
 import { SearchBar } from "@/components/ui/search-bar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
-import { api } from "@/lib/api/client";
+import { readDesign } from "@/features/configurator/design";
 import { $api } from "@/lib/api/query";
 import type { Lead, LeadStatus, OrderingOf } from "@/lib/api/types";
 import { LEAD_STATUS, optionsOf } from "@/lib/domain/labels";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { useAction } from "@/lib/use-action";
 import { useList } from "@/lib/use-list";
+import { LeadActions } from "./lead-actions";
+import { linesOf } from "./lead-note";
 import { OrderFormModal } from "./order-form";
 
 type Ordering = OrderingOf<"/api/v1/staff/leads">;
-
-/** Konfigurator izohida har qator bitta narsa: uy, mahsulotlar soni, listlar. Eski so'rovlarda gaplar va mahsulot nomi bor. */
-function linesOf({ note, category_name }: Lead) {
-  const lines = [category_name, ...(note.includes("\n") ? note.split("\n") : note.replace(/\.$/, "").split(/\.\s+(?=[A-Z])/))].filter(Boolean);
-  return lines.length ? lines : ["Izoh yo'q"];
-}
 
 const COLUMNS: Column<Lead, Ordering>[] = [
   { key: "name", header: "Mijoz", ordering: "client_name", cell: (lead) => <span className="font-medium">{lead.client_name}</span> },
@@ -40,33 +36,12 @@ const COLUMNS: Column<Lead, Ordering>[] = [
 
 const CHECK_EVERY_MS = 60_000;
 
-/** Zakaz ochilguncha holatni operator belgilaydi, keyin uni zakazning o'zi o'zgartiradi */
-const MANUAL = ["contacted", "lost"] as const;
+const editorOf = ({ id }: Lead) => `/admin/zakazlar/3d?sorov=${id}`;
 
-function RequestActions({ lead, onOrder }: { lead: Lead; onOrder: () => void }) {
-  const { run, pending } = useAction();
-  const open = lead.status !== "ordered" && lead.status !== "completed";
-  const params = { path: { lead_id: lead.id } };
-  return (
-    <>
-      {open && MANUAL.filter((status) => status !== lead.status).toReversed().map((status) => (
-        <Button
-          key={status}
-          variant={status === "lost" ? "danger" : "secondary"}
-          disabled={pending}
-          onClick={() => run(() => api.PATCH("/api/v1/staff/leads/{lead_id}", { params, body: { status } }), `Holat: ${LEAD_STATUS[status].text}`)}
-        >
-          {LEAD_STATUS[status].text}
-        </Button>
-      ))}
-      <Button onClick={onOrder}>Zakaz yaratish</Button>
-    </>
-  );
-}
-
+/** Uyi 3D da ochilmaydigan eski so'rovlar: matnning o'zi */
 function RequestModal({ lead, onOrder, onClose }: { lead: Lead; onOrder: () => void; onClose: () => void }) {
   return (
-    <Modal open onClose={onClose} title={lead.client_name} footer={<RequestActions lead={lead} onOrder={onOrder} />}>
+    <Modal open onClose={onClose} title={lead.client_name} footer={<><LeadActions lead={lead} /><Button variant="secondary" onClick={onOrder}>Oddiy zakaz</Button><ButtonLink href={editorOf(lead)}>3D zakaz</ButtonLink></>}>
       <DetailList
         items={[
           ["Holat", <StatusBadge key="status" {...LEAD_STATUS[lead.status]} />],
@@ -81,8 +56,9 @@ function RequestModal({ lead, onOrder, onClose }: { lead: Lead; onOrder: () => v
   );
 }
 
-/** Saytdagi 3D konfiguratordan "Hisoblash uchun ariza yuborish" bilan kelgan so'rovlar */
+/** Saytdagi 3D konfiguratordan "Hisoblash uchun ariza yuborish" bilan kelgan so'rovlar. Bosilsa, mijozning uyi 3D da ochiladi. */
 export function Requests() {
+  const router = useRouter();
   const [status, setStatus] = useState<LeadStatus | "">("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [ordering, setOrdering] = useState(false);
@@ -109,7 +85,7 @@ export function Requests() {
           list={state}
           columns={COLUMNS}
           rowKey={(lead) => lead.id}
-          onSelect={(lead) => setOpenId(lead.id)}
+          onSelect={(lead) => (readDesign(lead.context) ? router.push(editorOf(lead)) : setOpenId(lead.id))}
           emptyIcon={Inbox}
           emptyTitle="So'rov yo'q"
           emptyText="Konfiguratorda kimdir ariza yuborsa, shu yerda ko'rinadi."

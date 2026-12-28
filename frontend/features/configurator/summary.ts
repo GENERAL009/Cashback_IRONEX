@@ -31,22 +31,34 @@ export function describeRoof(plan: Plan, { roof }: Model, { house: { pitch, mans
   return `Uy ${width} × ${depth} m, tom ${kind}, ${pitch}°, ${formatDecimal(roof.area, 1)} m²`;
 }
 
-/** Operator hisob-kitob qiladigan ro'yxat: har qatorda bitta narsa. Listlar kesimi uzun bo'lishi mumkin, shuning uchun oxirida. */
-export function describeLead(plan: Plan, model: Model, settings: Settings, { rows }: Estimate) {
+/** Backendga boradigan izoh: har qatorda bitta narsa */
+function toNote(lines: string[]) {
+  const text = lines.join("\n").replace(NBSP, " ");
+  return text.length <= NOTE_LIMIT ? text : `${text.slice(0, NOTE_LIMIT - 1)}…`;
+}
+
+function linesOf(plan: Plan, model: Model, settings: Settings) {
   const parts = PART_KEYS.filter((part) => model.panels[part].length > 0).map((part) => {
     const { profile, ral } = settings.materials[part];
     const sheets = sheetsOf(model.panels[part]);
     return `${PARTS[part]}: ${PROFILES[profile].name}, eni ${widthText(settings.house.sheets[part])}, ${ral}, ${sheets.length} ta list, ${formatDecimal(runningMetres(sheets), 1)} p. m (${cutsText(model, part)})`;
   });
-  const lines = [
-    describeRoof(plan, model, settings),
-    `Devor balandligi ${formatDecimal(settings.house.wallHeight)} m, karniz chiqishi ${formatDecimal(settings.house.overhang)} m`,
-    ...rows.map((row) => `${row.name}: ${amountOf(row)}`),
-    ...parts,
-    ...(countsByPlan(settings.house) ? [PLAN_NOTE] : []),
-  ];
-  const text = lines.join("\n").replace(NBSP, " ");
-  return text.length <= NOTE_LIMIT ? text : `${text.slice(0, NOTE_LIMIT - 1)}…`;
+  return {
+    house: [describeRoof(plan, model, settings), `Devor balandligi ${formatDecimal(settings.house.wallHeight)} m, karniz chiqishi ${formatDecimal(settings.house.overhang)} m`],
+    sheets: [...parts, ...(countsByPlan(settings.house) ? [PLAN_NOTE] : [])],
+  };
+}
+
+/** Operator hisob-kitob qiladigan ro'yxat. Listlar kesimi uzun bo'lishi mumkin, shuning uchun oxirida. */
+export function describeLead(plan: Plan, model: Model, settings: Settings, { rows }: Estimate) {
+  const { house, sheets } = linesOf(plan, model, settings);
+  return toNote([...house, ...rows.map((row) => `${row.name}: ${amountOf(row)}`), ...sheets]);
+}
+
+/** Zakaz izohi: uy, rang va listlar kesimi. Mahsulotlar zakazning o'z qatorlarida turadi. */
+export function describeHouse(plan: Plan, model: Model, settings: Settings) {
+  const { house, sheets } = linesOf(plan, model, settings);
+  return toNote([...house, ...sheets]);
 }
 
 /** "Ro'yxatni nusxalash": birovga yuborish uchun matn */
