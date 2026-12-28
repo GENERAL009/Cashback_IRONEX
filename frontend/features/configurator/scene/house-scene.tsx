@@ -17,6 +17,7 @@ import { RoofEdges } from "./edge-trims";
 import { Downpipes } from "./gutter-model";
 import { Matte, WOOD } from "./materials";
 import { RoofFrame, Sheets, Underlay } from "./roof-model";
+import { SnowGuard } from "./snow-guard";
 import { Lights, Surroundings } from "./surroundings";
 import { CLADDING, WallsModel } from "./walls-model";
 import { Fence, Yard } from "./yard-model";
@@ -70,8 +71,9 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
         {(!showFrame || laid !== null) && <Sheets panels={drawnRoof} material={materials.roof} working={sheets.roof.working} isOpen={laid !== null} laid={laid} />}
         {!isOpen && <Underlay surfaces={surfaces} />}
         {!isOpen && <RoofEdges roof={roof} profile={materials.roof.profile} hex={hex} trims={trims} />}
+        {!isOpen && trimAt(trims, "snow") && <SnowGuard rails={rails} roof={roof} profile={materials.roof.profile} hex={hex} />}
         {isOpen && <RoofFrame surfaces={surfaces} />}
-        <Eaves rails={rails} roof={roof} hex={hex} trims={trims} />
+        <Eaves rails={rails} hex={hex} trims={trims} />
       </group>
       <Downpipes
         spots={spots} level={level} overhang={overhang} hex={hex} cover={panels.walls.length > 0 ? CLADDING : 0}
