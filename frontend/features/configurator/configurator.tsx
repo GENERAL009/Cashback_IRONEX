@@ -77,7 +77,7 @@ export function Configurator() {
           </div>
         </div>
 
-        <TrimCatalog settings={settings} counted={result.trims} onChange={change} onAdd={(trim) => trim.place === "cornice" && setView("cornice")} />
+        <TrimCatalog settings={settings} counted={result.trims} onChange={change} onAdd={(trim) => (trim.place === "cornice" || trim.place === "gutter") && setView("cornice")} />
         {plan.closed ? (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <CutList model={model} sheets={settings.house.sheets} />

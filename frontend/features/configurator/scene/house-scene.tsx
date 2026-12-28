@@ -79,7 +79,7 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
         spots={spots} level={level} overhang={overhang} hex={hex} cover={panels.walls.length > 0 ? CLADDING : 0}
         clear={(cornice ? cornice.height / 100 : 0) + (flashing ? flashing.height / 100 : 0)}
       />
-      {cornice && <Cornice walls={walls} chosen={cornice} overhang={overhang} top={level - 0.03 - (flashing ? flashing.height / 100 : 0)} />}
+      {cornice && <Cornice walls={walls} chosen={cornice} overhang={overhang} hex={hex} top={level - 0.03 - (flashing ? flashing.height / 100 : 0)} />}
       <Yard plan={plan} />
       {yardFence.length > 0 && <Fence plan={plan} panels={yardFence} material={materials.fence} working={sheets.fence.working} height={fence.height} />}
     </>

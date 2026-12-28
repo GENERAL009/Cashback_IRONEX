@@ -17,26 +17,33 @@ import { useDisposable } from "./use-disposable";
  * Tarnov kesimi, metr: [karnizdan tashqariga, yuqoriga]. IRONEX tarnovining rasmlaridan olingan: orqasi tekis,
  * tagi yassi, oldi ikki pog'onali, labi ichkariga qayrilgan. O'lchamlar taxminiy, haqiqiysi kelgach shu yerda almashtiriladi.
  */
-const GUTTER: Polygon = [
+export const GUTTER: Polygon = [
   [0.016, -0.035], [0.016, -0.14], [0.13, -0.14], [0.14, -0.126], [0.14, -0.072], [0.158, -0.062], [0.158, 0.002], [0.147, 0.016],
 ];
 /** Tarnov tagidagi quvur og'zi */
 const OUTLET = { out: 0.078, up: -0.14 };
 
-/** Kesimni tashqariga `by` metr kengaytiradi: ulagich tarnov ustidan o'raladi */
-const around = (section: Polygon, by: number): Polygon => section.slice(1).map(([out, up], index, rest) =>
-  [out + (index === 0 ? -by * 0.5 : by), up - (index < 2 ? by : index === rest.length - 1 ? -by : 0)]);
-const CONNECTOR = around(GUTTER, 0.004);
+/** Kesimni har nuqtada o'ziga tik yo'nalishda tashqariga `by` metr suradi: ulagich tarnov ustidan o'raladi */
+const around = (section: Polygon, by: number): Polygon => section.map(([out, up], index) => {
+  const [before, after] = [section[Math.max(0, index - 1)], section[Math.min(section.length - 1, index + 1)]];
+  const [x, y] = [after[0] - before[0], after[1] - before[1]];
+  const length = Math.hypot(x, y);
+  return [out + (y / length) * by, up - (x / length) * by];
+});
 /** Ikki chetini tortib turadigan ilgak */
-const STRAP: Polygon = [[0.016, -0.036], [0.05, -0.022], [0.147, 0.014], [0.147, 0.018], [0.05, -0.018], [0.016, -0.032]];
+function strapOf(section: Polygon): Polygon {
+  const [[back, low], [front, high]] = [section[0], section.at(-1)!];
+  return [[back, low], [back + 0.034, low + 0.013], [front, high - 0.002], [front, high + 0.002], [back + 0.034, low + 0.017], [back, low + 0.004]];
+}
 
 /** Tarnov: 1 metrlik bo'laklar, ulagichlar, ilgaklar va yopiq uchlar */
-export function Gutter({ rails, hex }: { rails: Rail[]; hex: string }) {
-  const body = useDisposable(() => railGeometry(rails, GUTTER), [rails]);
-  const ends = useDisposable(() => railGeometry(endsOf(rails), GUTTER, { caps: true }), [rails]);
-  const connectors = useDisposable(() => railGeometry(bandsOf(rails, PIECE, 0.045), CONNECTOR), [rails]);
-  const joints = useDisposable(() => jointsGeometry(rails, CONNECTOR, PIECE), [rails]);
-  const straps = useDisposable(() => railGeometry(bandsOf(rails, PIECE, 0.025, PIECE / 2), STRAP), [rails]);
+export function Gutter({ rails, section, hex }: { rails: Rail[]; section: Polygon; hex: string }) {
+  const connector = useMemo(() => around(section, 0.004), [section]);
+  const body = useDisposable(() => railGeometry(rails, section), [rails, section]);
+  const ends = useDisposable(() => railGeometry(endsOf(rails), section, { caps: true }), [rails, section]);
+  const connectors = useDisposable(() => railGeometry(bandsOf(rails, PIECE, 0.045), connector), [rails, connector]);
+  const joints = useDisposable(() => jointsGeometry(rails, connector, PIECE), [rails, connector]);
+  const straps = useDisposable(() => railGeometry(bandsOf(rails, PIECE, 0.025, PIECE / 2), strapOf(section)), [rails, section]);
   return (
     <>
       {/* Tashqarisi bo'yalgan, ichi kulrang grunt */}

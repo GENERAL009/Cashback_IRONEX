@@ -35,7 +35,7 @@ export function TrimCatalog({ settings, counted, onChange, onAdd }: Props) {
 
   return (
     <Card title="Qo'shimcha detallar">
-      <p className="mb-4 text-muted">Detalni hisobga qo'shish uchun rasmini bosing, olib tashlash uchun yana bosing. Narxlar taxminiy.</p>
+      <p className="mb-4 text-muted">Detalni hisobga qo'shish uchun rasmini bosing, olib tashlash uchun yana bosing. Luks tarnov oddiy tarnov o'rniga qo'yiladi. Narxlar taxminiy.</p>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
         {TRIMS.map((trim) => (
           <li key={trim.id}>

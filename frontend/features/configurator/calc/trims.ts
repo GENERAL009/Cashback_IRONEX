@@ -42,6 +42,8 @@ function sidesOf(trim: Trim, { edges }: TrimContext) {
   const lengthsOf = (kind: EdgeKind) => runsOf(edges, kind).map(({ length }) => length);
   switch (trim.place) {
     case "ridge": return [...lengthsOf("ridge"), ...lengthsOf("hip")];
+    // Oddiy tarnovdek umumiy uzunlikdan sanaladi
+    case "gutter": return [lengthsOf("eave").reduce((sum, length) => sum + length, 0)];
     case "snow":
     case "cornice": return lengthsOf("eave");
     default: return lengthsOf(trim.place);

@@ -6,7 +6,7 @@ import { type CountedTrim, countTrim } from "./calc/trims";
 import { claddingOf, fenceLines, fenceSurface, lineLength, type Opening, openingsOf, type Wall, wallsOf } from "./calc/walls";
 import { EXTRAS, type ExtraKey, PIECE, PIPE_PIECE, PROFILES, type ProfileKey, type Ral } from "./catalog";
 import type { Plan } from "./plan/plan";
-import { type ChosenTrim, trimName } from "./trims";
+import { type ChosenTrim, trimAt, trimName } from "./trims";
 
 export type PartKey = "roof" | "walls" | "fence";
 export const PARTS: Record<PartKey, string> = { roof: "Tom", walls: "Devor", fence: "Panjara" };
@@ -133,7 +133,8 @@ export function estimate(model: Model, settings: Settings): Estimate {
       name: `${PROFILES[materials[part].profile].product}, ${PARTS[part].toLowerCase()}`,
       quantity: runningMetres(sheetsOf(panels[part])), unit: "p. m", price: materials[part].price,
     })),
-    ...(Object.keys(EXTRAS) as ExtraKey[]).map((key) => row({ key, name: EXTRAS[key].name, quantity: quantities[key], unit: "dona", price: extras[key] })),
+    // Tanlangan "Luks tarnov" oddiy tarnov o'rniga turadi
+    ...(Object.keys(EXTRAS) as ExtraKey[]).filter((key) => key !== "gutter" || !trimAt(settings.trims, "gutter")).map((key) => row({ key, name: EXTRAS[key].name, quantity: quantities[key], unit: "dona", price: extras[key] })),
     // Rejada joyi bo'lmagan detal (to'rtburchak uyda endova) smetada turmaydi
     ...trims.filter(({ count }) => count > 0).map(({ trim, chosen, count }) => row({ key: trim.id, name: trimName(chosen), quantity: count, unit: "dona", price: chosen.price })),
   ];

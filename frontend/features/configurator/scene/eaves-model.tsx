@@ -4,9 +4,9 @@ import type { Point, Polygon } from "../calc/polygon";
 import type { Roof, Vector } from "../calc/roof";
 import { runsOf } from "../calc/trims";
 import { shade } from "../shade";
-import { type ChosenTrim, trimAt } from "../trims";
+import { type ChosenTrim, LUX_GUTTER, trimAt } from "../trims";
 import { type Rail, railGeometry } from "./geometry";
-import { Gutter } from "./gutter-model";
+import { Gutter, GUTTER } from "./gutter-model";
 import { Metal } from "./materials";
 import { useDisposable } from "./use-disposable";
 
@@ -35,7 +35,7 @@ export function Eaves({ rails, hex, trims }: { rails: Rail[]; hex: string; trims
   return (
     <>
       <mesh geometry={fascia} castShadow receiveShadow><Metal color={shade(hex, height > 0 ? 0.06 : -0.08)} /></mesh>
-      <Gutter rails={rails} hex={hex} />
+      <Gutter rails={rails} section={trimAt(trims, "gutter") ? LUX_GUTTER : GUTTER} hex={hex} />
     </>
   );
 }
