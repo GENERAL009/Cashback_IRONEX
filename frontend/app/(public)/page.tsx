@@ -87,7 +87,7 @@ export default async function LandingPage() {
           <Image src="/images/roof-closeup.webp" alt="Profnastil tom yaqindan" width={1400} height={1000} sizes="(min-width: 768px) 50vw, 100vw" className="aspect-[7/5] w-full rounded-lg border border-line object-cover" />
           <div>
             <h2 className="text-h2 font-bold sm:text-h1">Tomni 3D da tanlang</h2>
-            <p className="mt-3 max-w-md text-muted">Profil turi va RAL rangini uy modelida ko'ring, taxminiy narxni oling. Bu bo'lim sinov bosqichida.</p>
+            <p className="mt-3 max-w-md text-muted">Profil turi va RAL rangini uy modelida ko'ring, kerakli listlar sonini bilib, hisoblash uchun ariza yuboring. Bu bo'lim sinov bosqichida.</p>
             <ButtonLink href="/konfigurator" variant="secondary" size="lg" className="mt-6">Konfiguratorni ochish</ButtonLink>
           </div>
         </section>

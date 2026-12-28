@@ -24,9 +24,9 @@ import { OrderFormModal } from "./order-form";
 
 type Ordering = OrderingOf<"/api/v1/staff/leads">;
 
-/** Konfigurator izohi gaplardan iborat: uy, listlar, detallar va taxminiy narx. Eski so'rovlarda mahsulot nomi ham bor. */
+/** Konfigurator izohida har qator bitta narsa: uy, mahsulotlar soni, listlar. Eski so'rovlarda gaplar va mahsulot nomi bor. */
 function linesOf({ note, category_name }: Lead) {
-  const lines = [category_name, ...note.replace(/\.$/, "").split(/\.\s+(?=[A-Z])/)].filter(Boolean);
+  const lines = [category_name, ...(note.includes("\n") ? note.split("\n") : note.replace(/\.$/, "").split(/\.\s+(?=[A-Z])/))].filter(Boolean);
   return lines.length ? lines : ["Izoh yo'q"];
 }
 
@@ -37,6 +37,8 @@ const COLUMNS: Column<Lead, Ordering>[] = [
   { key: "status", header: "Holat", ordering: "status", cell: (lead) => <StatusBadge {...LEAD_STATUS[lead.status]} /> },
   { key: "date", header: "Sana", align: "right", from: 450, ordering: "created_at", cell: (lead) => <span className="num text-muted">{formatDate(lead.created_at)}</span> },
 ];
+
+const CHECK_EVERY_MS = 60_000;
 
 /** Zakaz ochilguncha holatni operator belgilaydi, keyin uni zakazning o'zi o'zgartiradi */
 const MANUAL = ["contacted", "lost"] as const;
@@ -79,13 +81,13 @@ function RequestModal({ lead, onOrder, onClose }: { lead: Lead; onOrder: () => v
   );
 }
 
-/** Saytdagi 3D konfiguratordan "Zakaz qoldirish" bilan kelgan so'rovlar */
+/** Saytdagi 3D konfiguratordan "Hisoblash uchun ariza yuborish" bilan kelgan so'rovlar */
 export function Requests() {
   const [status, setStatus] = useState<LeadStatus | "">("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [ordering, setOrdering] = useState(false);
   const { state, params } = useList({ filters: { status }, ordering: "-created_at" as Ordering });
-  const query = $api.useQuery("get", "/api/v1/staff/leads", { params: { query: params } }, { placeholderData: keepPreviousData });
+  const query = $api.useQuery("get", "/api/v1/staff/leads", { params: { query: params } }, { placeholderData: keepPreviousData, refetchInterval: CHECK_EVERY_MS });
   const opened = query.data?.items.find((lead) => lead.id === openId);
 
   function close() {
@@ -95,7 +97,7 @@ export function Requests() {
 
   return (
     <>
-      <PageHeader title="So'rovlar" subtitle="3D konfiguratordan zakaz qoldirganlar" />
+      <PageHeader title="So'rovlar" subtitle="3D konfiguratordan hisoblash uchun kelgan arizalar" />
       <Card flush>
         <Toolbar>
           <SearchBar label="Ism yoki telefon" value={state.search} onChange={state.setSearch} />
@@ -110,7 +112,7 @@ export function Requests() {
           onSelect={(lead) => setOpenId(lead.id)}
           emptyIcon={Inbox}
           emptyTitle="So'rov yo'q"
-          emptyText="Konfiguratorda kimdir zakaz qoldirsa, shu yerda ko'rinadi."
+          emptyText="Konfiguratorda kimdir ariza yuborsa, shu yerda ko'rinadi."
         />
       </Card>
       {opened && (ordering

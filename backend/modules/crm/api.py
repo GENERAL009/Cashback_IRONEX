@@ -162,9 +162,9 @@ class PublicLeadIn(Schema):
     client_name: FullName
     client_phone: Phone
     consent: Consent
-    note: str = Field("", max_length=1000)
+    note: str = Field("", max_length=4000, description="Uy va mahsulotlar soni, qatorma-qator")
     context: dict[str, Any] = Field(
-        description="Tanlangan profil, RAL, maydon, taxminiy narx. JSON, 4 KB gacha"
+        description="Tanlangan profil, RAL, reja va detallar. JSON, 4 KB gacha"
     )
     website: str = Field(
         "", description="Bo'sh qoldiring. Yashirin maydon: uni faqat botlar to'ldiradi"
@@ -186,7 +186,7 @@ class PublicLeadOut(Schema):
 
 @public_router.post("/leads", response=PublicLeadOut)
 def create_public_lead(request, data: PublicLeadIn):
-    """Konfiguratordagi "Zakaz qoldirish". Operator mijozga qo'ng'iroq qiladi."""
+    """Konfiguratordagi "Hisoblash uchun ariza yuborish". Operator hisoblab, mijozga aytadi."""
     if not data.website:
         services.create_public_lead(
             phone=data.client_phone,
@@ -380,7 +380,7 @@ class LeadOut(Schema):
 
 class LeadPatch(Schema):
     status: Literal["new", "contacted", "lost"] = None
-    note: str = Field(None, max_length=1000)
+    note: str = Field(None, max_length=4000)
 
 
 LeadOrdering = Literal[

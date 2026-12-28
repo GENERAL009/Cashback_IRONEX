@@ -3,7 +3,7 @@
 import { Check, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/field";
-import { DecimalInput, NumberInput, OptionalDecimalInput } from "@/components/ui/number-input";
+import { DecimalInput, OptionalDecimalInput } from "@/components/ui/number-input";
 import { cn } from "@/lib/cn";
 import { formatDecimal, formatNumber } from "@/lib/format";
 import type { CountedTrim } from "../calc/trims";
@@ -35,7 +35,7 @@ export function TrimCatalog({ settings, counted, onChange, onAdd }: Props) {
 
   return (
     <Card title="Qo'shimcha detallar">
-      <p className="mb-4 text-muted">Detalni hisobga qo'shish uchun rasmini bosing, olib tashlash uchun yana bosing. Luks tarnov oddiy tarnov o'rniga qo'yiladi. Narxlar taxminiy.</p>
+      <p className="mb-4 text-muted">Detalni hisobga qo'shish uchun rasmini bosing, olib tashlash uchun yana bosing. Luks tarnov oddiy tarnov o'rniga qo'yiladi.</p>
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
         {TRIMS.map((trim) => (
           <li key={trim.id}>
@@ -83,8 +83,7 @@ function TrimFields({ item: { trim, chosen, count, metres }, onChange }: { item:
   return (
     <fieldset className="rounded-md border border-line bg-surface/40 p-3.5">
       <legend className="px-1.5 font-semibold">{trimName(chosen)}</legend>
-      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <NumberInput label="Donasi narxi, so'm" value={chosen.price} onChange={(price) => onChange({ price: price ?? 0 })} />
+      <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <DecimalInput label="Detal uzunligi, m" min={0.3} max={12} value={chosen.length} onChange={(length) => onChange({ length })} />
         <DecimalInput label="Ustma-ust, sm" min={0} max={100} value={chosen.overlap} onChange={(overlap) => onChange({ overlap })} />
         <OptionalDecimalInput label="Umumiy uzunlik, m" max={5000} placeholder={`avto: ${formatDecimal(metres, 1)}`} value={chosen.metres} onChange={(next) => onChange({ metres: next })} />

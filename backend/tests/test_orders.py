@@ -34,8 +34,16 @@ def test_lead_from_configurator(operator_api, make_order):
     assert operator_api.get("/staff/statistics")["leads"]["ordered"] == 1
 
 
+def test_lead_keeps_parts_list(operator_api):
+    """Mahsulotlar ro'yxati uzun bo'lsa ham operatorga to'liq, qatorma-qator boradi."""
+    note = "\n".join(f"Detal {number} (1 m): {number} dona" for number in range(100))
+    Api().post("/public/leads", LEAD | {"note": note})
+    assert operator_api.get("/staff/leads")["items"][0]["note"] == note
+
+
 def test_public_lead_limits(seeded):
     error = Api().error
+    assert error("post", "/public/leads", LEAD | {"note": "a" * 4001}, status=422)
     assert error("post", "/public/leads", LEAD | {"consent": False}, status=422)
     big = LEAD | {"context": {"note": "a" * 5000}}
     assert error("post", "/public/leads", big, status=422) == "validation_error"

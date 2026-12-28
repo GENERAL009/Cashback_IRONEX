@@ -58,7 +58,7 @@ Tizim coin miqdorini hisoblamaydi va foiz taklif qilmaydi. Savdoga qarab qancha 
 
 ## 2.5. So'rov va zakazlar
 
-- 3D konfiguratordagi "Zakaz qoldirish" adminkadagi "So'rovlar" ga tushadi. Operator mijozga qo'ng'iroq qiladi.
+- 3D konfigurator narx ko'rsatmaydi, faqat mahsulotlar sonini. "Hisoblash uchun ariza yuborish" adminkadagi "So'rovlar" ga tushadi: operator hisoblab, mijozga qo'ng'iroq qiladi.
 - Zakazlar korxonaning ichki hisobi: holati, to'lovi, qaytarilishi. **Zakaz ustaga bog'lanmaydi va coin bermaydi.**
 - Usta mijoz yozdirmaydi, referal kod yo'q.
 

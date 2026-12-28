@@ -28,7 +28,7 @@ export type House = {
   fence: { enabled: boolean; length: number | null; height: number };
 };
 
-export type Material = { ral: Ral; profile: ProfileKey; price: number };
+export type Material = { ral: Ral; profile: ProfileKey };
 
 export type Settings = {
   house: House;
@@ -36,10 +36,9 @@ export type Settings = {
   trims: ChosenTrim[];
   /** Qoldiqlar keyingi tomonda ishlatiladi */
   byTotalLength: boolean;
-  extras: Record<ExtraKey, number>;
 };
 
-const material = (ral: Ral): Material => ({ ral, profile: "ns17", price: PROFILES.ns17.price });
+const material = (ral: Ral): Material => ({ ral, profile: "ns17" });
 
 export const DEFAULT_SETTINGS: Settings = {
   house: {
@@ -55,7 +54,6 @@ export const DEFAULT_SETTINGS: Settings = {
   materials: { roof: material("RAL 3005"), walls: material("RAL 1014"), fence: material("RAL 7024") },
   trims: [],
   byTotalLength: false,
-  extras: { gutter: EXTRAS.gutter.price, pipe: EXTRAS.pipe.price, screw: EXTRAS.screw.price },
 };
 
 export type Model = {
@@ -102,20 +100,19 @@ export const sheetsOf = (panels: Panel[]): Sheet[] => panels.flatMap(({ sheets }
 export const cutsOf = (panels: Panel[]) => cutList(sheetsOf(panels));
 export const autoFenceLength = (plan: Plan) => fenceLines(plan.points).reduce((sum, line) => sum + lineLength(line), 0);
 
-export type EstimateRow = { key: PartKey | ExtraKey | ChosenTrim["id"]; name: string; quantity: number; unit: "p. m" | "dona"; price: number; sum: number };
+export type EstimateRow = { key: PartKey | ExtraKey | ChosenTrim["id"]; name: string; quantity: number; unit: "p. m" | "dona" };
 
 export type Estimate = {
   rows: EstimateRow[];
   trims: CountedTrim[];
-  total: number;
-  /** Ma'lumot uchun, metr: narxga kirmaydi */
+  /** Ma'lumot uchun, metr: ro'yxatga kirmaydi */
   rafters: number;
   lath: number;
 };
 
 export function estimate(model: Model, settings: Settings): Estimate {
   const { roof, panels } = model;
-  const { materials, extras, byTotalLength } = settings;
+  const { materials, byTotalLength } = settings;
   const trims = settings.trims.map((chosen) => countTrim(chosen, { edges: roof.edges, byTotalLength }));
 
   const covered = Object.values(panels).flat().flatMap(({ surface }) => surface.polygons).reduce((sum, polygon) => sum + areaOf(polygon), 0);
@@ -126,21 +123,19 @@ export function estimate(model: Model, settings: Settings): Estimate {
     screw: Math.ceil(covered * 7),
   };
 
-  const row = (item: Omit<EstimateRow, "sum">): EstimateRow => ({ ...item, sum: Math.round(item.quantity * item.price) });
-  const rows = [
-    ...PART_KEYS.filter((part) => panels[part].length > 0).map((part) => row({
+  const rows: EstimateRow[] = [
+    ...PART_KEYS.filter((part) => panels[part].length > 0).map((part) => ({
       key: part,
       name: `${PROFILES[materials[part].profile].product}, ${PARTS[part].toLowerCase()}`,
-      quantity: runningMetres(sheetsOf(panels[part])), unit: "p. m", price: materials[part].price,
+      quantity: runningMetres(sheetsOf(panels[part])), unit: "p. m" as const,
     })),
     // Tanlangan "Luks tarnov" oddiy tarnov o'rniga turadi
-    ...(Object.keys(EXTRAS) as ExtraKey[]).filter((key) => key !== "gutter" || !trimAt(settings.trims, "gutter")).map((key) => row({ key, name: EXTRAS[key].name, quantity: quantities[key], unit: "dona", price: extras[key] })),
-    // Rejada joyi bo'lmagan detal (to'rtburchak uyda endova) smetada turmaydi
-    ...trims.filter(({ count }) => count > 0).map(({ trim, chosen, count }) => row({ key: trim.id, name: trimName(chosen), quantity: count, unit: "dona", price: chosen.price })),
+    ...(Object.keys(EXTRAS) as ExtraKey[]).filter((key) => key !== "gutter" || !trimAt(settings.trims, "gutter")).map((key) => ({ key, name: EXTRAS[key].name, quantity: quantities[key], unit: "dona" as const })),
+    // Rejada joyi bo'lmagan detal (to'rtburchak uyda endova) ro'yxatda turmaydi
+    ...trims.filter(({ count }) => count > 0).map(({ trim, chosen, count }) => ({ key: trim.id, name: trimName(chosen), quantity: count, unit: "dona" as const })),
   ];
   return {
     rows, trims,
-    total: rows.reduce((sum, item) => sum + item.sum, 0),
     // Stropila har 60 sm, reyka har 35 sm da
     rafters: roof.area / 0.6,
     lath: roof.area / 0.35,

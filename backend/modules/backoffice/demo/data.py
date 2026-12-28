@@ -162,56 +162,49 @@ LEADS = [
     (
         "Aziz",
         "+998935556677",
-        "Uy 15 × 10 m, tom oddiy, 2 qiyalikli, 30°, 180 m². Tom: C21, RAL 8017, 30 ta list. "
-        "Taxminan 32 000 000 so'm.",
+        "Uy 15 × 10 m, tom oddiy, 2 qiyalikli, 30°, 180 m². Tom: C21, RAL 8017, 30 ta list.",
         "ordered",
         52,
     ),
     (
         "Nodira",
         "+998901112244",
-        "Uy 24 × 16 m, tom oddiy, 2 qiyalikli, 15°, 420 m². Tom: HC35, RAL 7024, 48 ta list. "
-        "Taxminan 71 400 000 so'm.",
+        "Uy 24 × 16 m, tom oddiy, 2 qiyalikli, 15°, 420 m². Tom: HC35, RAL 7024, 48 ta list.",
         "contacted",
         74,
     ),
     (
         "Malika",
         "+998912223344",
-        "Uy 8 × 6 m, tom oddiy, 1 qiyalikli, 12°, 60 m². Tom: C8, RAL 3005, 8 ta list. "
-        "Taxminan 8 100 000 so'm.",
+        "Uy 8 × 6 m, tom oddiy, 1 qiyalikli, 12°, 60 m². Tom: C8, RAL 3005, 8 ta list.",
         "lost",
         500,
     ),
     (
         "Gulnora",
         "+998905511200",
-        "Uy 12 × 9 m, tom mansard, 4 qiyalikli, 35°, 140 m². Tom: C21, RAL 6005, 36 ta list. "
-        "Taxminan 25 900 000 so'm.",
+        "Uy 12 × 9 m, tom mansard, 4 qiyalikli, 35°, 140 m². Tom: C21, RAL 6005, 36 ta list.",
         "new",
         30,
     ),
     (
         "Zafar",
         "+998905529942",
-        "Uy 30 × 18 m, tom oddiy, 2 qiyalikli, 10°, 560 m². Tom: HC35, RAL 9003, 60 ta list. "
-        "Taxminan 95 200 000 so'm.",
+        "Uy 30 × 18 m, tom oddiy, 2 qiyalikli, 10°, 560 m². Tom: HC35, RAL 9003, 60 ta list.",
         "new",
         21,
     ),
     (
         "Sardor",
         "+998977778899",
-        "Uy 10 × 7 m, tom oddiy, 2 qiyalikli, 25°, 85 m². Tom: C8, RAL 8017, 20 ta list. "
-        "Taxminan 11 900 000 so'm.",
+        "Uy 10 × 7 m, tom oddiy, 2 qiyalikli, 25°, 85 m². Tom: C8, RAL 8017, 20 ta list.",
         "new",
         9,
     ),
     (
         "Ravshan",
         "+998905548684",
-        "Uy 6 × 4 m, tom oddiy, 1 qiyalikli, 8°, 26 m². Tom: C8, RAL 7024, 6 ta list. "
-        "Taxminan 3 700 000 so'm.",
+        "Uy 6 × 4 m, tom oddiy, 1 qiyalikli, 8°, 26 m². Tom: C8, RAL 7024, 6 ta list.",
         "new",
         5,
     ),

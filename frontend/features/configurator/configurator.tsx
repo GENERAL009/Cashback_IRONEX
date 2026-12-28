@@ -24,9 +24,11 @@ import type { View } from "./scene/house-scene";
 import { HouseViewer } from "./scene/house-viewer";
 import { useSettings } from "./use-settings";
 
+const REQUEST = "Hisoblash uchun ariza yuborish";
+
 export function Configurator() {
   const [state, dispatch] = usePlan();
-  const { settings, change, changeHouse, changeMaterial, changePrice } = useSettings();
+  const { settings, change, changeHouse, changeMaterial } = useSettings();
   const [view, setView] = useState<View>("house");
   const [requesting, setRequesting] = useState(false);
 
@@ -38,15 +40,7 @@ export function Configurator() {
   const sheets = useMemo(() => sheetsOf(model.panels.roof), [model]);
   const project = { plan: house, model, settings, estimate: result };
 
-  const price = (
-    <>
-      <p aria-live="polite" className="min-w-0">
-        <span className="block text-small text-muted">Taxminiy narx</span>
-        <strong className="figure text-h2 text-gold-light">{plan.closed ? formatNumber(result.total) : "0"}</strong> so'm
-      </p>
-      <Button size="lg" className="shrink-0" disabled={!plan.closed} onClick={() => setRequesting(true)}>Zakaz qoldirish</Button>
-    </>
-  );
+  const openRequest = () => setRequesting(true);
 
   return (
     <div className="min-h-dvh pb-24 lg:pb-8">
@@ -65,9 +59,13 @@ export function Configurator() {
               plan={house.points} model={model} settings={settings} view={view} onView={setView} isDrawing={!plan.closed}
               className="h-[54dvh] min-h-88 lg:h-[min(68dvh,42rem)]"
             />
-            <section aria-label="Taxminiy narx" className="panel hidden items-center justify-between gap-6 p-5 lg:flex">
-              {plan.closed && <p className="order-last text-right text-muted xl:order-none">{formatNumber(sheets.length)} ta list, {formatDecimal(runningMetres(sheets), 1)} p. m</p>}
-              {price}
+            <section aria-label="Hisoblash uchun ariza" className="panel hidden items-center justify-between gap-6 p-5 lg:flex">
+              <p aria-live="polite" className="min-w-0">
+                <span className="block text-small text-muted">Tomga kerak</span>
+                <strong className="figure text-h2 text-gold-light">{plan.closed ? formatNumber(sheets.length) : "0"}</strong> ta list
+                {plan.closed && <span className="text-muted">, {formatDecimal(runningMetres(sheets), 1)} p. m</span>}
+              </p>
+              <Button size="lg" className="shrink-0" disabled={!plan.closed} onClick={openRequest}>{REQUEST}</Button>
             </section>
           </div>
           <div className="space-y-5 lg:col-start-1">
@@ -81,15 +79,17 @@ export function Configurator() {
         {plan.closed ? (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <CutList model={model} sheets={settings.house.sheets} />
-            <EstimateCard {...project} onPrice={changePrice} />
+            <EstimateCard {...project} onRequest={openRequest} requestLabel={REQUEST} />
           </div>
         ) : (
-          <Card title="Smeta"><EmptyState icon={Calculator} title="Reja hali yakunlanmagan" text="Devorlarni chizib, Yakunlash tugmasini bosing. Listlar soni va narx shu yerda chiqadi." /></Card>
+          <Card title="Kerakli mahsulotlar"><EmptyState icon={Calculator} title="Reja hali yakunlanmagan" text="Devorlarni chizib, Yakunlash tugmasini bosing. Listlar va detallar soni shu yerda chiqadi." /></Card>
         )}
-        <p className="text-small text-muted">Narxlar taxminiy. Zakaz o'lchovdan keyin tasdiqlanadi.</p>
+        <p className="text-small text-muted">Hisob taxminiy. Ariza yuborsangiz, operator aniq hisoblab, narxini aytadi.</p>
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-card px-4 py-3 lg:hidden">{price}</div>
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card px-4 py-3 lg:hidden">
+        <Button size="lg" block disabled={!plan.closed} onClick={openRequest}>{REQUEST}</Button>
+      </div>
       {requesting && <RequestModal {...project} onClose={() => setRequesting(false)} />}
     </div>
   );

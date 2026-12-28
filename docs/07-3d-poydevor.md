@@ -8,7 +8,7 @@ MVP dan keyingi g'oya: mijoz yoki usta 3D uyni ko'radi, tomiga profnastil turi v
 flowchart LR
     A[3D uy tanlanadi] --> B[Tom, devor, panjara tanlanadi]
     B --> C[Profnastil turi va RAL rangi]
-    C --> D[Maydon va taxminiy narx]
+    C --> D[Maydon va mahsulotlar soni]
     D --> E[Konfiguratsiya saqlanadi]
     E --> F[So'rov adminkaga tushadi]
     F --> G[Operator qo'ng'iroq qiladi, oddiy zakaz]
@@ -65,4 +65,4 @@ erDiagram
 - **Hajm:** telefon uchun bitta uy 5 MB gacha (maqsad), oddiy va batafsil variantlari bilan.
 - **Zaif telefon:** 3D o'rniga oldindan olingan rasmlar ko'rsatiladi.
 - **Qayta ishlash:** yuklangan modelni siqish alohida Celery navbatida. Serverni band qilsa, alohida servisga chiqadi.
-- **Narx:** 3D dagi summa taxminiy. Yakuniy narxni operator tasdiqlaydi.
+- **Narx:** 3D sahifada narx ko'rsatilmaydi. Mijoz ariza yuboradi, narxni operator hisoblaydi.

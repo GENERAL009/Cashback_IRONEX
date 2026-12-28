@@ -125,7 +125,7 @@ function MaterialFields({ part, material, sheet, onChange, onSheet }: FieldsProp
         <div className="space-y-2">
           {profiles.map((key) => (
             <label key={key} className={cn("relative flex min-h-12 cursor-pointer items-center gap-3 rounded-md border px-4 transition-colors has-focus-visible:border-gold", material.profile === key ? "border-gold bg-gold/8" : "border-line hover:border-line-strong")}>
-              <input type="radio" name={`${id}-profile`} checked={material.profile === key} onChange={() => onChange({ profile: key, price: PROFILES[key].price })} className="sr-only" />
+              <input type="radio" name={`${id}-profile`} checked={material.profile === key} onChange={() => onChange({ profile: key })} className="sr-only" />
               <svg viewBox="0 0 76 20" className={cn("w-16 shrink-0", material.profile === key ? "text-gold" : "text-muted")} aria-hidden><path d={sectionOf(key)} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
               <span className="flex-1 font-medium">{PROFILES[key].name}</span>
               <span className="num whitespace-nowrap text-small text-muted">{widthText(PROFILES[key].sheet)}</span>

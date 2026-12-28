@@ -17,6 +17,9 @@ import { useAction } from "@/lib/use-action";
 import { AuthGate } from "./auth-gate";
 import { Sidebar } from "./sidebar";
 
+/** Yangi ariza va so'rovlar soni sahifa yangilanmasa ham menyuda ko'rinadi */
+const CHECK_EVERY_MS = 60_000;
+
 const SECURITY_PAGE = "/admin/xavfsizlik";
 
 function SessionFooter() {
@@ -53,7 +56,7 @@ function Panel({ children }: { children: ReactNode }) {
   const { isAdmin } = useSession();
   const pathname = usePathname();
   const locked = !isAdmin && staffNavigation.some(({ adminOnly, href }) => adminOnly && isActive(href, pathname));
-  const { data, error } = $api.useQuery("get", "/api/v1/staff/dashboard");
+  const { data, error } = $api.useQuery("get", "/api/v1/staff/dashboard", {}, { refetchInterval: CHECK_EVERY_MS });
   useTotpSetup(error);
 
   useEffect(() => {

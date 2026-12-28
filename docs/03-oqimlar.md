@@ -137,7 +137,7 @@ sequenceDiagram
     actor M as Mijoz
     participant S as Tizim
     actor O as Operator
-    M->>S: 3D konfiguratorda "Zakaz qoldirish"
+    M->>S: 3D konfiguratorda "Hisoblash uchun ariza yuborish"
     S-->>O: Yangi so'rov
     O->>M: Qo'ng'iroq, hisob-kitob
     O->>S: Zakaz yaratadi

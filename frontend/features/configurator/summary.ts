@@ -1,14 +1,13 @@
-import { formatDecimal, formatNumber } from "@/lib/format";
+import { formatDecimal } from "@/lib/format";
 import { rangeOf } from "./calc/polygon";
 import { runningMetres } from "./calc/sheets";
 import type { SheetWidth } from "./calc/sheets";
 import { PROFILES } from "./catalog";
 import { type Plan, slopeCount } from "./plan/plan";
 import { countsByPlan, cutsOf, type Estimate, type EstimateRow, type Model, PART_KEYS, PARTS, type Settings, sheetsOf } from "./project";
-import { trimName } from "./trims";
 
-/** Backend cheklovi: izoh 1000 belgidan oshmaydi */
-const NOTE_LIMIT = 1000;
+/** Backend cheklovi: izoh 4000 belgidan oshmaydi */
+const NOTE_LIMIT = 4000;
 const NBSP = /\u00a0/g;
 
 const amountOf = ({ quantity, unit }: EstimateRow) => `${formatDecimal(quantity, 1)} ${unit}`;
@@ -32,39 +31,37 @@ export function describeRoof(plan: Plan, { roof }: Model, { house: { pitch, mans
   return `Uy ${width} × ${depth} m, tom ${kind}, ${pitch}°, ${formatDecimal(roof.area, 1)} m²`;
 }
 
-/** Operator mijoz kartasida ko'radigan izoh */
-export function describeLead(plan: Plan, model: Model, settings: Settings, { trims, total }: Estimate) {
+/** Operator hisob-kitob qiladigan ro'yxat: har qatorda bitta narsa. Listlar kesimi uzun bo'lishi mumkin, shuning uchun oxirida. */
+export function describeLead(plan: Plan, model: Model, settings: Settings, { rows }: Estimate) {
   const parts = PART_KEYS.filter((part) => model.panels[part].length > 0).map((part) => {
     const { profile, ral } = settings.materials[part];
     const sheets = sheetsOf(model.panels[part]);
     return `${PARTS[part]}: ${PROFILES[profile].name}, eni ${widthText(settings.house.sheets[part])}, ${ral}, ${sheets.length} ta list, ${formatDecimal(runningMetres(sheets), 1)} p. m (${cutsText(model, part)})`;
   });
-  const needed = trims.filter(({ count }) => count > 0);
   const lines = [
     describeRoof(plan, model, settings),
+    `Devor balandligi ${formatDecimal(settings.house.wallHeight)} m, karniz chiqishi ${formatDecimal(settings.house.overhang)} m`,
+    ...rows.map((row) => `${row.name}: ${amountOf(row)}`),
     ...parts,
     ...(countsByPlan(settings.house) ? [PLAN_NOTE] : []),
-    ...(needed.length ? [`Detallar: ${needed.map(({ chosen, count }) => `${trimName(chosen)} ${count} dona`).join(", ")}`] : []),
-    `Taxminan ${formatNumber(total)} so'm`,
   ];
-  const text = `${lines.join(". ")}.`.replace(NBSP, " ");
+  const text = lines.join("\n").replace(NBSP, " ");
   return text.length <= NOTE_LIMIT ? text : `${text.slice(0, NOTE_LIMIT - 1)}…`;
 }
 
-/** "Buyurtmani nusxalash": birovga yuborish uchun matn */
-export function describeOrder(model: Model, { house, materials }: Settings, { rows, total }: Estimate) {
+/** "Ro'yxatni nusxalash": birovga yuborish uchun matn */
+export function describeOrder(model: Model, { house, materials }: Settings, { rows }: Estimate) {
   const cuts = PART_KEYS.filter((part) => model.panels[part].length > 0)
     .map((part) => `${PARTS[part]} listlari (${PROFILES[materials[part].profile].name}, eni ${widthText(house.sheets[part])}, ${materials[part].ral}): ${cutsText(model, part)}`);
   return [
     "IRONEX, tom hisobi",
-    ...rows.map((row) => `${row.name}: ${amountOf(row)}, ${formatNumber(row.sum)} so'm`),
+    ...rows.map((row) => `${row.name}: ${amountOf(row)}`),
     ...cuts,
     ...(countsByPlan(house) ? [PLAN_NOTE] : []),
-    `Jami, taxminan: ${formatNumber(total)} so'm`,
   ].join("\n").replace(NBSP, " ");
 }
 
 /** So'rov bilan birga saqlanadi: hisobni keyin aynan qayta tiklash mumkin */
-export function toContext({ points, gables, shed }: Plan, { house, materials, trims, byTotalLength }: Settings, { total }: Estimate) {
-  return { plan: { points, gables, shed }, house, materials, trims, byTotalLength, total };
+export function toContext({ points, gables, shed }: Plan, { house, materials, trims, byTotalLength }: Settings) {
+  return { plan: { points, gables, shed }, house, materials, trims, byTotalLength };
 }

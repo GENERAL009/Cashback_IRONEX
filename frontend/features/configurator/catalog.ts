@@ -21,7 +21,7 @@ export const colorOf = (ral: Ral) => COLORS.find((color) => color.ral === ral)!;
 export type ProfileKey = "ns17" | "ns22" | "ns35" | "n57" | "cherepitsa";
 
 export type Profile = {
-  name: string; product: string; price: number; parts: PartKey[];
+  name: string; product: string; parts: PartKey[];
   /** Shu gofra tanlanganda qo'yiladigan list eni, metr */
   sheet: SheetWidth;
   /** Gofra balandligi, mm */
@@ -31,10 +31,9 @@ export type Profile = {
 };
 
 const profnastil = (name: string, height: number, waves: number, sheet: SheetWidth, parts: PartKey[]): Profile =>
-  ({ name, product: `Profnastil ${name}`, price: 80_000, parts, sheet, height, waves });
+  ({ name, product: `Profnastil ${name}`, parts, sheet, height, waves });
 
 /**
- * Narx 1 pogon metr uchun, so'm. Namuna qiymatlar: haqiqiysi kelgach, shu yerda almashtiriladi.
  * Ishchi enlar IRONEX niki. HC-22, HC-35 va H-57 ning to'liq eni taxminiy: zavod o'lchami kelgach almashtiriladi.
  * Baland gofra (H-57) devor va panjaraga olinmaydi.
  */
@@ -43,7 +42,7 @@ export const PROFILES: Record<ProfileKey, Profile> = {
   ns22: profnastil("HC-22", 22, 7, { full: 1.03, working: 0.98 }, ["roof", "walls", "fence"]),
   ns35: profnastil("HC-35", 35, 5, { full: 1.06, working: 1 }, ["roof", "walls", "fence"]),
   n57: profnastil("H-57", 57, 5, { full: 0.96, working: 0.9 }, ["roof"]),
-  cherepitsa: { name: "Metall cherepitsa", product: "Metall cherepitsa", price: 80_000, parts: ["roof"], sheet: SHEET, height: 25, waves: 5 },
+  cherepitsa: { name: "Metall cherepitsa", product: "Metall cherepitsa", parts: ["roof"], sheet: SHEET, height: 25, waves: 5 },
 };
 
 export type ExtraKey = "gutter" | "pipe" | "screw";
@@ -53,9 +52,9 @@ export const PIECE = 1;
 /** Quvurning standart uzunligi, metr */
 export const PIPE_PIECE = 1.25;
 
-/** Har tomga kerak bo'ladigan qo'shimcha mahsulotlar. Narxlar ham namuna, tarnov va quvurniki bitta bo'lak uchun. */
-export const EXTRAS: Record<ExtraKey, { name: string; price: number }> = {
-  gutter: { name: "Tarnov (1 m)", price: 37_000 },
-  pipe: { name: "Quvur (1,25 m)", price: 41_000 },
-  screw: { name: "Samorezlar", price: 500 },
+/** Har tomga kerak bo'ladigan qo'shimcha mahsulotlar */
+export const EXTRAS: Record<ExtraKey, { name: string }> = {
+  gutter: { name: "Tarnov (1 m)" },
+  pipe: { name: "Quvur (1,25 m)" },
+  screw: { name: "Samorezlar" },
 };

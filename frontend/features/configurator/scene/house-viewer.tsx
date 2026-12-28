@@ -110,7 +110,7 @@ function Fallback() {
   return (
     <>
       <Image src="/images/house-wide.webp" alt="Profnastil tomli uy" fill sizes="(min-width: 1024px) 65vw, 100vw" className="object-cover object-[70%_50%]" />
-      <p className="absolute inset-x-4 bottom-4 rounded-md bg-black/85 px-4 py-3 text-center text-small">Brauzeringiz 3D ko'rinishni qo'llamaydi. Hisob va narx baribir ishlaydi.</p>
+      <p className="absolute inset-x-4 bottom-4 rounded-md bg-black/85 px-4 py-3 text-center text-small">Brauzeringiz 3D ko'rinishni qo'llamaydi. Hisob baribir ishlaydi.</p>
     </>
   );
 }

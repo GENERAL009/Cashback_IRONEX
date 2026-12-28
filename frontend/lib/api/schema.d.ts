@@ -111,7 +111,7 @@ export interface paths {
         put?: never;
         /**
          * Create Public Lead
-         * @description Konfiguratordagi "Zakaz qoldirish". Operator mijozga qo'ng'iroq qiladi.
+         * @description Konfiguratordagi "Hisoblash uchun ariza yuborish". Operator hisoblab, mijozga aytadi.
          */
         post: operations["modules_crm_api_create_public_lead"];
         delete?: never;
@@ -1739,12 +1739,13 @@ export interface components {
             consent: boolean;
             /**
              * Note
+             * @description Uy va mahsulotlar soni, qatorma-qator
              * @default
              */
             note?: string;
             /**
              * Context
-             * @description Tanlangan profil, RAL, maydon, taxminiy narx. JSON, 4 KB gacha
+             * @description Tanlangan profil, RAL, reja va detallar. JSON, 4 KB gacha
              */
             context: {
                 [key: string]: unknown;

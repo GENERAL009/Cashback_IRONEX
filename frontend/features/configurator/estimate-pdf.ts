@@ -153,17 +153,13 @@ function drawFacts(sheet: Sheet, { model, settings: { house, materials } }: Proj
   sheet.skip(Math.max(0, PLAN - 40 - facts.length * 50));
 }
 
-function drawEstimate(sheet: Sheet, { rows, total }: Estimate) {
-  const edges = [760, 940, sheet.right];
-  sheet.heading("Smeta", rows.length + 1);
-  sheet.row(["Nomi", "Soni", "Narxi, so'm", "Summa, so'm"], edges, { color: MUTED });
-  for (const { name, quantity, unit, price, sum } of rows) {
-    sheet.row([name, `${formatDecimal(quantity, 1)} ${unit}`, formatNumber(price), formatNumber(sum)], edges);
+function drawEstimate(sheet: Sheet, { rows }: Estimate) {
+  const edges = [sheet.right];
+  sheet.heading("Kerakli mahsulotlar", rows.length + 1);
+  sheet.row(["Nomi", "Soni"], edges, { color: MUTED });
+  for (const { name, quantity, unit } of rows) {
+    sheet.row([name, `${formatDecimal(quantity, 1)} ${unit}`], edges);
   }
-  sheet.reserve(120);
-  sheet.skip(62);
-  sheet.text("Jami, taxminan", PAGE.margin, { size: 30, weight: 600 });
-  sheet.text(`${formatNumber(total)} so'm`, sheet.right, { size: 38, weight: 800, align: "right" });
 }
 
 function drawCuts(sheet: Sheet, { panels }: Model) {
@@ -189,7 +185,7 @@ function drawSlopes(sheet: Sheet, { panels: { roof } }: Model) {
 }
 
 export async function downloadEstimate(project: Project) {
-  await Promise.all([400, 600, 700, 800].map((weight) => document.fonts.load(`${weight} 24px ${FONT}`, "O'zbek")));
+  await Promise.all([400, 600, 700].map((weight) => document.fonts.load(`${weight} 24px ${FONT}`, "O'zbek")));
   const sheet = createDocument();
   drawHeader(sheet);
   sheet.rule(GOLD, 3);
@@ -203,6 +199,6 @@ export async function downloadEstimate(project: Project) {
   drawSlopes(sheet, project.model);
   sheet.reserve(80);
   sheet.skip(60);
-  sheet.text("Narxlar taxminiy. Zakaz o'lchovdan keyin tasdiqlanadi.", PAGE.margin, { size: 21, color: MUTED });
+  sheet.text("Hisob taxminiy. Aniq son va narxni operator aytadi.", PAGE.margin, { size: 21, color: MUTED });
   download(await pdfFromPages(sheet.finish()), "ironex-tom-hisobi.pdf");
 }
