@@ -4,7 +4,7 @@ import { buildRoof, type Roof } from "./calc/roof";
 import { countByArea, coverSurface, cutList, type Panel, runningMetres, type Sheet, type SheetSize, type SheetWidth, slopesOf } from "./calc/sheets";
 import { type CountedTrim, countTrim } from "./calc/trims";
 import { claddingOf, fenceLines, fenceSurface, lineLength, type Opening, openingsOf, type Wall, wallsOf } from "./calc/walls";
-import { EXTRAS, type ExtraKey, PIECE, PROFILES, type ProfileKey, type Ral } from "./catalog";
+import { EXTRAS, type ExtraKey, PIECE, PIPE_PIECE, PROFILES, type ProfileKey, type Ral } from "./catalog";
 import type { Plan } from "./plan/plan";
 import { type ChosenTrim, trimName } from "./trims";
 
@@ -121,7 +121,7 @@ export function estimate(model: Model, settings: Settings): Estimate {
   const covered = Object.values(panels).flat().flatMap(({ surface }) => surface.polygons).reduce((sum, polygon) => sum + areaOf(polygon), 0);
   const quantities: Record<ExtraKey, number> = {
     gutter: Math.ceil(eavesLength(roof) / PIECE - 1e-6),
-    pipe: pipeCount(roof) * Math.ceil(settings.house.wallHeight / PIECE - 1e-6),
+    pipe: pipeCount(roof) * Math.ceil(settings.house.wallHeight / PIPE_PIECE - 1e-6),
     // 1 m² ga 7 ta
     screw: Math.ceil(covered * 7),
   };

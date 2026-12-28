@@ -48,12 +48,14 @@ export const PROFILES: Record<ProfileKey, Profile> = {
 
 export type ExtraKey = "gutter" | "pipe" | "screw";
 
-/** Tarnov, quvur va detallar shu uzunlikdagi bo'laklar bilan sanaladi, metr */
+/** Tarnov va detallar shu uzunlikdagi bo'laklar bilan sanaladi, metr */
 export const PIECE = 1;
+/** Quvurning standart uzunligi, metr */
+export const PIPE_PIECE = 1.25;
 
-/** Har tomga kerak bo'ladigan qo'shimcha mahsulotlar. Narxlar ham namuna, tarnov va quvurniki 1 metr uchun. */
+/** Har tomga kerak bo'ladigan qo'shimcha mahsulotlar. Narxlar ham namuna, tarnov va quvurniki bitta bo'lak uchun. */
 export const EXTRAS: Record<ExtraKey, { name: string; price: number }> = {
   gutter: { name: "Tarnov (1 m)", price: 37_000 },
-  pipe: { name: "Quvur (1 m)", price: 33_000 },
+  pipe: { name: "Quvur (1,25 m)", price: 41_000 },
   screw: { name: "Samorezlar", price: 500 },
 };

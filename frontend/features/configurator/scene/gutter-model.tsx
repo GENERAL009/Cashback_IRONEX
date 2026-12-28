@@ -6,7 +6,7 @@ import type { Polygon } from "../calc/polygon";
 import type { Vector } from "../calc/roof";
 import { pointOnWall } from "../calc/walls";
 import type { PipeSpot } from "../calc/pipes";
-import { PIECE } from "../catalog";
+import { PIECE, PIPE_PIECE } from "../catalog";
 import { shade } from "../shade";
 import { type Beam, Beams } from "./instances";
 import { bandsOf, endsOf, jointsGeometry, type Rail, railGeometry } from "./geometry";
@@ -55,7 +55,7 @@ const PIPE = 0.09;
 const GAP = 0.075;
 
 /**
- * Quvurlar: tarnov og'zi, ikki tirsak, 1 metrlik bo'laklar, qisqichlar va suvni uydan nari otadigan uchi.
+ * Quvurlar: tarnov og'zi, ikki tirsak, standart uzunlikdagi bo'laklar, qisqichlar va suvni uydan nari otadigan uchi.
  * `level`: tom cheti balandligi, `clear`: tarnov tagidan shuncha pastgacha devor yonida karniz turadi, `cover`: devor listi qalinligi.
  */
 export function Downpipes({ spots, level, overhang, clear, cover, hex }: { spots: PipeSpot[]; level: number; overhang: number; clear: number; cover: number; hex: string }) {
@@ -71,8 +71,8 @@ export function Downpipes({ spots, level, overhang, clear, cover, hex }: { spots
       path.slice(1).forEach((point, index) => parts.pipes.push({ a: path[index], b: point }));
       // Tirsak: ikki bo'lak tutashgan joyda qiya xalqa
       for (const point of path.slice(1, -1)) parts.elbows.push({ a: [point[0], point[1] - 0.045, point[2]], b: [point[0], point[1] + 0.045, point[2]] });
-      for (let height = straight - PIECE; height > 0.45; height -= PIECE) parts.sleeves.push({ a: at(near, height - 0.03), b: at(near, height + 0.03) });
-      for (let height = straight - PIECE * 0.35; height > 0.45; height -= PIECE) parts.clamps.push({ a: at(cover, height), b: at(near + PIPE / 2 + 0.006, height) });
+      for (let height = straight - PIPE_PIECE; height > 0.45; height -= PIPE_PIECE) parts.sleeves.push({ a: at(near, height - 0.03), b: at(near, height + 0.03) });
+      for (let height = straight - PIPE_PIECE * 0.35; height > 0.45; height -= PIPE_PIECE) parts.clamps.push({ a: at(cover, height), b: at(near + PIPE / 2 + 0.006, height) });
     }
     return parts;
   }, [spots, level, overhang, clear, cover]);
