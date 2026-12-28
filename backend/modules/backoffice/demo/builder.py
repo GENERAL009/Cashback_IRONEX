@@ -522,14 +522,22 @@ class DemoBuilder:
         )
         rewards.request_gift(usta_id=usta_id, claim_id=claim.pk)
 
-    def _application(self, first, last, phone, region, experience, phone_confirmed, _):
+    def _application(self, *row) -> None:
+        first, last, phone, age, years, roofs, team, objects, warranty, confirmed, minutes = row
+        # Kafolat bergan usta ikki buyurtmachi raqamini qoldiradi. Raqamlar o'ylab topilgan
+        clients = [f"+99890000{minutes:04}", f"+99891000{minutes:04}"] if warranty == "Ha" else []
         Application.objects.create(
             first_name=first,
             last_name=last,
             phone=phone,
-            region=region,
-            experience_years=experience,
-            phone_confirmed=phone_confirmed,
+            age=age,
+            experience_years=years,
+            specialties=roofs.split(", "),
+            team_size=team,
+            monthly_objects=objects,
+            warranty=warranty,
+            reference_phones=clients,
+            phone_confirmed=confirmed,
             consent_at=timezone.now(),
         )
 

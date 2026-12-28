@@ -127,6 +127,10 @@ class ApplicationOut(Schema):
     district: str
     experience_years: int
     specialties: list[str]
+    age: int | None
+    team_size: int | None
+    monthly_objects: int | None
+    warranty: str = Field(description="Ha yoki Yo'q, eski arizada erkin matn")
     phone_confirmed: bool = Field(
         description="Raqam egasi kod bilan kirib ko'rgan yoki operator u bilan gaplashgan"
     )
@@ -151,12 +155,8 @@ class ApplicationMediaOut(MediaOut):
 
 
 class ApplicationDetailOut(ApplicationOut):
-    age: int | None
-    team_size: int | None
-    monthly_objects: int | None
     work_areas: str
     price_per_m2: int | None
-    warranty: str
     reference_phones: list[str]
     media: list[ApplicationMediaOut] = Field(description="Bajargan ishlaridan rasm va videolar")
     previous: list[ApplicationOut] = Field(description="Shu raqamdan kelgan oldingi arizalar")

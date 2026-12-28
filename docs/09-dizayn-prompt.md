@@ -134,7 +134,7 @@ Mobile leaderboard. Title: "Yanvar reytingi", small text: "Oy oxirigacha 9 kun".
 ### B11. Adminka: Invoice
 
 ```text
-Desktop 1440 x 900 admin screen. Left sidebar: "Bosh panel", "Invoice", "Ustalar", "Coin berish", "So'rovlar", "Zakazlar", "Sovg'alar", "Sozlamalar". Active: "Invoice" with a counter 12. Main area: a table of applications with columns "Usta", "Telefon", "Hudud", "Raqam", "Vaqt". The "Raqam" column uses two badges: green "Tasdiqlangan", grey "Tasdiqlanmagan". Right side panel with the selected application's details, a checkbox "Raqam egasi bilan gaplashdim" and two buttons: "Qabul qilish" and "Rad etish".
+Desktop 1440 x 900 admin screen. Left sidebar: "Bosh panel", "Invoice", "Ustalar", "Coin berish", "So'rovlar", "Zakazlar", "Sovg'alar", "Sozlamalar". Active: "Invoice" with a counter 12. Main area: a table of applications with columns "Usta", "Telefon", "Tajriba", "Brigada", "Kafolat", "Raqam", "Vaqt". The "Raqam" column uses two badges: green "Tasdiqlangan", grey "Tasdiqlanmagan". Right side panel with the selected application's answers as five numbered questions in the same order as the application form, a checkbox "Raqam egasi bilan gaplashdim" and two buttons: "Qabul qilish" and "Rad etish".
 ```
 
 ### B12. Adminka: bosh panel

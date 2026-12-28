@@ -19,7 +19,7 @@ import { api } from "@/lib/api/client";
 import { $api } from "@/lib/api/query";
 import { useSession } from "@/lib/api/session";
 import type { Application, ApplicationDetail, ApplicationStatus, OrderingOf } from "@/lib/api/types";
-import { APPLICATION_STATUS, optionsOf, PHONE_CHECK, phoneCheckOf, REGION_OPTIONS } from "@/lib/domain/labels";
+import { APPLICATION_STATUS, optionsOf, PHONE_CHECK, phoneCheckOf } from "@/lib/domain/labels";
 import { isOpenApplication } from "@/lib/domain/rules";
 import { formatRecent } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
@@ -32,7 +32,9 @@ type Ordering = OrderingOf<"/api/v1/staff/applications">;
 const COLUMNS: Column<Application, Ordering>[] = [
   { key: "name", header: "Usta", ordering: "first_name", cell: (item) => <span className="font-medium">{item.first_name} {item.last_name}</span> },
   { key: "phone", header: "Telefon", from: 590, cell: (item) => <PhoneLink phone={item.phone} /> },
-  { key: "region", header: "Hudud", from: 760, cell: (item) => item.region || "Aniqlanmagan" },
+  { key: "experience", header: "Tajriba", from: 760, cell: (item) => <span className="num">{item.experience_years} yil</span> },
+  { key: "team", header: "Brigada", from: 760, cell: (item) => (item.team_size === null ? "—" : <span className="num">{item.team_size} kishi</span>) },
+  { key: "warranty", header: "Kafolat", from: 760, cell: (item) => <span className="block max-w-28 truncate">{item.warranty || "—"}</span> },
   { key: "check", header: "Tasdiqlash", cell: (item) => <StatusBadge {...phoneCheckOf(item)} /> },
   { key: "time", header: "Vaqt", align: "right", from: 700, ordering: "created_at", cell: (item) => <span className="num">{formatRecent(item.created_at)}</span> },
 ];
@@ -75,12 +77,11 @@ function Actions({ application, onReview, onDone }: {
 export function Invoices() {
   const [status, setStatus] = useState<ApplicationStatus | "">("new");
   const [checked, setChecked] = useState<keyof typeof PHONE_CHECK | "">("");
-  const [region, setRegion] = useState("");
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
 
-  const { state, params } = useList({ filters: { status, checked, region }, ordering: "-created_at" as Ordering });
+  const { state, params } = useList({ filters: { status, checked }, ordering: "-created_at" as Ordering });
   const { checked: chosenCheck, ...query } = params;
   const list = $api.useQuery("get", "/api/v1/staff/applications", { params: { query: { ...query, phone_confirmed: chosenCheck && chosenCheck === "true" } } }, { placeholderData: keepPreviousData });
   // Tanlanmagan bo'lsa, ro'yxatdagi birinchisi ochiq turadi
@@ -103,7 +104,6 @@ export function Invoices() {
             <SearchBar label="Ism yoki telefon" value={state.search} onChange={state.setSearch} />
             <CompactSelect label="Holat" emptyLabel="Barcha holatlar" options={optionsOf(APPLICATION_STATUS)} value={status} onChange={setStatus} />
             <CompactSelect label="Telefon tekshiruvi" emptyLabel="Barcha raqamlar" options={optionsOf(PHONE_CHECK)} value={checked} onChange={setChecked} />
-            <CompactSelect label="Hudud" emptyLabel="Barcha hududlar" options={REGION_OPTIONS} value={region} onChange={setRegion} />
           </Toolbar>
           <ServerTable
             caption="Usta arizalari"
@@ -125,7 +125,6 @@ export function Invoices() {
               <QueryView query={details} skeleton={<ListSkeleton />}>
                 {(application) => (
                   <>
-                    <h3 className="mb-3 text-h3 font-bold">{application.first_name} {application.last_name}</h3>
                     <ApplicationDetails application={application} />
                     <div className="mt-4">{actions}</div>
                   </>

@@ -81,20 +81,21 @@ STAFF = [
     ("+998900000004", "Nigora Salimova", "operator", True),
 ]
 
-# ism, familiya, telefon, viloyat, tajriba, raqami tasdiqlangan, necha daqiqa oldin
+# ism, familiya, telefon, yosh, tajriba, qilgan tomlari, brigada, oyiga obyekt, kafolat,
+# raqami tasdiqlangan, necha daqiqa oldin
 APPLICATIONS = [
-    ("Jasur", "Temirov", "+998901234501", "Toshkent shahri", 3, True, 28),
-    ("Diyor", "Bakirov", "+998912345678", "Samarqand", 5, False, 70),
-    ("Rustam", "To'rayev", "+998933456789", "Buxoro", 7, False, 100),
-    ("Anvar", "Sultonov", "+998944567890", "Farg'ona", 2, True, 135),
-    ("Azizbek", "Mahmudov", "+998955678901", "Toshkent shahri", 4, False, 150),
-    ("Eldor", "Rasulov", "+998977890123", "Andijon", 9, True, 230),
-    ("Siroj", "G'aniyev", "+998901122334", "Namangan", 1, True, 275),
-    ("Mansur", "Olimov", "+998933221100", "Qashqadaryo", 6, False, 355),
-    ("Baxtiyor", "Zokirov", "+998909988776", "Xorazm", 11, True, 1220),
-    ("Oybek", "Fayziyev", "+998945566778", "Navoiy", 3, False, 1305),
-    ("Hasan", "Abdullayev", "+998998877665", "Jizzax", 8, False, 1330),
-    ("Zohid", "Normatov", "+998917654321", "Surxondaryo", 2, True, 1410),
+    ("Jasur", "Temirov", "+998901234501", 29, 3, "Profnastil", 3, 2, "Ha", True, 28),
+    ("Diyor", "Bakirov", "+998912345678", 34, 5, "Profnastil, Ondulin", 4, 3, "Ha", False, 70),
+    ("Rustam", "To'rayev", "+998933456789", 41, 7, "Profnastil, Shifer", 6, 4, "Ha", False, 100),
+    ("Anvar", "Sultonov", "+998944567890", 24, 2, "Shifer", 2, 1, "Yo'q", True, 135),
+    ("Azizbek", "Mahmudov", "+998955678901", 31, 4, "Metallocherepitsa", 4, 2, "Ha", False, 150),
+    ("Eldor", "Rasulov", "+998977890123", 45, 9, "Metallocherepitsa", 8, 5, "Ha", True, 230),
+    ("Siroj", "G'aniyev", "+998901122334", 22, 1, "Profnastil", 2, 1, "Yo'q", True, 275),
+    ("Mansur", "Olimov", "+998933221100", 38, 6, "Shifer, Profnastil", 5, 3, "Ha", False, 355),
+    ("Baxtiyor", "Zokirov", "+998909988776", 49, 11, "Metallocherepitsa", 7, 4, "Ha", True, 1220),
+    ("Oybek", "Fayziyev", "+998945566778", 27, 3, "Profnastil", 3, 2, "Yo'q", False, 1305),
+    ("Hasan", "Abdullayev", "+998998877665", 43, 8, "Shifer, Profnastil", 5, 3, "Ha", False, 1330),
+    ("Zohid", "Normatov", "+998917654321", 26, 2, "Profnastil", 3, 1, "Yo'q", True, 1410),
 ]
 
 # mahsulot turi: coin berish sababi

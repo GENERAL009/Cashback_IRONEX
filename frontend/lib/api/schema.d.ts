@@ -2777,6 +2777,17 @@ export interface components {
             experience_years: number;
             /** Specialties */
             specialties: string[];
+            /** Age */
+            age: number | null;
+            /** Team Size */
+            team_size: number | null;
+            /** Monthly Objects */
+            monthly_objects: number | null;
+            /**
+             * Warranty
+             * @description Ha yoki Yo'q, eski arizada erkin matn
+             */
+            warranty: string;
             /**
              * Phone Confirmed
              * @description Raqam egasi kod bilan kirib ko'rgan yoki operator u bilan gaplashgan
@@ -2831,6 +2842,17 @@ export interface components {
             experience_years: number;
             /** Specialties */
             specialties: string[];
+            /** Age */
+            age: number | null;
+            /** Team Size */
+            team_size: number | null;
+            /** Monthly Objects */
+            monthly_objects: number | null;
+            /**
+             * Warranty
+             * @description Ha yoki Yo'q, eski arizada erkin matn
+             */
+            warranty: string;
             /**
              * Phone Confirmed
              * @description Raqam egasi kod bilan kirib ko'rgan yoki operator u bilan gaplashgan
@@ -2856,18 +2878,10 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Age */
-            age: number | null;
-            /** Team Size */
-            team_size: number | null;
-            /** Monthly Objects */
-            monthly_objects: number | null;
             /** Work Areas */
             work_areas: string;
             /** Price Per M2 */
             price_per_m2: number | null;
-            /** Warranty */
-            warranty: string;
             /** Reference Phones */
             reference_phones: string[];
             /**
