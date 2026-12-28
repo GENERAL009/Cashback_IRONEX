@@ -4,7 +4,7 @@ import { CalendarClock, ChevronRight, Gift, LifeBuoy, type LucideIcon, PackageCh
 import Link from "next/link";
 import { CoinBalance } from "@/components/brand/coin";
 import { LevelMedal } from "@/components/brand/level";
-import { RoofMark } from "@/components/brand/logo";
+import { LogoMark } from "@/components/brand/logo";
 import { UstaHeader } from "@/components/layout/usta-header";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -99,7 +99,7 @@ export function UstaDashboard() {
   const me = useMe();
   return (
     <>
-      <UstaHeader title={me.data ? `Salom, ${me.data.first_name}` : "Salom"} leading={<RoofMark className="w-9 shrink-0 lg:hidden" />} />
+      <UstaHeader title={me.data ? `Salom, ${me.data.first_name}` : "Salom"} leading={<LogoMark className="w-8 shrink-0 lg:hidden" />} />
       <QueryView query={me}>{(data) => <Overview me={data} />}</QueryView>
     </>
   );

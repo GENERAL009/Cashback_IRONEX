@@ -7,6 +7,8 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
+  /* Logotipning rasmiy oltin rangi */
+  --color-brand: #daa920;
   --color-gold: #d4af37;
   --color-gold-light: #efd27a;
   --color-gold-dark: #a37f22;

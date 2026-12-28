@@ -1,4 +1,4 @@
-import { ROOF_PATHS } from "@/components/brand/logo";
+import { LOGO } from "@/components/brand/logo";
 import { formatDate, formatDecimal, formatNumber } from "@/lib/format";
 import { download, pdfFromPages } from "@/lib/pdf";
 import { type Point, rangeOf } from "./calc/polygon";
@@ -90,15 +90,11 @@ function drawHeader(sheet: Sheet) {
   sheet.draw((context, y) => {
     context.save();
     context.translate(PAGE.margin, y);
-    context.scale(1.35, 1.35);
-    for (const { d, fill } of ROOF_PATHS) {
-      context.fillStyle = fill;
-      context.fill(new Path2D(d));
-    }
+    context.fillStyle = "#000";
+    context.fill(new Path2D(LOGO.path));
     context.restore();
   });
   sheet.skip(40);
-  sheet.text("IRONEX", PAGE.margin + 190, { size: 46, weight: 800 });
   sheet.text(formatDate(new Date().toISOString()), sheet.right, { color: MUTED, align: "right" });
   sheet.skip(34);
 }

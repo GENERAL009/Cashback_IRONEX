@@ -2,6 +2,7 @@ import { Lock } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/cn";
 import { METALS, metalOf } from "@/lib/domain/metals";
+import { MARK } from "./logo";
 
 const SHAPE = "M4 20 L12 10 H24 L31 18 L38 8 H51 L58 16 L65 8 H78 L85 18 L92 10 H104 L112 20 V120 Q112 126 106 126 H10 Q4 126 4 120Z";
 const RIDGES = [12, 24, 31, 38, 51, 58, 65, 78, 85, 92, 104];
@@ -31,7 +32,7 @@ export function LevelPlate({ level, className }: { level: LevelInfo; className?:
       ))}
       <path d="M4 20 L12 10 H24 L31 18 L38 8 H51 L58 16 L65 8 H78 L85 18 L92 10 H104 L112 20 V30 H4Z" fill={`url(#${id}-fold)`} opacity=".35" />
       <rect x="10" y="46" width="96" height="74" rx="4" fill="none" stroke={metal.text} strokeOpacity=".22" />
-      <path d="M0 36 44 4 58 14 47 18 24 36ZM40 36 76 0 120 36H98L76 16 66 25 56 28 50 36Z" transform="translate(32 56) scale(.433)" fill={metal.text} fillOpacity=".8" />
+      <path d={MARK} transform="translate(45.25 54) scale(.46)" fill={metal.text} fillOpacity=".8" />
       <text x="58" y="103" textAnchor="middle" fontSize="20" fontWeight="750" fill={metal.text}>{level.name}</text>
     </svg>
   );
@@ -48,7 +49,7 @@ export function LevelMedal({ level, locked, className }: { level: LevelInfo; loc
     >
       <span className="grid size-full place-items-center rounded-full" style={{ background: `linear-gradient(145deg, ${metal.mid}, ${metal.light} 55%, ${metal.mid})` }}>
         {locked ? <Lock className="size-4.5" /> : (
-          <svg viewBox="0 0 120 36" className="w-7"><path d="M0 36 44 4 58 14 47 18 24 36ZM40 36 76 0 120 36H98L76 16 66 25 56 28 50 36Z" fill="currentColor" fillOpacity=".7" /></svg>
+          <svg viewBox="0 0 55.4 55" className="w-5"><path d={MARK} fill="currentColor" fillOpacity=".7" /></svg>
         )}
       </span>
     </span>
