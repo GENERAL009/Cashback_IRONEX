@@ -16,6 +16,7 @@ import { $api, useMe } from "@/lib/api/query";
 import type { UstaMe } from "@/lib/api/types";
 import { levelPercent } from "@/lib/domain/rules";
 import { formatDate, formatNumber } from "@/lib/format";
+import { InstallApp } from "./install-app";
 
 const RECENT = 5;
 
@@ -86,6 +87,7 @@ function Overview({ me }: { me: UstaMe }) {
         <section className="py-4 sm:py-6"><CoinBalance balance={me.coin_balance} /></section>
         <LevelCard me={me} />
         <ButtonLink href="/kabinet/sovgalar" size="lg" block><Gift className="size-5" aria-hidden />Sovg'a tanlash</ButtonLink>
+        <InstallApp />
       </div>
       <div className="space-y-4 lg:space-y-6">
         <Card flush className="overflow-hidden"><Shortcuts me={me} /></Card>
