@@ -28,6 +28,7 @@ import { isPhone, PHONE_ERROR, useForm } from "@/lib/use-form";
 import { LeadActions } from "./lead-actions";
 import { linesOf } from "./lead-note";
 import { useCategories } from "./lists";
+import { coinsOf, type OrderUsta, OrderUstaField } from "./order-usta";
 import { savedPrices, savePrices } from "./saved-prices";
 
 const UNITS: Record<EstimateRow["unit"], Unit> = { "p. m": "metr", dona: "dona" };
@@ -80,7 +81,7 @@ function Workspace({ lead }: { lead?: Lead }) {
   const send = useIdempotent();
 
   const { values, errors, set, handle } = useForm(
-    { clientName: "", clientPhone: "", documentRef: "", service: null as number | null, prices: savedPrices(), skipped: [] as string[] },
+    { clientName: "", clientPhone: "", usta: null as OrderUsta | null, documentRef: "", service: null as number | null, prices: savedPrices(), skipped: [] as string[] },
     ({ clientName, clientPhone, documentRef, prices, skipped }) => {
       const taken = rows.filter(({ key }) => !skipped.includes(key));
       return {
@@ -99,10 +100,13 @@ function Workspace({ lead }: { lead?: Lead }) {
   const taken = lines.filter((line) => line.taken);
   const total = taken.reduce((sum, line) => sum + line.sum, values.service ?? 0);
 
-  const submit = handle(async ({ clientName, clientPhone, documentRef, service }) => {
-    const categoryOf = (code: string) => (categories.find((category) => category.code === code) ?? categories[0]).id;
+  const categoryOf = (code: string) => (categories.find((category) => category.code === code) ?? categories[0])?.id ?? "";
+  const coins = coinsOf(taken.map(({ category, sum }) => ({ categoryId: categoryOf(category), amount: sum })), categories);
+
+  const submit = handle(async ({ clientName, clientPhone, usta, documentRef, service }) => {
     const body = {
       ...(lead ? { lead_id: lead.id } : { client_name: clientName.trim(), client_phone: clientPhone }),
+      usta_id: usta?.id,
       document_ref: documentRef.trim(),
       service_amount: service ?? 0,
       note: describeHouse(plan, model, settings),
@@ -164,6 +168,7 @@ function Workspace({ lead }: { lead?: Lead }) {
                 <Input label="Hujjat raqami" maxLength={64} value={values.documentRef} error={errors.documentRef} onChange={(event) => set("documentRef", event.target.value)} />
                 <NumberInput label="Yetkazish va o'rnatish, so'm" value={values.service} onChange={(service) => set("service", service)} />
               </div>
+              <OrderUstaField usta={values.usta} coins={coins} onChange={(usta) => set("usta", usta)} />
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">{result}</div>
             </form>
           </Card>

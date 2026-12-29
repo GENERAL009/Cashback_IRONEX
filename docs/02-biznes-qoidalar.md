@@ -8,7 +8,7 @@ Coin bitta: usta uni sovg'aga almashtiradi, bosqich va reyting ham shu coindan h
 
 | Qayerdan keladi | Do'konda sarflanadimi | Bosqich va reytingga qo'shiladimi |
 |---|---|---|
-| Admin beradi | Ha | **Ha** |
+| Zakaz uchun avtomatik yoki admin beradi | Ha | **Ha** |
 | Promokod, ruletka, reyting mukofoti | Ha | Yo'q |
 
 Shunday qilinganining sababi: coin sarflagan usta orqaga tushmaydi, promokod yoki ruletkadan yutgan usta esa haqiqiy ishsiz oldinga chiqmaydi. Admin qaytarib olgan coin bosqich va reytingdan ham ayiriladi.
@@ -39,36 +39,39 @@ Jasur usta yanvarda 1 200 000 coin oldi va Kumushga chiqdi. Boshqa coin olmasa, 
 
 ## 2.3. Coin berish
 
-Coinni korxona beradi: **admin ustani o'zi tanlaydi** va quyidagilarni yozadi.
+Coin ikki yo'l bilan beriladi: zakaz uchun [avtomatik](#25-sorov-va-zakazlar) yoki qo'lda. Qo'lda berishda **admin ustani o'zi tanlaydi** va quyidagilarni yozadi.
 
 | Maydon | Qoida |
 |---|---|
 | Coin | Butun son, 0 emas. Manfiy son tuzatish uchun |
 | Sabab | Majburiy, kamida 3 belgi. Usta ham uni ko'radi |
 
-- Operator coin bera olmaydi, faqat tarixni ko'radi. Tekshiruv serverda.
+- Operator qo'lda coin bera olmaydi, faqat tarixni ko'radi. Tekshiruv serverda.
 - Coin va bosqich birga yoziladi yoki hech biri yozilmaydi. Usta darhol xabar oladi.
 - Har bir berish tarixda qoladi: kim, kimga, qachon, qancha, nima uchun. Yozuvni o'zgartirib yoki o'chirib bo'lmaydi, buni bazaning o'zi to'xtatadi.
 - **Adashganda** admin o'sha ustaga manfiy son yozadi. Balans 0 dan pastga tushmaydi: usta coinni sarflab bo'lgan bo'lsa, faqat qolgani qaytarib olinadi.
 - Tugma ikki marta bosilsa yoki internet uzilib qayta yuborilsa, coin bir marta yoziladi.
 
-## 2.4. Miqdorni admin o'zi belgilaydi
+## 2.4. Mahsulot foizi
 
-Savdoga qarab qancha berishni korxona o'zi hal qiladi. Yordam uchun "Sozlamalar → Mahsulotlar" da har mahsulotga foiz yoziladi (boshlang'ich qiymat 0%). Admin coin berishda mahsulot va savdo summasini kiritsa, coin shu foizdan hisoblanadi: 10 000 000 so'm × 2,5% = 250 000 coin, kasr tashlab yuboriladi. Admin chiqqan sonni o'zgartirishi mumkin.
+"Sozlamalar → Mahsulotlar" da admin har mahsulotga foiz yozadi (boshlang'ich qiymat 0%). Zakaz uchun coin shu foizdan hisoblanadi. Admin qo'lda coin berishda ham mahsulot va savdo summasini kiritsa, coin shu foizdan hisoblanadi: 10 000 000 so'm × 2,5% = 250 000 coin, kasr tashlab yuboriladi. Admin chiqqan sonni o'zgartirishi mumkin.
 
-Coin baribir **o'zidan berilmaydi**: zakaz ustaga bog'lanmagan, tasdiqni admin beradi. Foiz o'zgarsa, oldin berilgan coin o'zgarmaydi. Mahsulot nomi ham shu yerda o'zgaradi va eski zakazlarda ham yangi nom ko'rinadi.
+Foiz o'zgarsa, oldin berilgan coin o'zgarmaydi. Mahsulot nomi ham shu yerda o'zgaradi va eski zakazlarda ham yangi nom ko'rinadi.
 
 ## 2.5. So'rov va zakazlar
 
 - 3D konfigurator narx ko'rsatmaydi, faqat mahsulotlar sonini. "Hisoblash uchun ariza yuborish" adminkadagi "So'rovlar" ga tushadi. Operator so'rovni ochsa, mijozning uyi 3D tahrirlagichda chiqadi: narxlarni yozib, shu yerdan zakaz yaratadi. Zakazni so'rovsiz ham 3D da noldan yig'ish mumkin.
-- Zakazlar korxonaning ichki hisobi: holati, to'lovi, qaytarilishi. **Zakaz ustaga bog'lanmaydi va coin bermaydi.**
+- Xodim zakazda ustani tanlaydi (ixtiyoriy) va zakaz yopilguncha almashtira oladi.
+- Zakaz **100% to'langan va bajarilgan** bo'lsa, coin ustaga darhol o'zi yoziladi. Ikki shartdan qaysi biri oxirgi bajarilsa, o'shanda.
+- Har qator summasi o'z mahsuloti foiziga ko'paytiriladi, kasr tashlanadi. Yetkazish va o'rnatish hisobga kirmaydi. Foiz coin yozilgan paytdagisi olinadi va zakazda saqlanadi.
+- Usta tanlanmagan yoki bekor qilingan zakaz coin bermaydi.
 - Usta mijoz yozdirmaydi, referal kod yo'q.
 
 ## 2.6. Suiiste'moldan himoya
 
 | Xavf | Chora |
 |---|---|
-| Xodim tanishiga coin yozadi | Coinni faqat admin beradi, sabab majburiy, har yozuv tarixda va audit jurnalida |
+| Xodim tanishiga coin yozadi | Qo'lda faqat admin beradi, sabab majburiy. Zakaz uchun coin to'liq to'lov va hujjat raqamisiz yozilmaydi. Har yozuv tarixda va audit jurnalida |
 | Birov boshqa odamning raqami bilan ariza qoldiradi | Operator qo'ng'iroq qilib tekshiradi, adminkada raqam "tasdiqlanmagan" deb turadi. Bitta raqam bitta usta |
 | Birov ustaning raqami bilan uning kabinetiga kiradi | Kirish kodi faqat raqam egasining o'ziga boradi: SMS bilan yoki uning Telegram chatiga |
 | Kodni yoki parolni terib topish | Bitta kodga 5 ta urinish, kod 3 daqiqa yashaydi. Parolga ham urinishlar cheklangan |
@@ -77,8 +80,9 @@ Coin baribir **o'zidan berilmaydi**: zakaz ustaga bog'lanmagan, tasdiqni admin b
 
 ## 2.7. Qaytarish (vozvrat)
 
-- Admin qaytarishni tasdiqlasa, summa savdodan ayiriladi. Coin **o'zgarmaydi**.
-- Shu savdo uchun coin berilgan bo'lsa, admin uni [2.3](#23-coin-berish) bo'yicha manfiy son bilan o'zi tuzatadi.
+- Admin qaytarishni tasdiqlasa, summa savdodan ayiriladi va zakaz uchun berilgan coin ham mos kamayadi. Foiz coin berilgan paytdagisi olinadi.
+- Balans manfiy bo'lmaydi: usta coinni sarflab bo'lgan bo'lsa, faqat qolgani qaytarib olinadi.
+- Shu savdo uchun coin qo'lda berilgan bo'lsa, admin uni [2.3](#23-coin-berish) bo'yicha manfiy son bilan o'zi tuzatadi.
 - Yopilgan oy reytingi o'zgarmaydi. Coin tuzatilsa, ayirma joriy oyga yoziladi.
 
 ## 2.8. Sovg'alar

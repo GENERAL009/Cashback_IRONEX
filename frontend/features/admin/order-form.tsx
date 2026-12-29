@@ -13,12 +13,13 @@ import { formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
 import { isPhone, PHONE_ERROR, useForm } from "@/lib/use-form";
 import { toOptions, useCategories } from "./lists";
+import { coinsOf, type OrderUsta, OrderUstaField } from "./order-usta";
 
 const UNITS = optionsOf(UNIT);
 const NEW_ITEM = { categoryId: "", title: "", quantity: "", unit: "m2" as Unit, amount: null as number | null };
 type Item = typeof NEW_ITEM;
 
-const EMPTY = { clientName: "", clientPhone: "", documentRef: "", service: null as number | null, items: [NEW_ITEM] };
+const EMPTY = { clientName: "", clientPhone: "", usta: null as OrderUsta | null, documentRef: "", service: null as number | null, items: [NEW_ITEM] };
 type Values = typeof EMPTY;
 
 const toQuantity = (text: string) => Number(text.replace(",", "."));
@@ -66,9 +67,10 @@ export function OrderFormModal({ lead, onClose }: { lead?: Lead; onClose: () => 
   const changeItem = (index: number, changes: Partial<Item>) =>
     set("items", values.items.map((item, position) => (position === index ? { ...item, ...changes } : item)));
 
-  const submit = handle(async ({ clientName, clientPhone, documentRef, service, items }) => {
+  const submit = handle(async ({ clientName, clientPhone, usta, documentRef, service, items }) => {
     const body = {
       ...(lead ? { lead_id: lead.id } : { client_name: clientName.trim(), client_phone: clientPhone }),
+      usta_id: usta?.id,
       document_ref: documentRef.trim(),
       service_amount: service ?? 0,
       items: items.map(({ categoryId, title, quantity, unit, amount }) => ({
@@ -122,6 +124,7 @@ export function OrderFormModal({ lead, onClose }: { lead?: Lead; onClose: () => 
           </ul>
           <Button variant="secondary" size="sm" className="mt-3" onClick={() => set("items", [...values.items, NEW_ITEM])}><Plus className="size-4" aria-hidden />Mahsulot qo'shish</Button>
         </section>
+        <OrderUstaField usta={values.usta} coins={coinsOf(values.items, categories)} onChange={(usta) => set("usta", usta)} />
         <button type="submit" hidden aria-hidden />
       </form>
     </Modal>

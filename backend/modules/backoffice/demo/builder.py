@@ -428,6 +428,7 @@ class DemoBuilder:
                 client_phone=client[1],
                 client_name=client[0],
                 lead_id=None,
+                usta_id=None,
                 document_ref=f"SH-{self.documents}",
                 service_amount=0,
                 note="",

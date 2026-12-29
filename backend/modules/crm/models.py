@@ -130,7 +130,7 @@ class SalesOrder(EditableModel):
     number = models.CharField(max_length=32, unique=True)
     document_ref = models.CharField(max_length=64)
     client = models.ForeignKey(Client, on_delete=models.PROTECT, related_name="orders")
-    # Faqat eski yozuvlarda
+    # Mijozni olib kelgan usta: zakaz uchun coin shunga beriladi (docs 2.5)
     usta = models.ForeignKey(
         Usta, on_delete=models.PROTECT, null=True, blank=True, related_name="orders"
     )
@@ -143,6 +143,8 @@ class SalesOrder(EditableModel):
     service_amount = models.PositiveBigIntegerField(default=0)
     paid_amount = models.PositiveBigIntegerField(default=0)
     returned_amount = models.PositiveBigIntegerField(default=0)
+    # Shu zakaz uchun ustada turgan coin. Bo'sh: hali hisoblanmagan
+    coin_amount = models.PositiveBigIntegerField(null=True, blank=True)
     note = models.TextField(blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
@@ -169,6 +171,8 @@ class OrderItem(BaseModel):
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     unit = models.CharField(max_length=8, choices=Unit)
     amount = models.PositiveBigIntegerField()
+    # Coin berilgan paytdagi mahsulot foizi: keyin foiz o'zgarsa ham qaytarish shundan hisoblanadi
+    coin_bps = models.PositiveSmallIntegerField(default=0)
     # Eski yozuvlarda: qatorga cashback berilganmi
     cashback_eligible = models.BooleanField(default=True)
 

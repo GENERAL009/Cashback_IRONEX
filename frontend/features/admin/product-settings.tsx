@@ -63,7 +63,7 @@ function ProductTable({ saved }: { saved: Category[] }) {
         </table>
         <div className="space-y-4 border-t border-line p-4 sm:px-5">
           <p className={error ? "text-error" : "text-muted"} role={error ? "alert" : undefined}>
-            {error ?? "Ustaga coin berishda mahsulot va savdo summasi tanlansa, coin shu foizdan hisoblanadi. Oldin berilgan coin o'zgarmaydi. Yangi nom eski zakazlarda ham ko'rinadi."}
+            {error ?? "Zakazda usta tanlansa, zakaz bajarilib, to'liq to'langach unga shu foizdan coin beriladi. Oldin berilgan coin o'zgarmaydi. Yangi nom eski zakazlarda ham ko'rinadi."}
           </p>
           {isAdmin && (
             <div className="flex justify-end gap-3">

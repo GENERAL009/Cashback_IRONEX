@@ -149,6 +149,11 @@ def _next_number() -> str:
     return f"{timezone.localdate():%Y}-{number:06d}"
 
 
+def _check_usta(usta_id: UUID | None) -> None:
+    if usta_id and not Usta.objects.filter(pk=usta_id).exists():
+        raise AppError("usta_not_found", "Usta topilmadi", 404)
+
+
 def _set_items(order: SalesOrder, items: list[dict]) -> None:
     category_model = OrderItem._meta.get_field("category").related_model
     category_ids = {item["category_id"] for item in items}
@@ -173,11 +178,13 @@ def create_order(
     client_phone: str | None,
     client_name: str | None,
     lead_id: UUID | None,
+    usta_id: UUID | None,
     document_ref: str,
     service_amount: int,
     note: str,
     items: list[dict],
 ) -> SalesOrder:
+    _check_usta(usta_id)
     lead = None
     if lead_id:
         lead = Lead.objects.select_related("client").filter(pk=lead_id).first()
@@ -205,6 +212,7 @@ def create_order(
         document_ref=document_ref,
         client=client,
         lead=lead,
+        usta_id=usta_id,
         service_amount=service_amount,
         note=note,
         created_by=actor,
@@ -223,6 +231,7 @@ def _order_snapshot(order: SalesOrder) -> dict:
     return {
         "number": order.number,
         "document_ref": order.document_ref,
+        "usta": str(order.usta) if order.usta else None,
         "status": order.status,
         "total_amount": order.total_amount,
         "paid_amount": order.paid_amount,
@@ -243,6 +252,7 @@ def update_order(*, actor, order_id: UUID, changes: dict) -> SalesOrder:
         raise AppError("order_closed", "Yopilgan zakazni o'zgartirib bo'lmaydi")
     before = _order_snapshot(order)
     items = changes.pop("items", None)
+    _check_usta(changes.get("usta_id"))
     for field, value in changes.items():
         setattr(order, field, value)
     if items is not None:
@@ -278,6 +288,7 @@ def add_payment(
     )
     order.paid_amount += amount
     order.save(update_fields=["paid_amount", "updated_at"])
+    _sync_coins(actor, order)
     after = {"order": order.number, "amount": amount, "method": method}
     record(actor=actor, action="order.payment_added", obj=payment, after=after)
     return order
@@ -295,6 +306,7 @@ def transition_order(*, actor, order_id: UUID, status: str, reason: str = "") ->
     order.save(update_fields=["status", "completed_at", "updated_at"])
     if status == Order.COMPLETED and order.lead_id:
         Lead.objects.filter(pk=order.lead_id).update(status=Lead.Status.COMPLETED)
+    _sync_coins(actor, order)
     record(
         actor=actor,
         action="order.status_changed",
@@ -303,6 +315,50 @@ def transition_order(*, actor, order_id: UUID, status: str, reason: str = "") ->
         after={"status": status, "reason": reason},
     )
     return order
+
+
+# --- Zakaz uchun coin (docs 2.5) ------------------------------------------------------------
+
+
+def _coins_from(amount: int, bps: int) -> int:
+    return amount * bps // 10_000
+
+
+def expected_coins(order: SalesOrder) -> int:
+    """Hozirgi foiz bo'yicha, `items__category` bilan olingan zakaz uchun."""
+    return sum(_coins_from(item.amount, item.category.cashback_bps) for item in order.items.all())
+
+
+def _sync_coins(actor, order: SalesOrder) -> None:
+    """Bajarilgan va to'liq to'langan zakaz uchun coin beradi, tovar qaytsa kamaytiradi.
+
+    Zakaz qulflangan holda chaqiriladi. Necha marta chaqirilsa ham natija bir xil: ustada turgan
+    coin `coin_amount` da, faqat ayirma yoziladi.
+    """
+    if order.usta_id is None:
+        return
+    if order.coin_amount is None:
+        is_paid = order.paid_amount >= order.total_amount - order.returned_amount
+        if order.status != Order.COMPLETED or not is_paid:
+            return
+        for item in order.items.select_related("category"):
+            item.coin_bps = item.category.cashback_bps
+            item.save(update_fields=["coin_bps"])
+
+    returned = _returned_by_item(order, [OrderReturn.Status.APPROVED])
+    due = sum(
+        _coins_from(item.amount - returned[item.pk], item.coin_bps) for item in order.items.all()
+    )
+    given = order.coin_amount or 0
+    change = due - given
+    if change < 0:
+        # Balans manfiy bo'lmaydi: usta sarflab bo'lgan coin qaytmaydi
+        change = -min(-change, max(loyalty.lock_wallet(order.usta_id).balance, 0))
+    if change:
+        reason = f"Zakaz {order.number}" + (", tovar qaytarildi" if change < 0 else "")
+        loyalty.grant_coins(actor=actor, usta_id=order.usta_id, amount=change, reason=reason)
+    order.coin_amount = given + change
+    order.save(update_fields=["coin_amount", "updated_at"])
 
 
 # --- Qaytarish ----------------------------------------------------------------------------
@@ -359,7 +415,7 @@ def _lock_return(return_id: UUID) -> tuple[SalesOrder, OrderReturn]:
 
 @transaction.atomic
 def approve_return(*, actor, return_id: UUID) -> OrderReturn:
-    """Savdo summasini kamaytiradi. Coin o'zgarmaydi: kerak bo'lsa, admin uni o'zi tuzatadi."""
+    """Savdo summasini kamaytiradi. Zakaz uchun berilgan coin ham mos kamayadi."""
     order, order_return = _lock_return(return_id)
     order_return.status = OrderReturn.Status.APPROVED
     order_return.handled_by = actor
@@ -369,6 +425,7 @@ def approve_return(*, actor, return_id: UUID) -> OrderReturn:
     if order.returned_amount >= order.total_amount - order.service_amount:
         order.status = Order.RETURNED
     order.save(update_fields=["returned_amount", "status", "updated_at"])
+    _sync_coins(actor, order)
     after = {"order": order.number, "amount": order_return.amount}
     record(actor=actor, action="return.approved", obj=order_return, after=after)
     return order_return

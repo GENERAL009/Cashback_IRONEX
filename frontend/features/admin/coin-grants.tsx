@@ -108,7 +108,7 @@ export function CoinGrants({ initialUstaId }: { initialUstaId: string | null }) 
                 <ChosenUsta usta={usta} onChange={() => setUstaId(null)} />
                 <CoinGrantForm key={`${usta.id} ${mode}`} usta={usta} mode={mode} onDone={() => setUstaId(null)} />
               </>
-            ) : <UstaPicker onPick={setUstaId} />}
+            ) : <UstaPicker onPick={({ id }) => setUstaId(id)} />}
           </Tabs>
         </Card>
         <History usta={usta} />

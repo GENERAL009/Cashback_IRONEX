@@ -25,9 +25,9 @@ function ReviewDialog({ review: { item, approve }, onClose }: { review: Review; 
   const params = { path: { return_id: item.id } };
   const what = `${item.order_number}, ${formatNumber(item.amount)} so'm.`;
   if (!approve) {
-    return <ReasonDialog onClose={onClose} title="Qaytarish rad etilsinmi?" description={`${what} Ustaga berilgan coin o'zi kamaymaydi, kerak bo'lsa uni Coin berish bo'limida qaytarib oling.`} confirmLabel="Rad etish" danger success="Qaytarish rad etildi" onConfirm={(reason) => api.POST("/api/v1/staff/returns/{return_id}/reject", { params, body: { reason } })} />;
+    return <ReasonDialog onClose={onClose} title="Qaytarish rad etilsinmi?" description={`${what}`} confirmLabel="Rad etish" danger success="Qaytarish rad etildi" onConfirm={(reason) => api.POST("/api/v1/staff/returns/{return_id}/reject", { params, body: { reason } })} />;
   }
-  return <ConfirmationDialog open onClose={onClose} title="Qaytarish tasdiqlansinmi?" description={what} confirmLabel="Tasdiqlash" success="Qaytarish tasdiqlandi" onConfirm={() => api.POST("/api/v1/staff/returns/{return_id}/approve", { params })} />;
+  return <ConfirmationDialog open onClose={onClose} title="Qaytarish tasdiqlansinmi?" description={`${what} Zakaz ustaga ulangan bo'lsa, uning coini ham mos kamayadi.`} confirmLabel="Tasdiqlash" success="Qaytarish tasdiqlandi" onConfirm={() => api.POST("/api/v1/staff/returns/{return_id}/approve", { params })} />;
 }
 
 export function Returns() {

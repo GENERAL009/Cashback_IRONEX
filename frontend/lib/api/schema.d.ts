@@ -1009,7 +1009,7 @@ export interface paths {
         put?: never;
         /**
          * Create Order
-         * @description Mijozning ochiq so'rovi bo'lsa, zakaz o'zi unga ulanadi. Zakaz coin bermaydi.
+         * @description Mijozning ochiq so'rovi bo'lsa, zakaz o'zi unga ulanadi.
          */
         post: operations["modules_crm_api_create_order"];
         delete?: never;
@@ -1104,7 +1104,7 @@ export interface paths {
         put?: never;
         /**
          * Request Return
-         * @description So'rov yaratadi. Admin tasdiqlagach summa savdodan ayiriladi, coin o'zgarmaydi.
+         * @description So'rov yaratadi. Admin tasdiqlagach summa savdodan, coin ustadan ayiriladi.
          */
         post: operations["modules_crm_api_request_return"];
         delete?: never;
@@ -3208,6 +3208,10 @@ export interface components {
             client_name: string;
             /** Client Phone */
             client_phone: string;
+            /** Usta Id */
+            usta_id: string | null;
+            /** Usta Name */
+            usta_name: string | null;
             /** Categories */
             categories: string[];
             status: components["schemas"]["OrderStatus"];
@@ -3259,6 +3263,10 @@ export interface components {
             client_name: string;
             /** Client Phone */
             client_phone: string;
+            /** Usta Id */
+            usta_id: string | null;
+            /** Usta Name */
+            usta_name: string | null;
             /** Categories */
             categories: string[];
             status: components["schemas"]["OrderStatus"];
@@ -3286,6 +3294,16 @@ export interface components {
             note: string;
             /** Lead Id */
             lead_id: string | null;
+            /**
+             * Coin Amount
+             * @description Ustaga berilgani. null: hali berilmagan
+             */
+            coin_amount: number | null;
+            /**
+             * Expected Coins
+             * @description Hozirgi foiz bo'yicha qancha beriladi
+             */
+            expected_coins: number;
             /** Items */
             items: components["schemas"]["OrderItemOut"][];
             /** Payments */
@@ -3401,6 +3419,11 @@ export interface components {
             client_phone?: string | null;
             /** Client Name */
             client_name?: string | null;
+            /**
+             * Usta Id
+             * @description Coin oladigan usta
+             */
+            usta_id?: string | null;
             /** Document Ref */
             document_ref: string;
             /**
@@ -3437,6 +3460,11 @@ export interface components {
         };
         /** OrderPatch */
         OrderPatch: {
+            /**
+             * Usta Id
+             * @description null: ustasiz
+             */
+            usta_id?: string | null;
             /** Document Ref */
             document_ref?: string;
             /** Service Amount */

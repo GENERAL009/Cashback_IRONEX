@@ -18,6 +18,7 @@ import { ORDER_STATUS, RETURN_STATUS, UNIT } from "@/lib/domain/labels";
 import { nextOrderStatuses } from "@/lib/domain/rules";
 import { formatDateTime, formatNumber } from "@/lib/format";
 import { useAction } from "@/lib/use-action";
+import { type OrderUsta, OrderUstaField } from "./order-usta";
 import { OrderPayments } from "./order-payments";
 import { ReturnDialog } from "./return-dialog";
 
@@ -83,6 +84,24 @@ function Returns({ returns }: { returns: OrderDetail["returns"] }) {
   );
 }
 
+/** Zakaz yopilguncha ustani almashtirish mumkin. Yopilgach coin kimga va qancha berilgani ko'rinadi. */
+function UstaSection({ order }: { order: OrderDetail }) {
+  const { run, pending } = useAction();
+  const usta = order.usta_id && order.usta_name ? { id: order.usta_id, name: order.usta_name } : null;
+  if (nextOrderStatuses(order.status).length > 0) {
+    const change = (next: OrderUsta | null) => run(
+      () => api.PATCH("/api/v1/staff/orders/{order_id}", { params: { path: { order_id: order.id } }, body: { usta_id: next?.id ?? null } }),
+      next ? "Usta tanlandi" : "Usta olib tashlandi",
+    );
+    return <OrderUstaField usta={usta} coins={order.expected_coins} disabled={pending} onChange={change} />;
+  }
+  if (!usta) return null;
+  const coins = order.coin_amount === null && order.status === "completed"
+    ? `To'liq to'langach ${formatNumber(order.expected_coins)} coin beriladi`
+    : `${formatNumber(order.coin_amount ?? 0)} coin`;
+  return <DetailList items={[["Usta", usta.name], ["Ustaga berilgan", <span key="coins" className="num">{coins}</span>]]} />;
+}
+
 function OrderView({ order }: { order: OrderDetail }) {
   return (
     <div className="space-y-6">
@@ -95,6 +114,7 @@ function OrderView({ order }: { order: OrderDetail }) {
           ["Yaratilgan", <span key="date" className="num">{formatDateTime(order.created_at)}</span>],
         ]}
       />
+      <UstaSection order={order} />
       <Items order={order} />
       {order.note && (
         <section>

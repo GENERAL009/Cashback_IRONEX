@@ -103,7 +103,9 @@ erDiagram
         string document_ref "shartnoma yoki chek raqami"
         uuid client_id FK
         uuid lead_id FK
+        uuid usta_id FK "coin oladigan usta, bo'sh bo'lishi mumkin"
         string status
+        bigint coin_amount "ustaga berilgani, bo'sh: hali yo'q"
         bigint total_amount "yetkazish bilan"
         bigint service_amount "yetkazish va o'rnatish"
         bigint paid_amount
@@ -120,6 +122,7 @@ erDiagram
         numeric quantity
         string unit "m2, dona, metr"
         bigint amount
+        int coin_bps "coin berilgan paytdagi foiz"
     }
     ORDER_PAYMENT {
         uuid id PK
@@ -140,7 +143,7 @@ erDiagram
 
 `SALES_ORDER.status`: `draft`, `confirmed`, `in_production`, `completed`, `cancelled`, `returned`.
 
-Eski yozuvlar saqlanadi: `client_attribution` jadvali, `lead.usta_id`, `sales_order.usta_id`, `order_item.cashback_eligible` ustunlari va `usta_form`, `referral` manbalari 2026-12-26 gacha bo'lgan davrdan qolgan. Yangi yozuvlarda ular ishlatilmaydi.
+Eski yozuvlar saqlanadi: `client_attribution` jadvali, `lead.usta_id`, `order_item.cashback_eligible` ustunlari va `usta_form`, `referral` manbalari 2026-12-26 gacha bo'lgan davrdan qolgan. Yangi yozuvlarda ular ishlatilmaydi.
 
 ## 5.4. Coin, hamyon va bosqich
 

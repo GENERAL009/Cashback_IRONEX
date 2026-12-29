@@ -444,6 +444,7 @@ class OrderIn(Schema):
     client_id: UUID | None = None
     client_phone: Phone | None = None
     client_name: FullName | None = None
+    usta_id: UUID | None = Field(None, description="Coin oladigan usta")
     document_ref: DocumentRef
     service_amount: int = Field(0, ge=0, le=10**12, description="Yetkazish va o'rnatish")
     note: str = Field("", max_length=4000)
@@ -451,6 +452,7 @@ class OrderIn(Schema):
 
 
 class OrderPatch(Schema):
+    usta_id: UUID | None = Field(None, description="null: ustasiz")
     document_ref: DocumentRef = None
     service_amount: int = Field(None, ge=0, le=10**12)
     note: str = Field(None, max_length=4000)
@@ -475,6 +477,8 @@ class OrderOut(Schema):
     client_id: UUID
     client_name: str = Field(alias="client.full_name")
     client_phone: str = Field(alias="client.phone")
+    usta_id: UUID | None
+    usta_name: str | None
     categories: list[str]
     status: SalesOrder.Status
     payment_status: PaymentStatus
@@ -484,6 +488,10 @@ class OrderOut(Schema):
     returned_amount: int
     completed_at: datetime | None
     created_at: datetime
+
+    @staticmethod
+    def resolve_usta_name(order):
+        return str(order.usta) if order.usta else None
 
     @staticmethod
     def resolve_categories(order):
@@ -544,14 +552,20 @@ class ReturnIn(Schema):
 class OrderDetailOut(OrderOut):
     note: str
     lead_id: UUID | None
+    coin_amount: int | None = Field(description="Ustaga berilgani. null: hali berilmagan")
+    expected_coins: int = Field(description="Hozirgi foiz bo'yicha qancha beriladi")
     items: list[OrderItemOut]
     payments: list[PaymentOut]
     returns: list[ReturnOut]
 
+    @staticmethod
+    def resolve_expected_coins(order):
+        return services.expected_coins(order)
+
 
 def _orders():
     return (
-        SalesOrder.objects.select_related("client")
+        SalesOrder.objects.select_related("client", "usta")
         .prefetch_related("items__category")
         .order_by("-created_at")
     )
@@ -618,7 +632,7 @@ def list_orders(
 
 @staff_router.post("/orders", response=OrderDetailOut)
 def create_order(request, data: OrderIn, key: OptionalIdempotencyKey = None):
-    """Mijozning ochiq so'rovi bo'lsa, zakaz o'zi unga ulanadi. Zakaz coin bermaydi."""
+    """Mijozning ochiq so'rovi bo'lsa, zakaz o'zi unga ulanadi."""
     return run_once(
         user_id=request.auth.pk,
         scope="order",
@@ -680,7 +694,7 @@ def list_returns(request, status: OrderReturn.Status | None = None):
 
 @staff_router.post("/orders/{order_id}/returns", response=ReturnOut)
 def request_return(request, order_id: UUID, data: ReturnIn):
-    """So'rov yaratadi. Admin tasdiqlagach summa savdodan ayiriladi, coin o'zgarmaydi."""
+    """So'rov yaratadi. Admin tasdiqlagach summa savdodan, coin ustadan ayiriladi."""
     return services.request_return(actor=request.auth, order_id=order_id, **data.dict())
 
 

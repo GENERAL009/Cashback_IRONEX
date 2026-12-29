@@ -144,7 +144,7 @@ sequenceDiagram
     O->>S: To'lov va bajarilganini belgilaydi
 ```
 
-So'rovga mijoz tanlagan profil, rang va maydon ham yoziladi. Ofisga o'zi kelgan mijozga operator so'rovsiz ham zakaz ochadi. Zakaz ustaga bog'lanmaydi.
+So'rovga mijoz tanlagan profil, rang va maydon ham yoziladi. Ofisga o'zi kelgan mijozga operator so'rovsiz ham zakaz ochadi. Zakazda usta tanlansa, zakaz to'liq to'lanib, bajarilgach unga coin o'zi yoziladi.
 
 So'rov holatlari: yangi, bog'lanildi, zakaz berdi, bajarildi, yo'qotildi. "Zakaz berdi" va "bajarildi" zakazga qarab o'zi qo'yiladi.
 
@@ -176,7 +176,7 @@ flowchart TD
     J --> K[Ustaga xabar, tarix va reyting]
 ```
 
-- Coinni faqat admin beradi. Operator "Coin berish" tarixini ko'radi, lekin yozolmaydi.
+- Qo'lda coinni faqat admin beradi, zakaz uchun coin o'zi yoziladi ([2.5](02-biznes-qoidalar.md#25-sorov-va-zakazlar)). Operator "Coin berish" tarixini ko'radi, lekin yozolmaydi.
 - Qoidalar: [2.3](02-biznes-qoidalar.md#23-coin-berish). Adashilsa, yozuv o'chirilmaydi, manfiy son bilan tuzatiladi.
 - Coin va bosqich **birga** yoziladi yoki hech biri yozilmaydi. Xabar yuborish keyin, alohida bajariladi.
 

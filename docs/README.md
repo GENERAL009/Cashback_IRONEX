@@ -52,6 +52,7 @@ flowchart LR
 | 2026-12-26 | Arizalar boshidan oxirigacha saytda yuradi |
 | 2026-12-26 | Usta SMS kod bilan kiradi, SMS ni korxonaning SIM kartali telefoni yuboradi. SMS ketmasa yoki 2 daqiqada kelmasa, kodni Telegram bot beradi. Bot boshqa ish qilmaydi |
 | 2026-12-26 | Coinni faqat admin beradi, qaysi ustaga berishni o'zi tanlaydi. Usta mijoz yozdirmaydi, zakaz coin bermaydi |
+| 2026-12-29 | Zakazda usta tanlanadi. Zakaz 100% to'lanib, bajarilgach coin mahsulot foizidan darhol o'zi yoziladi. Qo'lda berishni admin davom ettiradi. 2026-12-26 dagi "zakaz coin bermaydi" qarori bekor |
 | 2026-12-26 | Bosqich rangi faqat ko'rinish: foiz va imtiyoz bermaydi. Oxirgi davrda olingan coinga qaraydi, coin kelmasa asta tushadi, sarflash ta'sir qilmaydi |
 
 ## Taxminlar

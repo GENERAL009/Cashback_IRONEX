@@ -111,7 +111,7 @@ infra/             Caddy sozlamasi
 - **Qayta yuborilishi mumkin bo'lgan amal:** `core.idempotency.run_once` ichida bajariladi.
 - **Ro'yxatni saralash:** `core.ordering` dagi `sort` ga ruxsat etilgan maydonlar beriladi.
 - **Enum:** nomi butun loyihada takrorlanmasin (`LeadStatus`, `OrderStatus`), aks holda API sxemasida bir-birini bosib ketadi.
-- **Coin:** faqat `loyalty.services.post_coins` orqali o'zgaradi. Ustaga coinni admin beradi: `loyalty.services.grant_coins`.
+- **Coin:** faqat `loyalty.services.post_coins` orqali o'zgaradi. Ustaga coin `loyalty.services.grant_coins` bilan beriladi: admin qo'lda yoki to'langan va bajarilgan zakaz uchun (`crm.services._sync_coins`).
 - **Xabar:** asosiy tranzaksiya ichida `notifications.services.publish`, qayta ishlovchi funksiya modulning `handlers.py` faylida `@on_event` bilan yoziladi.
 - **Sahifa:** `app/` ga papka qo'shiladi, menyuga chiqishi uchun `lib/navigation.ts` ga qator yoziladi.
 

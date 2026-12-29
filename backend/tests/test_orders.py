@@ -1,6 +1,9 @@
 """Saytdan kelgan so'rovlar va zakazlar."""
 
-from modules.loyalty.models import CoinEntry
+import pytest
+
+from modules.catalog.models import ProductCategory
+from modules.loyalty.models import CoinEntry, Wallet
 from tests.conftest import Api, finish, pay
 
 LEAD = {
@@ -125,6 +128,20 @@ def test_order_and_payment_without_key(make_order, operator_api):
     assert response.json()["client_name"] == "Mijoz"
 
 
+def test_order_shows_and_changes_usta(usta, make_usta, make_order, operator_api, rate):
+    rate(250)
+    order = make_order(done=False, usta_id=str(usta.pk))
+    assert (order["usta_name"], order["coin_amount"]) == ("Jasur Karimov", None)
+    assert order["expected_coins"] == 250_000
+    path = f"/staff/orders/{order['id']}"
+    olim = make_usta("Olim", "Aliyev")
+    assert operator_api.patch(path, {"usta_id": str(olim.pk)})["usta_name"] == "Olim Aliyev"
+    assert operator_api.patch(path, {"note": "x"})["usta_id"] == str(olim.pk)
+    assert operator_api.patch(path, {"usta_id": None})["usta_name"] is None
+    unknown = {"usta_id": order["id"]}
+    assert operator_api.error("patch", path, unknown, status=404) == "usta_not_found"
+
+
 def test_order_filters(make_order, operator_api):
     make_order()
     make_order(done=False, category="stellaj", client_name="Anvar")
@@ -139,11 +156,91 @@ def test_order_filters(make_order, operator_api):
         assert operator_api.get(f"/staff/orders?{query}")["count"] == count, query
 
 
-def test_order_gives_no_coins(usta, make_order):
-    """Coinni faqat admin beradi: ustaning o'z telefoniga yozilgan zakaz ham coin bermaydi."""
+def test_order_without_usta_gives_no_coins(usta, make_order, rate):
+    """Usta tanlanmagan: uning o'z telefoniga yozilgan zakaz ham coin bermaydi."""
+    rate(250)
     order = make_order(client_phone=usta.user.phone, service_amount=2_000_000)
     assert (order["status"], order["total_amount"]) == ("completed", 12_000_000)
     assert not CoinEntry.objects.exists()
+
+
+# --- Zakaz uchun coin ---------------------------------------------------------------------
+
+
+@pytest.fixture
+def rate():
+    def set_rate(bps, category="profnastil"):
+        ProductCategory.objects.filter(code=category).update(cashback_bps=bps)
+
+    return set_rate
+
+
+def coins_of(usta):
+    return Wallet.objects.get(usta=usta).balance
+
+
+def test_coins_come_when_order_is_done_and_paid(usta, usta_api, make_order, operator_api, rate):
+    rate(250)
+    order = make_order(done=False, usta_id=str(usta.pk), service_amount=2_000_000)
+    path = f"/staff/orders/{order['id']}"
+    for status in ("confirmed", "in_production", "completed"):
+        operator_api.post(f"{path}/transition", {"status": status})
+    pay(operator_api, order, 11_999_999)
+    assert coins_of(usta) == 0
+    done = pay(operator_api, order, 1, key="oxirgi-tolov")
+    assert done["coin_amount"] == coins_of(usta) == 250_000  # yetkazish hisobga kirmaydi
+    pay(operator_api, order, 1, key="oxirgi-tolov")
+    assert coins_of(usta) == 250_000
+
+    entry = usta_api.get("/usta/wallet/entries")["items"][0]
+    assert (entry["kind"], entry["comment"]) == ("grant", f"Zakaz {order['number']}")
+    assert operator_api.get("/staff/coin-grants")["items"][0]["amount"] == 250_000
+
+
+def test_coins_when_paid_before_done(usta, make_order, operator_api, rate):
+    """Har mahsulot o'z foizi bilan, kasr tashlanadi. Keyingi foiz o'zgarishi ta'sir qilmaydi."""
+    rate(333)
+    order = make_order(amount=1_001, done=False, usta_id=str(usta.pk))
+    pay(operator_api, order, 1_001)
+    assert coins_of(usta) == 0
+    for status in ("confirmed", "in_production", "completed"):
+        operator_api.post(f"/staff/orders/{order['id']}/transition", {"status": status})
+    assert coins_of(usta) == 33
+    rate(1_000)
+    assert operator_api.get(f"/staff/orders/{order['id']}")["coin_amount"] == 33
+
+
+def test_no_coins_for_cancelled_or_zero_rate(usta, make_order, operator_api, rate):
+    order = make_order(usta_id=str(usta.pk))
+    assert order["coin_amount"] == 0
+    rate(250)
+    order = make_order(done=False, usta_id=str(usta.pk))
+    pay(operator_api, order, 10_000_000)
+    operator_api.post(f"/staff/orders/{order['id']}/transition", {"status": "cancelled"})
+    assert not CoinEntry.objects.exists()
+
+
+def test_return_takes_coins_back(usta, make_order, operator_api, admin_api, rate, grant):
+    rate(250)
+    order = make_order(usta_id=str(usta.pk))
+    rate(900)  # qaytarish berilgan paytdagi foiz bo'yicha
+    return_goods(order, 4_000_000, operator_api, admin_api)
+    assert coins_of(usta) == 150_000
+    grant(usta, -100_000)  # usta coinining bir qismi endi yo'q
+    return_goods(order, 6_000_000, operator_api, admin_api)
+    assert coins_of(usta) == 0
+    assert operator_api.get(f"/staff/orders/{order['id']}")["coin_amount"] == 100_000
+
+
+def test_return_that_closes_debt_gives_coins(usta, make_order, operator_api, admin_api, rate):
+    """Qarz qaytgan tovar hisobidan yopildi: coin faqat qolgan tovar uchun."""
+    rate(250)
+    order = make_order(done=False, usta_id=str(usta.pk))
+    for status in ("confirmed", "in_production", "completed"):
+        operator_api.post(f"/staff/orders/{order['id']}/transition", {"status": status})
+    pay(operator_api, order, 6_000_000)
+    return_goods(order, 4_000_000, operator_api, admin_api)
+    assert coins_of(usta) == 150_000
 
 
 # --- Qaytarish ----------------------------------------------------------------------------
