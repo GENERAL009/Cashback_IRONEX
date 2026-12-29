@@ -16,6 +16,7 @@ import { useForm } from "@/lib/use-form";
 import { GeneralSettings } from "./general-settings";
 import { LevelTable } from "./level-table";
 import { useLevels, useSettings } from "./lists";
+import { ProductSettings } from "./product-settings";
 
 /** Chegaralar serverdagi bilan bir xil: backend/modules/backoffice/api.py */
 const PERIODS = [
@@ -112,12 +113,12 @@ function Levels() {
 }
 
 export function LevelSettings() {
-  const [tab, setTab] = useState<"levels" | "general">("levels");
+  const [tab, setTab] = useState<"levels" | "products" | "general">("levels");
   return (
     <>
-      <PageHeader title="Sozlamalar" subtitle="Bosqich chegaralari va umumiy qoidalar" />
-      <Tabs label="Sozlamalar bo'limi" value={tab} onChange={setTab} tabs={[{ key: "levels", label: "Bosqichlar" }, { key: "general", label: "Umumiy" }]}>
-        {tab === "levels" ? <Levels /> : <GeneralSettings />}
+      <PageHeader title="Sozlamalar" subtitle="Bosqich chegaralari, mahsulot foizlari va umumiy qoidalar" />
+      <Tabs label="Sozlamalar bo'limi" value={tab} onChange={setTab} tabs={[{ key: "levels", label: "Bosqichlar" }, { key: "products", label: "Mahsulotlar" }, { key: "general", label: "Umumiy" }]}>
+        {tab === "levels" ? <Levels /> : tab === "products" ? <ProductSettings /> : <GeneralSettings />}
       </Tabs>
     </>
   );

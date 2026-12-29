@@ -7,6 +7,12 @@ import type { Application, OrderStatus, PrizeType, UstaMe } from "@/lib/api/type
 /** Ruletka ehtimollari shu yig'indiga teng bo'ladi: 100% */
 export const FULL_WEIGHT = 10_000;
 
+/** Foizlar bazis punktda: 250 = 2,5% */
+export const FULL_RATE = 10_000;
+
+/** Savdo summasidan ustaga necha coin (1 coin = 1 so'm). Kasr tashlab yuboriladi. */
+export const coinsFromSale = (amount: number, rateBps: number) => Math.floor((amount * rateBps) / FULL_RATE);
+
 /** Keyingi bosqich yo'lining necha foizi o'tilgan: faqat davr ichida olingan coin hisobga kiradi */
 export function levelPercent({ window_coins, next_level }: Pick<UstaMe, "window_coins" | "next_level">) {
   return next_level ? Math.max(0, Math.min(100, Math.floor((window_coins / next_level.min_coins) * 100))) : 100;

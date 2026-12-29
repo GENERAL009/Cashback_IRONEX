@@ -74,16 +74,36 @@ def save_public_media(file) -> MediaAsset:
     return save_image(actor=None, file=file)
 
 
+def _category_snapshot(category: ProductCategory) -> dict:
+    return {field: getattr(category, field) for field in ("code", "name", "cashback_bps")}
+
+
 @transaction.atomic
 def save_category(*, actor, category: ProductCategory | None, changes: dict) -> ProductCategory:
     created = category is None
     category = category or ProductCategory()
-    before = None if created else {"code": category.code, "name": category.name}
+    before = None if created else _category_snapshot(category)
     for field, value in changes.items():
         setattr(category, field, value)
     with unique_or("category_exists", "Bu kodli mahsulot turi bor"):
         category.save()
-    after = {"code": category.code, "name": category.name}
+    after = _category_snapshot(category)
+    if before == after:
+        return category
     action = "category.created" if created else "category.updated"
     record(actor=actor, action=action, obj=category, before=before, after=after)
     return category
+
+
+@transaction.atomic
+def save_categories(*, actor, rows: list[dict]) -> None:
+    """Jadval bitta tugma bilan: xato bo'lsa hech biri saqlanmaydi."""
+    # no_key: zakaz yozish ham shu qatorlarga ishora qiladi, u kutib qolmasin
+    locked = ProductCategory.objects.select_for_update(no_key=True).order_by("pk")
+    categories = {category.pk: category for category in locked}
+    for row in rows:
+        category = categories.get(row["id"])
+        if category is None:
+            raise AppError("not_found", "Topilmadi", 404)
+        changes = {"name": row["name"], "cashback_bps": row["cashback_bps"]}
+        save_category(actor=actor, category=category, changes=changes)

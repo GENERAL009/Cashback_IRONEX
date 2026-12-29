@@ -1,4 +1,5 @@
 from datetime import datetime
+from uuid import uuid4
 
 import pytest
 from django.core.management import call_command
@@ -86,6 +87,34 @@ def test_categories(admin_api, operator_api):
     admin_api.post("/staff/categories", {"code": "cherepitsa", "name": "Cherepitsa"})
     body = {"code": "cherepitsa", "name": "Yana"}
     assert admin_api.error("post", "/staff/categories", body) == "category_exists"
+
+
+def test_category_names_and_rates(admin_api, operator_api):
+    before = admin_api.get("/staff/categories")
+    assert {c["cashback_bps"] for c in before} == {0}
+    rows = [{k: c[k] for k in ("id", "name", "cashback_bps")} for c in before]
+    rows[0] |= {"name": "Profnastil HC", "cashback_bps": 250}
+
+    operator_api.error("put", "/staff/categories", {"categories": rows}, status=403)
+    saved = admin_api.put("/staff/categories", {"categories": rows})
+    assert saved == operator_api.get("/staff/categories")
+    assert (saved[0]["name"], saved[0]["cashback_bps"]) == ("Profnastil HC", 250)
+    assert saved[1:] == before[1:]
+
+    # Jurnalga faqat o'zgargan qator yoziladi
+    log = admin_api.get("/staff/audit-log?action=category.")
+    assert log["count"] == 1
+    assert log["items"][0]["before"]["cashback_bps"] == 0
+    assert log["items"][0]["after"]["cashback_bps"] == 250
+
+    # Bitta qator xato bo'lsa, boshqalari ham saqlanmaydi
+    unknown = {"id": str(uuid4()), "name": "Yo'q", "cashback_bps": 0}
+    changed = rows[0] | {"cashback_bps": 900}
+    body = {"categories": [changed, unknown]}
+    assert admin_api.error("put", "/staff/categories", body, status=404) == "not_found"
+    for wrong in ({"cashback_bps": 10_001}, {"cashback_bps": -1}, {"name": " "}):
+        admin_api.put("/staff/categories", {"categories": [rows[0] | wrong]}, status=422)
+    assert admin_api.get("/staff/categories") == saved
 
 
 def test_openapi_is_complete(client, db):

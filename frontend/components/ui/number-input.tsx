@@ -49,6 +49,22 @@ export function NumberCell({ label, value, onChange, invalid, className = "text-
   );
 }
 
+/** Jadval katagidagi matn */
+export function TextCell({ label, value, onChange, invalid, className, ...props }: CellProps & { value: string; onChange: (value: string) => void; maxLength?: number }) {
+  return (
+    <input
+      type="text"
+      autoComplete="off"
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      {...props}
+      className={cn(CELL, "font-semibold", invalid ? "border-error" : "border-line", className)}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
 const decimalText = (value: number | null) => (value === null ? "" : String(value).replace(".", ","));
 
 function parseDecimal(text: string) {

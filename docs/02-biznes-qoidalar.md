@@ -54,7 +54,9 @@ Coinni korxona beradi: **admin ustani o'zi tanlaydi** va quyidagilarni yozadi.
 
 ## 2.4. Miqdorni admin o'zi belgilaydi
 
-Tizim coin miqdorini hisoblamaydi va foiz taklif qilmaydi. Savdoga qarab qancha berishni korxona o'zi hal qiladi.
+Savdoga qarab qancha berishni korxona o'zi hal qiladi. Yordam uchun "Sozlamalar → Mahsulotlar" da har mahsulotga foiz yoziladi (boshlang'ich qiymat 0%). Admin coin berishda mahsulot va savdo summasini kiritsa, coin shu foizdan hisoblanadi: 10 000 000 so'm × 2,5% = 250 000 coin, kasr tashlab yuboriladi. Admin chiqqan sonni o'zgartirishi mumkin.
+
+Coin baribir **o'zidan berilmaydi**: zakaz ustaga bog'lanmagan, tasdiqni admin beradi. Foiz o'zgarsa, oldin berilgan coin o'zgarmaydi. Mahsulot nomi ham shu yerda o'zgaradi va eski zakazlarda ham yangi nom ko'rinadi.
 
 ## 2.5. So'rov va zakazlar
 

@@ -285,7 +285,7 @@ erDiagram
 
 | Jadval | Asosiy maydonlar | Vazifasi |
 |---|---|---|
-| `product_category` | code, name | Profnastil, rezka, gibka, stellaj |
+| `product_category` | code, name, cashback_bps | Profnastil, rezka, gibka, stellaj |
 | `product`, `product_variant` | sku, qalinlik, eni, RAL rang, narx | Katalog, [3D uchun ham asos](07-3d-poydevor.md) |
 | `media_asset` | kind, url, status, meta | Rasm, keyin 3D model |
 | `leaderboard_snapshot` | period, usta_id, rank, coins | Yopilgan oy natijasi |

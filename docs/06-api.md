@@ -225,6 +225,7 @@ POST /api/v1/staff/ustas/{id}/coin-grants
 | GET, POST | `/staff/roulette/campaigns` | Har o'zgarish yangi versiya yaratadi, javobda 1 spin narxi `expected_cost` |
 | POST | `/staff/roulette/campaigns/{id}/activate` | Qaysi versiya aylanishini tanlash |
 | GET, POST, PATCH | `/staff/categories` | Mahsulot turlari |
+| PUT | `/staff/categories` | Nom va foizlar jadvali `{categories: [{id, name, cashback_bps}]}`, 250 = 2,5%. Xato bo'lsa hech narsa saqlanmaydi |
 | POST | `/staff/media` (multipart, `file`) | Rasm yuklash, O va A. `id` sovg'aning `image_id` siga beriladi |
 | GET, PATCH | `/staff/settings` | Limitlar, muddatlar, `level_window_days`, `level_drop_days`, `roulette_enabled`, `promocodes_enabled`, `sms_text` (ichida `{code}` bo'lishi shart) va `sms_daily_limit` |
 | GET, POST, PATCH | `/staff/users` | Xodimlar (ko'rish ham faqat Admin) |

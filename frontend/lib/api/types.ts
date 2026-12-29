@@ -37,6 +37,7 @@ export type ReturnStatus = Schemas["ReturnStatus"];
 
 export type Level = Schemas["LevelOut"];
 export type PublicLevel = Schemas["PublicLevelOut"];
+export type Category = Schemas["CategoryOut"];
 export type StaffLevel = Schemas["StaffLevelOut"];
 export type CoinGrant = Schemas["CoinGrantOut"];
 export type CoinEntry = Schemas["CoinEntryOut"];

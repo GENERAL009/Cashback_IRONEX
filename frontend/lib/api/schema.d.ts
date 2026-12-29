@@ -1520,7 +1520,11 @@ export interface paths {
          * @description Mahsulot turlari: zakaz qatori va foizlar shu ro'yxatga bog'lanadi.
          */
         get: operations["modules_catalog_api_list_categories"];
-        put?: never;
+        /**
+         * Update Categories
+         * @description Nom va foizlar jadvali. Foiz faqat keyingi hisoblarga ta'sir qiladi.
+         */
+        put: operations["modules_catalog_api_update_categories"];
         /** Create Category */
         post: operations["modules_catalog_api_create_category"];
         delete?: never;
@@ -4000,6 +4004,11 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+            /**
+             * Cashback Bps
+             * @description Ustaga beriladigan foiz, bazis punkt: 250 = 2,5%
+             */
+            cashback_bps: number;
         };
         /** CategoryIn */
         CategoryIn: {
@@ -4007,6 +4016,23 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+        };
+        /** CategoriesIn */
+        CategoriesIn: {
+            /** Categories */
+            categories: components["schemas"]["CategoryRowIn"][];
+        };
+        /** CategoryRowIn */
+        CategoryRowIn: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Cashback Bps */
+            cashback_bps: number;
         };
         /** CategoryPatch */
         CategoryPatch: {
@@ -6246,6 +6272,30 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryOut"][];
+                };
+            };
+        };
+    };
+    modules_catalog_api_update_categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoriesIn"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

@@ -23,6 +23,15 @@ class MediaAsset(EditableModel):
 class ProductCategory(EditableModel):
     code = models.SlugField(unique=True)
     name = models.CharField(max_length=100)
+    # Savdoning necha foizi ustaga coin bo'ladi (250 = 2,5%). Hisobni admin tasdiqlaydi (docs 2.4)
+    cashback_bps = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(cashback_bps__lte=10_000), name="category_max_100_percent"
+            )
+        ]
 
     def __str__(self):
         return self.name
