@@ -1,11 +1,11 @@
 import { formatDecimal } from "@/lib/format";
 import type { Point, Polygon } from "./calc/polygon";
-import { PIECE } from "./catalog";
+import { colorOf, PIECE, type Ral } from "./catalog";
 
-/** Detal turadigan joy: uzunligi shunga qarab hisoblanadi */
-export type TrimPlace = "gutter" | "eave" | "verge" | "ridge" | "valley" | "top" | "snow" | "cornice";
+/** Detal turadigan joy, `break`: mansard tepasi, tik qism tugagan chiziq. Uzunligi shunga qarab hisoblanadi */
+export type TrimPlace = "gutter" | "eave" | "verge" | "ridge" | "valley" | "top" | "snow" | "cornice" | "break";
 /** Bir guruhdan hisobda bitta detal turadi: uyga ikki xil kon'yok qo'yilmaydi */
-type TrimGroup = "gutter" | "eave" | "verge" | "ridge" | "valley" | "top" | "snow" | "cornice";
+type TrimGroup = TrimPlace;
 
 export type Trim = {
   id: string;
@@ -78,7 +78,7 @@ export const LUX_GUTTER: Polygon = [
   [726, 468], [736, 523], [761, 582], [803, 619], [839, 638], [908, 659], [908, 835], [840, 886],
 ].map(([out, up]) => [0.016 + out * 0.000176, -0.14 + up * 0.000176]);
 
-export const TRIMS: Trim[] = [
+const BASE_TRIMS: Trim[] = [
   // Oldi chapda: rasmda oldingi yuzasi ko'rinadi
   strip("gutter-lux", "gutter", "Luks tarnov", LUX_GUTTER.map(([out, up]): Point => [78 - out * 360, 24 - up * 360]).reverse(), { overlap: 0, height: 16 }),
   strip("eave", "eave", "Karniz profili", [[12, 30], [56, 30], [82, 66], [82, 76]]),
@@ -109,17 +109,28 @@ export const TRIMS: Trim[] = [
   ]), { height: 35, depth: 8 }),
 ];
 
+/** Mansard tepasiga ham o'sha karnizlar qo'yiladi: pastdagidan alohida tanlanadi */
+export const TRIMS: Trim[] = [
+  ...BASE_TRIMS,
+  ...BASE_TRIMS.filter(({ place }) => place === "cornice").map((trim): Trim => ({ ...trim, id: `${trim.id}-top`, name: `${trim.name}, mansard tepasi`, place: "break", group: "break" })),
+];
+export const isCornice = ({ place }: Trim) => place === "cornice" || place === "break";
+
 /** Hisobga qo'shilgan detal: o'lchamlarini mijoz o'zgartirishi mumkin */
 export type ChosenTrim = Pick<Trim, "id" | "length" | "overlap" | "height"> & {
   /** Umumiy uzunlik, metr. null: uy rejasidan hisoblanadi */
   metres: number | null;
   /** Karnizning devordan chiqishi, sm. null: tom karnizi bo'yicha */
   depth: number | null;
+  /** Karniz rangi. null: tom rangida */
+  ral: Ral | null;
 };
 
 export const trimOf = (id: string) => TRIMS.find((trim) => trim.id === id)!;
 /** "Kon'yok (1 m)": nomi bitta detal uzunligi bilan */
 export const trimName = ({ id, length }: Pick<Trim, "id" | "length">) => `${trimOf(id).name} (${formatDecimal(length)}\u00a0m)`;
+/** Detal rangi: o'ziniki tanlanmagan bo'lsa, tomniki */
+export const trimHex = (chosen: ChosenTrim | undefined, roofHex: string) => (chosen?.ral ? colorOf(chosen.ral).hex : roofHex);
 /** Shu joyga tanlangan detal */
 export const trimAt = (chosen: ChosenTrim[], place: TrimPlace) => chosen.find(({ id }) => trimOf(id).place === place);
 
@@ -128,5 +139,5 @@ export function toggleTrim(chosen: ChosenTrim[], trim: Trim): ChosenTrim[] {
   const others = chosen.filter(({ id }) => trimOf(id).group !== trim.group);
   if (chosen.some(({ id }) => id === trim.id)) return others;
   const { id, length, overlap, height, depth = null } = trim;
-  return [...others, { id, length, overlap, height, metres: null, depth }];
+  return [...others, { id, length, overlap, height, metres: null, depth, ral: null }];
 }

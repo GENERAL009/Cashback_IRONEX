@@ -9,11 +9,13 @@ import { eaveLevel, type Wall } from "../calc/walls";
 import { colorOf } from "../catalog";
 import type { Model, Settings } from "../project";
 import { shade } from "../shade";
-import { trimAt } from "../trims";
+import { trimAt, trimHex } from "../trims";
 import { CameraRig, type Shot } from "./camera-rig";
-import { Cornice } from "./cornice-model";
+import { Arches } from "./arches-model";
+import { Cornice, MansardCornice } from "./cornice-model";
 import { eaveRails, Eaves } from "./eaves-model";
 import { RoofEdges } from "./edge-trims";
+import { coverHeight } from "./geometry";
 import { Downpipes } from "./gutter-model";
 import { Matte, WOOD } from "./materials";
 import { RoofFrame, Sheets, Underlay } from "./roof-model";
@@ -52,7 +54,7 @@ function Ceiling({ walls, level }: { walls: Wall[]; level: number }) {
 }
 
 function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps, "plan" | "model" | "settings" | "showFrame" | "laid">) {
-  const { roof, walls, openings, panels, drawnRoof, yardFence } = model;
+  const { roof, walls, openings, arches, panels, drawnRoof, yardFence } = model;
   const { house: { wallHeight, overhang, sheets, fence }, materials, trims } = settings;
   const { hex } = colorOf(materials.roof.ral);
   const surfaces = useMemo(() => drawnRoof.map(({ surface }) => surface), [drawnRoof]);
@@ -60,6 +62,7 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
   const spots = useMemo(() => pipeSpots(walls, openings, pipeCount(roof)), [walls, openings, roof]);
   const level = eaveLevel(roof, wallHeight);
   const cornice = trimAt(trims, "cornice");
+  const mansardCornice = trimAt(trims, "break");
   const flashing = trimAt(trims, "eave");
   const isOpen = showFrame || laid !== null;
 
@@ -72,6 +75,8 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
         {!isOpen && <Underlay surfaces={surfaces} />}
         {!isOpen && <RoofEdges roof={roof} profile={materials.roof.profile} hex={hex} trims={trims} />}
         {!isOpen && trimAt(trims, "snow") && <SnowGuard rails={rails} roof={roof} profile={materials.roof.profile} hex={hex} />}
+        {!isOpen && mansardCornice && <MansardCornice roof={roof} chosen={mansardCornice} lift={coverHeight(materials.roof.profile)} hex={trimHex(mansardCornice, hex)} />}
+        {!isOpen && arches.length > 0 && <Arches arches={arches} walls={walls} lift={coverHeight(materials.roof.profile)} hex={hex} />}
         {isOpen && <RoofFrame surfaces={surfaces} />}
         <Eaves rails={rails} hex={hex} trims={trims} />
       </group>
@@ -79,7 +84,7 @@ function HouseModel({ plan, model, settings, showFrame, laid }: Pick<SceneProps,
         spots={spots} level={level} overhang={overhang} hex={hex} cover={panels.walls.length > 0 ? CLADDING : 0}
         clear={(cornice ? cornice.height / 100 : 0) + (flashing ? flashing.height / 100 : 0)}
       />
-      {cornice && <Cornice walls={walls} chosen={cornice} overhang={overhang} hex={hex} top={level - 0.03 - (flashing ? flashing.height / 100 : 0)} />}
+      {cornice && <Cornice walls={walls} chosen={cornice} overhang={overhang} hex={trimHex(cornice, hex)} top={level - 0.03 - (flashing ? flashing.height / 100 : 0)} />}
       <Yard plan={plan} />
       {yardFence.length > 0 && <Fence plan={plan} panels={yardFence} material={materials.fence} working={sheets.fence.working} height={fence.height} />}
     </>

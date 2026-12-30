@@ -3,6 +3,7 @@
 import { type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { cn } from "@/lib/cn";
 import { useElementWidth } from "@/lib/use-element-width";
+import type { Arch } from "../calc/arches";
 import { contains, type Point, type Polygon } from "../calc/polygon";
 import { type Roof, wallAt } from "../calc/roof";
 import { snapPoint } from "./plan";
@@ -12,6 +13,7 @@ type Props = {
   state: PlanState;
   /** Chizilayotganda null */
   roof: Roof | null;
+  arches: Arch[];
   onSelect: (wall: number | null) => void;
   onTap: (point: Point) => void;
   onClose: () => void;
@@ -21,7 +23,7 @@ const centimetres = ([a, b]: [Point, Point]) => Math.round(Math.hypot(b[0] - a[0
 /** Boshlang'ich nuqtaga shuncha piksel yaqin bosilsa, reja yopiladi */
 const CLOSE_RADIUS = 26;
 
-export function PlanDrawing({ state: { plan, frame, selected }, roof, onSelect, onTap, onClose }: Props) {
+export function PlanDrawing({ state: { plan, frame, selected }, roof, arches, onSelect, onTap, onClose }: Props) {
   const { ref, width } = useElementWidth<HTMLDivElement>(380);
   const [pointer, setPointer] = useState<Point | null>(null);
   const gridId = useId();
@@ -82,6 +84,16 @@ export function PlanDrawing({ state: { plan, frame, selected }, roof, onSelect, 
             onSelect={closed ? () => onSelect(index) : undefined}
           />
         ))}
+
+        {closed && arches.map(({ spot, wall, along, width: size }) => {
+          const [a, b] = wallAt(points, wall);
+          const out = outsideOf(points, [a, b], closed);
+          const share = along / Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const [x, y] = toScreen([a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]);
+          const radius = Math.max(6, (size / 2) * scale);
+          // Yarim doira uy ichiga qaragan
+          return <path key={spot} d={`M${-radius} 0A${radius} ${radius} 0 0 1 ${radius} 0Z`} transform={`translate(${x} ${y}) rotate(${(Math.atan2(-out[1], -out[0]) * 180) / Math.PI + 90})`} className="pointer-events-none fill-gold/45 stroke-gold-light" strokeWidth={1.5} />;
+        })}
 
         {next && points.length > 0 && <Segment from={toScreen(points.at(-1)!)} to={toScreen(next)} className="stroke-gold/60" dashed />}
         {!closed && points.length > 0 && [points[0], points.at(-1)!].map((point, index) => {

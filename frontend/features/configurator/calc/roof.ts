@@ -27,6 +27,8 @@ export type Roof = {
   drop: number;
   /** Tomning karnizli devor ustidagi balandligi. Mansardda pastki qism tik, shuning uchun `drop` dan katta. */
   wallRise: number;
+  /** Karnizdan boshlangan qiyalik tikligi: 1 m ichkariga shuncha metr */
+  lowerSlope: number;
   heightAt: (x: number, y: number) => number;
   /** Nuqta tom ostidami */
   covers: (x: number, y: number) => boolean;
@@ -208,6 +210,7 @@ export function buildRoof(plan: Polygon, gables: number[], options: RoofOptions)
     height: Math.max(0, ...faces.flatMap(({ polygon, plane }) => polygon.map((point) => heightOn(plane, ...point)))),
     drop: options.overhang * tangent(options.pitch),
     wallRise: options.overhang * lowerSlope(options),
+    lowerSlope: lowerSlope(options),
     heightAt: (x, y) => surfaceAt(blocks, x, y)?.height ?? 0,
     covers: (x, y) => surfaceAt(blocks, x, y) !== null,
   };

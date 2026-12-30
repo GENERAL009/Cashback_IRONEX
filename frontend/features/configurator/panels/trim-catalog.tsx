@@ -9,7 +9,8 @@ import { formatDecimal, formatNumber } from "@/lib/format";
 import type { CountedTrim } from "../calc/trims";
 import { colorOf } from "../catalog";
 import type { Settings } from "../project";
-import { type ChosenTrim, toggleTrim, type Trim, trimName, type TrimPlace, TRIMS } from "../trims";
+import { type ChosenTrim, isCornice, toggleTrim, type Trim, trimHex, trimName, type TrimPlace, TRIMS } from "../trims";
+import { ColorPicker } from "./color-picker";
 import { TrimPicture } from "./trim-picture";
 
 type Props = {
@@ -22,7 +23,7 @@ type Props = {
 };
 
 export function TrimCatalog({ settings, counted, onChange, onAdd }: Props) {
-  const { trims, materials, byTotalLength } = settings;
+  const { trims, materials, byTotalLength, house: { mansard } } = settings;
   const { hex } = colorOf(materials.roof.ral);
   const change = (id: string, changes: Partial<ChosenTrim>) =>
     onChange({ trims: trims.map((chosen) => (chosen.id === id ? { ...chosen, ...changes } : chosen)) });
@@ -33,20 +34,34 @@ export function TrimCatalog({ settings, counted, onChange, onAdd }: Props) {
     if (next.some(({ id }) => id === trim.id)) onAdd(trim);
   }
 
+  const cards = (list: Trim[]) => (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+      {list.map((trim) => (
+        <li key={trim.id}>
+          <TrimCard
+            trim={trim} hex={trimHex(trims.find(({ id }) => id === trim.id), hex)}
+            count={counted.find((item) => item.trim.id === trim.id)?.count} onClick={() => toggle(trim)}
+          />
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <Card title="Qo'shimcha detallar">
-      <p className="mb-4 text-muted">Detalni hisobga qo'shish uchun rasmini bosing, olib tashlash uchun yana bosing. Luks tarnov oddiy tarnov o'rniga qo'yiladi.</p>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
-        {TRIMS.map((trim) => (
-          <li key={trim.id}>
-            <TrimCard trim={trim} hex={hex} count={counted.find((item) => item.trim.id === trim.id)?.count} onClick={() => toggle(trim)} />
-          </li>
-        ))}
-      </ul>
+      <p className="mb-4 text-muted">Detalni hisobga qo'shish uchun rasmini bosing, olib tashlash uchun yana bosing. Luks tarnov oddiy tarnov o'rniga qo'yiladi. Karniz rangini qo'shgandan keyin pastda tanlaysiz.</p>
+      {cards(TRIMS.filter(({ place }) => place !== "break"))}
+      {mansard.enabled && (
+        <section className="mt-6">
+          <h3 className="text-h3 font-semibold">Mansard tepasidagi karniz</h3>
+          <p className="mb-4 mt-1 text-muted">Mansardning tik qismi tugagan chiziq bo'ylab aylanib chiqadi. Pastdagi karnizdan alohida tanlanadi.</p>
+          {cards(TRIMS.filter(({ place }) => place === "break"))}
+        </section>
+      )}
       {counted.length > 0 && (
         <div className="mt-5 space-y-3">
           {counted.map((item) => (
-            <TrimFields key={item.trim.id} item={item} onChange={(changes) => change(item.trim.id, changes)} />
+            <TrimFields key={item.trim.id} item={item} roofHex={hex} onChange={(changes) => change(item.trim.id, changes)} />
           ))}
           <Checkbox label="Umumiy uzunlik bo'yicha sanash (qoldiqlar ham ishlatiladi)" checked={byTotalLength} onChange={(event) => onChange({ byTotalLength: event.target.checked })} />
         </div>
@@ -76,9 +91,9 @@ function TrimCard({ trim, hex, count, onClick }: { trim: Trim; hex: string; coun
 }
 
 /** Balandligi o'zgartiriladigan detallar */
-const WITH_HEIGHT: TrimPlace[] = ["eave", "cornice"];
+const WITH_HEIGHT: TrimPlace[] = ["eave", "cornice", "break"];
 
-function TrimFields({ item: { trim, chosen, count, metres }, onChange }: { item: CountedTrim; onChange: (changes: Partial<ChosenTrim>) => void }) {
+function TrimFields({ item: { trim, chosen, count, metres }, roofHex, onChange }: { item: CountedTrim; roofHex: string; onChange: (changes: Partial<ChosenTrim>) => void }) {
   const { place } = trim;
   return (
     <fieldset className="rounded-md border border-line bg-surface/40 p-3.5">
@@ -88,8 +103,13 @@ function TrimFields({ item: { trim, chosen, count, metres }, onChange }: { item:
         <DecimalInput label="Ustma-ust, sm" min={0} max={100} value={chosen.overlap} onChange={(overlap) => onChange({ overlap })} />
         <OptionalDecimalInput label="Umumiy uzunlik, m" max={5000} placeholder={`avto: ${formatDecimal(metres, 1)}`} value={chosen.metres} onChange={(next) => onChange({ metres: next })} />
         {WITH_HEIGHT.includes(place) && <DecimalInput label="Balandligi, sm" min={1} max={100} value={chosen.height} onChange={(height) => onChange({ height })} />}
-        {place === "cornice" && <OptionalDecimalInput label="Devordan chiqishi, sm" max={150} placeholder="avto" value={chosen.depth} onChange={(depth) => onChange({ depth })} />}
+        {isCornice(trim) && <OptionalDecimalInput label={place === "break" ? "Tomdan chiqishi, sm" : "Devordan chiqishi, sm"} max={150} placeholder="avto" value={chosen.depth} onChange={(depth) => onChange({ depth })} />}
       </div>
+      {isCornice(trim) && (
+        <div className="mt-4">
+          <ColorPicker<null> label="Karniz rangi" value={chosen.ral} auto={{ label: "Tom rangida", hex: roofHex }} onChange={(ral) => onChange({ ral })} />
+        </div>
+      )}
       {count === 0 && <p className="mt-3 text-small text-gold-light">Bu rejada bunday joy yo'q. Kerak bo'lsa, umumiy uzunligini o'zingiz yozing.</p>}
     </fieldset>
   );

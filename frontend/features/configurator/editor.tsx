@@ -13,6 +13,7 @@ import { PlanEditor } from "./plan/plan-editor";
 import { autoFenceLength } from "./project";
 import type { View } from "./scene/house-scene";
 import { HouseViewer } from "./scene/house-viewer";
+import type { Trim } from "./trims";
 import type { Editor } from "./use-editor";
 
 type Props = {
@@ -30,10 +31,15 @@ export function EditorLayout({ editor, label, panel, products }: Props) {
   const { plan, house } = state;
   const { model, settings } = project;
   const [view, setView] = useState<View>("house");
+  function showTrim({ place }: Trim) {
+    if (place === "cornice" || place === "gutter") setView("cornice");
+    if (place === "break") setView("house");
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid items-start gap-5 lg:grid-cols-[25rem_1fr]">
-        <PlanEditor state={state} dispatch={dispatch} roof={ready ? model.roof : null} />
+        <PlanEditor state={state} dispatch={dispatch} roof={ready ? model.roof : null} arches={ready && settings.house.mansard.enabled ? model.arches : null} />
         <div className="space-y-5 lg:sticky lg:top-5 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <HouseViewer
             plan={house.points} model={model} settings={settings} view={view} onView={setView} isDrawing={!ready}
@@ -48,7 +54,7 @@ export function EditorLayout({ editor, label, panel, products }: Props) {
         </div>
       </div>
 
-      <TrimCatalog settings={settings} counted={project.estimate.trims} onChange={change} onAdd={(trim) => (trim.place === "cornice" || trim.place === "gutter") && setView("cornice")} />
+      <TrimCatalog settings={settings} counted={project.estimate.trims} onChange={change} onAdd={showTrim} />
       {products && (ready ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <CutList model={model} sheets={settings.house.sheets} />

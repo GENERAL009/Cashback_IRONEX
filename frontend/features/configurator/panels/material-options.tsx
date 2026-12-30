@@ -1,6 +1,5 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Toggle } from "@/components/ui/field";
@@ -9,10 +8,11 @@ import { Tabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/cn";
 import { formatDecimal } from "@/lib/format";
 import type { SheetWidth } from "../calc/sheets";
-import { COLORS, colorOf, PROFILES, type ProfileKey } from "../catalog";
+import { PROFILES, type ProfileKey } from "../catalog";
 import type { House, Material, PartKey, Settings } from "../project";
 import { PART_KEYS, PARTS } from "../project";
 import { widthText } from "../summary";
+import { ColorPicker } from "./color-picker";
 
 type Props = {
   settings: Settings;
@@ -93,29 +93,10 @@ type FieldsProps = {
 function MaterialFields({ part, material, sheet, onChange, onSheet }: FieldsProps) {
   const id = useId();
   const profiles = (Object.keys(PROFILES) as ProfileKey[]).filter((key) => PROFILES[key].parts.includes(part));
-  const color = colorOf(material.ral);
 
   return (
     <>
-      <fieldset>
-        <legend className="mb-2.5 flex w-full items-baseline justify-between gap-3">
-          <span className="font-semibold">Rang</span>
-          <span className="text-small text-muted">{color.ral}, {color.name}</span>
-        </legend>
-        <div className="grid grid-cols-5 gap-2.5">
-          {COLORS.map(({ ral, name, hex }) => (
-            <label key={ral} title={`${ral}, ${name}`} className="relative cursor-pointer">
-              <input type="radio" name={`${id}-color`} checked={material.ral === ral} onChange={() => onChange({ ral })} aria-label={`${ral}, ${name}`} className="peer sr-only" />
-              <span
-                className="grid h-12 place-items-center rounded-md border border-line-strong ring-gold ring-offset-2 ring-offset-card transition-shadow peer-checked:ring-2 peer-focus-visible:ring-2"
-                style={{ backgroundColor: hex }}
-              >
-                {material.ral === ral && <Check className="size-5 rounded-full bg-black/70 p-0.5 text-gold-light" aria-hidden />}
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <ColorPicker<never> label="Rang" value={material.ral} onChange={(ral) => onChange({ ral })} />
 
       <fieldset>
         <legend className="mb-2.5 flex w-full items-baseline justify-between gap-3">

@@ -1,3 +1,5 @@
+import { formatDecimal } from "@/lib/format";
+import { type Arch, placeArches } from "./calc/arches";
 import { areaOf } from "./calc/polygon";
 import { eavesLength, pipeCount } from "./calc/pipes";
 import { buildRoof, type Roof } from "./calc/roof";
@@ -6,7 +8,7 @@ import { type CountedTrim, countTrim } from "./calc/trims";
 import { claddingOf, fenceLines, fenceSurface, lineLength, type Opening, openingsOf, type Wall, wallsOf } from "./calc/walls";
 import { EXTRAS, type ExtraKey, PIECE, PIPE_PIECE, PROFILES, type ProfileKey, type Ral } from "./catalog";
 import type { Plan } from "./plan/plan";
-import { type ChosenTrim, trimAt, trimName } from "./trims";
+import { type ChosenTrim, trimAt, trimName, trimOf } from "./trims";
 
 export type PartKey = "roof" | "walls" | "fence";
 export const PARTS: Record<PartKey, string> = { roof: "Tom", walls: "Devor", fence: "Panjara" };
@@ -17,7 +19,8 @@ export type House = {
   pitch: number;
   overhang: number;
   wallHeight: number;
-  mansard: { enabled: boolean; height: number; pitch: number };
+  /** `arch`: arkalardagi deraza eni */
+  mansard: { enabled: boolean; height: number; pitch: number; arch: number };
   /** List eni har qismda o'z gofrasiga qarab */
   sheets: Record<PartKey, SheetWidth>;
   /** Listning eng katta uzunligi */
@@ -40,12 +43,14 @@ export type Settings = {
 
 const material = (ral: Ral): Material => ({ ral, profile: "ns17" });
 
+export const DEFAULT_ARCH = 1.2;
+
 export const DEFAULT_SETTINGS: Settings = {
   house: {
     pitch: 27,
     overhang: 0.4,
     wallHeight: 3,
-    mansard: { enabled: false, height: 2.5, pitch: 65 },
+    mansard: { enabled: false, height: 2.5, pitch: 65, arch: DEFAULT_ARCH },
     sheets: { roof: PROFILES.ns17.sheet, walls: PROFILES.ns17.sheet, fence: PROFILES.ns17.sheet },
     maxLength: 6,
     cladWalls: false,
@@ -60,6 +65,7 @@ export type Model = {
   roof: Roof;
   walls: Wall[];
   openings: Opening[];
+  arches: Arch[];
   /** Har bir qismning list bilan yopilgan yuzalari. Hisobga kirmagan qismda bo'sh. */
   panels: Record<PartKey, Panel[]>;
   /** 3D dagi tom har doim haqiqiy o'lchamda, hisob esa oddiy tomda uy enidan olinadi */
@@ -88,6 +94,7 @@ export function buildModel(plan: Plan, house: House): Model {
   return {
     roof, walls, drawnRoof, yardFence,
     openings: openingsOf(walls, wallHeight),
+    arches: placeArches(plan.arches, roof, walls, house),
     panels: {
       roof: countedSlopes.map((slope) => countByArea(slope, roofSheet)),
       walls: cladWalls ? walls.map((wall) => coverSurface(claddingOf(wall, roof, wallHeight), wallSheet)) : [],
@@ -100,7 +107,7 @@ export const sheetsOf = (panels: Panel[]): Sheet[] => panels.flatMap(({ sheets }
 export const cutsOf = (panels: Panel[]) => cutList(sheetsOf(panels));
 export const autoFenceLength = (plan: Plan) => fenceLines(plan.points).reduce((sum, line) => sum + lineLength(line), 0);
 
-export type EstimateRow = { key: PartKey | ExtraKey | ChosenTrim["id"]; name: string; quantity: number; unit: "p. m" | "dona" };
+export type EstimateRow = { key: PartKey | ExtraKey | "arch" | ChosenTrim["id"]; name: string; quantity: number; unit: "p. m" | "dona" };
 
 export type Estimate = {
   rows: EstimateRow[];
@@ -111,9 +118,10 @@ export type Estimate = {
 };
 
 export function estimate(model: Model, settings: Settings): Estimate {
-  const { roof, panels } = model;
-  const { materials, byTotalLength } = settings;
-  const trims = settings.trims.map((chosen) => countTrim(chosen, { edges: roof.edges, byTotalLength }));
+  const { roof, panels, arches } = model;
+  const { materials, byTotalLength, house: { mansard } } = settings;
+  // Mansard tepasidagi karniz oddiy tomda hisobga kirmaydi, lekin mansardga qaytilsa joyida turadi
+  const trims = settings.trims.filter(({ id }) => mansard.enabled || trimOf(id).place !== "break").map((chosen) => countTrim(chosen, { edges: roof.edges, byTotalLength }));
 
   const covered = Object.values(panels).flat().flatMap(({ surface }) => surface.polygons).reduce((sum, polygon) => sum + areaOf(polygon), 0);
   const quantities: Record<ExtraKey, number> = {
@@ -132,7 +140,8 @@ export function estimate(model: Model, settings: Settings): Estimate {
     // Tanlangan "Luks tarnov" oddiy tarnov o'rniga turadi
     ...(Object.keys(EXTRAS) as ExtraKey[]).filter((key) => key !== "gutter" || !trimAt(settings.trims, "gutter")).map((key) => ({ key, name: EXTRAS[key].name, quantity: quantities[key], unit: "dona" as const })),
     // Rejada joyi bo'lmagan detal (to'rtburchak uyda endova) ro'yxatda turmaydi
-    ...trims.filter(({ count }) => count > 0).map(({ trim, chosen, count }) => ({ key: trim.id, name: trimName(chosen), quantity: count, unit: "dona" as const })),
+    ...trims.filter(({ count }) => count > 0).map(({ trim, chosen, count }) => ({ key: trim.id, name: chosen.ral ? `${trimName(chosen)}, ${chosen.ral}` : trimName(chosen), quantity: count, unit: "dona" as const })),
+    ...(arches.length > 0 ? [{ key: "arch", name: `Mansard arkasi, eni ${formatDecimal(arches[0].width)} m`, quantity: arches.length, unit: "dona" as const }] : []),
   ];
   return {
     rows, trims,

@@ -1,7 +1,9 @@
 "use client";
 
 import { useReducer } from "react";
+import { freeSpot, MAX_ARCHES } from "../calc/arches";
 import { type Point, rangeOf } from "../calc/polygon";
+import { wallAt } from "../calc/roof";
 import { addPoint, closePoints, EMPTY_PLAN, type Plan, planOf, resizeWall, type ShapeKey, snapPoint, WALL_LIMIT, withSlopes } from "./plan";
 
 /** Rejaning ekranda ko'rinadigan kvadrat qismi, metr */
@@ -23,7 +25,12 @@ export type PlanAction =
   | { type: "shape"; shape: ShapeKey }
   | { type: "slopes"; count: number }
   | { type: "select"; wall: number | null }
-  | { type: "resize"; length: number | null };
+  | { type: "resize"; length: number | null }
+  /** Tanlangan devor tomoniga arka */
+  | { type: "add-arch" }
+  /** `spot`: `Plan.arches` dagi raqami */
+  | { type: "move-arch"; spot: number; along: number }
+  | { type: "remove-arch"; spot: number };
 
 const ERRORS = {
   length: "Uzunlikni 1 dan 50 000 sm gacha yozing",
@@ -97,6 +104,19 @@ function reduce(state: PlanState, action: PlanAction): PlanState {
       const points = resizeWall(plan.points, selected, length);
       return points ? commit({ ...plan, points }) : fail(ERRORS.short);
     }
+    case "add-arch": {
+      if (selected === null || plan.arches.length >= MAX_ARCHES) return state;
+      const [a, b] = wallAt(plan.points, selected);
+      const taken = plan.arches.filter(({ wall }) => wall === selected).map(({ along }) => along);
+      const along = freeSpot(Math.hypot(b[0] - a[0], b[1] - a[1]), taken);
+      return commit({ ...plan, arches: [...plan.arches, { wall: selected, along }] });
+    }
+    case "move-arch": {
+      // Surgichning har qadami tarixga yozilmaydi: "Orqaga" arka qo'yilishidan oldinga qaytaradi
+      const next = { ...plan, arches: plan.arches.map((arch, index) => (index === action.spot ? { ...arch, along: action.along } : arch)) };
+      return { ...state, plan: next, house: next };
+    }
+    case "remove-arch": return commit({ ...plan, arches: plan.arches.filter((_, index) => index !== action.spot) });
   }
 }
 

@@ -1,4 +1,5 @@
 import type { Point, Polygon } from "../calc/polygon";
+import type { ArchSpot } from "../calc/arches";
 import { endWalls, wallAt } from "../calc/roof";
 
 /** Uy rejasi. Hamma burchaklar to'g'ri: devorlar faqat yotiq yoki tik ketadi. */
@@ -9,6 +10,8 @@ export type Plan = {
   gables: number[];
   /** Bitta qiyalikli tom */
   shed: boolean;
+  /** Mansarddagi arkalar. Oddiy tomda ko'rinmaydi, lekin eslab qolinadi. */
+  arches: ArchSpot[];
 };
 
 export type ShapeKey = "rect" | "l" | "t" | "u";
@@ -25,10 +28,10 @@ const MAX_WALLS = 40;
 
 /** To'rtburchak uy ikki qiyalikli tom bilan ochiladi, qolgan shakllar to'rt qiyalikli */
 export function planOf(shape: ShapeKey): Plan {
-  const plan: Plan = { points: SHAPES[shape].points, closed: true, gables: [], shed: false };
+  const plan: Plan = { points: SHAPES[shape].points, closed: true, gables: [], shed: false, arches: [] };
   return shape === "rect" ? withSlopes(plan, 2) : plan;
 }
-export const EMPTY_PLAN: Plan = { points: [], closed: false, gables: [], shed: false };
+export const EMPTY_PLAN: Plan = { points: [], closed: false, gables: [], shed: false, arches: [] };
 
 const isStraight = (p: Point, q: Point, r: Point) => (p[0] === q[0] && q[0] === r[0]) || (p[1] === q[1] && q[1] === r[1]);
 const round = (value: number) => Math.round(value * 1000) / 1000;

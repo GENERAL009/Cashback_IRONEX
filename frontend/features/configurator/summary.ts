@@ -74,6 +74,6 @@ export function describeOrder(model: Model, { house, materials }: Settings, { ro
 }
 
 /** So'rov bilan birga saqlanadi: hisobni keyin aynan qayta tiklash mumkin */
-export function toContext({ points, gables, shed }: Plan, { house, materials, trims, byTotalLength }: Settings) {
-  return { plan: { points, gables, shed }, house, materials, trims, byTotalLength };
+export function toContext({ points, gables, shed, arches }: Plan, { house, materials, trims, byTotalLength }: Settings) {
+  return { plan: { points, gables, shed, arches }, house, materials, trims, byTotalLength };
 }

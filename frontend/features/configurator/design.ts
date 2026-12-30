@@ -1,7 +1,8 @@
 import { COLORS, PROFILES, type ProfileKey } from "./catalog";
+import { ARCH_WIDTH, MAX_ARCHES } from "./calc/arches";
 import type { SheetWidth } from "./calc/sheets";
 import { isValid, type Plan } from "./plan/plan";
-import { type House, type Material, PART_KEYS, type PartKey, type Settings } from "./project";
+import { DEFAULT_ARCH, type House, type Material, PART_KEYS, type PartKey, type Settings } from "./project";
 import { type ChosenTrim, TRIMS } from "./trims";
 
 /** Tahrirlagich shu holatdan ochiladi */
@@ -17,6 +18,9 @@ const flag = (value: unknown) => (typeof value === "boolean" ? value : fail());
 const number = (value: unknown, min: number, max: number) =>
   typeof value === "number" && value >= min && value <= max ? value : fail();
 const orNull = <T>(value: unknown, read: (value: unknown) => T) => (value === null ? null : read(value));
+/** Eski so'rovlarda bu tanlov hali yo'q edi */
+const orDefault = <T>(value: unknown, initial: T, read: (value: unknown) => T) => (value === undefined ? initial : read(value));
+const readRal = (value: unknown) => (COLORS.find(({ ral }) => ral === value) ?? fail()).ral;
 const eachPart = <T>(value: unknown, read: (value: unknown, part: PartKey) => T) => {
   const parts = fields(value);
   return Object.fromEntries(PART_KEYS.map((part) => [part, read(parts[part], part)])) as Record<PartKey, T>;
@@ -26,7 +30,7 @@ const eachPart = <T>(value: unknown, read: (value: unknown, part: PartKey) => T)
 const FAR = 20_000;
 
 function readPlan(value: unknown): Plan {
-  const { points, gables, shed } = fields(value);
+  const { points, gables, shed, arches } = fields(value);
   const corners = list(points, 40).map((point): [number, number] => {
     const [x, y] = list(point, 2);
     return [number(x, -FAR, FAR), number(y, -FAR, FAR)];
@@ -36,7 +40,14 @@ function readPlan(value: unknown): Plan {
     return Math.abs(nextX - x) + Math.abs(nextY - y) <= 500;
   });
   if (!isValid(corners) || !isShort) fail();
-  return { points: corners, closed: true, gables: list(gables, corners.length).map((wall) => number(wall, 0, corners.length - 1)), shed: flag(shed) };
+  const readWall = (wall: unknown) => number(wall, 0, corners.length - 1);
+  return {
+    points: corners, closed: true, gables: list(gables, corners.length).map(readWall), shed: flag(shed),
+    arches: orDefault(arches, [], (spots) => list(spots, MAX_ARCHES).map((spot) => {
+      const { wall, along } = fields(spot);
+      return { wall: readWall(wall), along: number(along, 0, 500) };
+    })),
+  };
 }
 
 function readSheet(value: unknown): SheetWidth {
@@ -53,7 +64,7 @@ function readHouse(value: unknown): House {
     pitch: number(house.pitch, 10, 45),
     overhang: number(house.overhang, 0, 1.2),
     wallHeight: number(house.wallHeight, 2, 8),
-    mansard: { enabled: flag(mansard.enabled), height: number(mansard.height, 0.3, 10), pitch: number(mansard.pitch, 45, 80) },
+    mansard: { enabled: flag(mansard.enabled), height: number(mansard.height, 0.3, 10), pitch: number(mansard.pitch, 45, 80), arch: orDefault(mansard.arch, DEFAULT_ARCH, (arch) => number(arch, ARCH_WIDTH.min, ARCH_WIDTH.max)) },
     sheets: eachPart(house.sheets, readSheet),
     maxLength: number(house.maxLength, 2, 12),
     cladWalls: flag(house.cladWalls),
@@ -63,9 +74,8 @@ function readHouse(value: unknown): House {
 
 function readMaterial(value: unknown, part: PartKey): Material {
   const { ral, profile } = fields(value);
-  const color = COLORS.find((item) => item.ral === ral) ?? fail();
   const key = (Object.keys(PROFILES) as ProfileKey[]).find((item) => item === profile && PROFILES[item].parts.includes(part)) ?? fail();
-  return { ral: color.ral, profile: key };
+  return { ral: readRal(ral), profile: key };
 }
 
 function readTrim(value: unknown): ChosenTrim {
@@ -78,6 +88,7 @@ function readTrim(value: unknown): ChosenTrim {
     height: number(chosen.height, 1, 100),
     metres: orNull(chosen.metres, (metres) => number(metres, 0, 5000)),
     depth: orNull(chosen.depth, (depth) => number(depth, 0, 150)),
+    ral: orDefault(chosen.ral, null, (ral) => orNull(ral, readRal)),
   };
 }
 
