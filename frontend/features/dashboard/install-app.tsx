@@ -7,6 +7,9 @@ import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
 import { promptInstall, useCanInstall, useIsInstalled } from "@/lib/install";
 
+/** Shuncha vaqtda javob bo'lmasa, qo'lda o'rnatish yo'li ko'rsatiladi */
+const SILENT_MS = 3000;
+
 type Platform = "android" | "iphone";
 
 const LOGO: Record<Platform, string> = {
@@ -44,6 +47,7 @@ function Guide({ platform }: { platform: Platform }) {
   const { browser, steps } = GUIDE[platform];
   return (
     <>
+      {platform === "android" && <p className="mb-5 text-small text-muted">Chrome da yarim daqiqa kuting: o'rnatish tugmasi shu yerda chiqishi mumkin. Yoki qo'lda o'rnating:</p>}
       <ol className="space-y-4">
         {steps.map((step, index) => (
           <li key={index} className="flex gap-3">
@@ -69,7 +73,10 @@ export function InstallApp() {
   if (installed) return null;
 
   const installOnAndroid = async () => {
+    // Ba'zi telefonda Chrome javob bermay qoladi: tugma ishlamagandek ko'rinmasin
+    const silent = setTimeout(() => setGuide("android"), SILENT_MS);
     const result = await promptInstall();
+    clearTimeout(silent);
     if (result === "accepted") toast("IRONEX bosh ekranga qo'shilmoqda");
     setGuide(result === "unavailable" ? "android" : null);
   };
