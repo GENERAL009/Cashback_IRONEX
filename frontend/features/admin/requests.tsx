@@ -14,7 +14,6 @@ import { PhoneLink } from "@/components/ui/phone-link";
 import { SearchBar } from "@/components/ui/search-bar";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Toolbar } from "@/components/ui/toolbar";
-import { EDITOR_OPEN } from "@/features/configurator/availability";
 import { readDesign } from "@/features/configurator/design";
 import { $api } from "@/lib/api/query";
 import type { Lead, LeadStatus, OrderingOf } from "@/lib/api/types";
@@ -39,10 +38,10 @@ const CHECK_EVERY_MS = 60_000;
 
 const editorOf = ({ id }: Lead) => `/admin/zakazlar/3d?sorov=${id}`;
 
-/** So'rov matni: 3D tahrirlagich yopiq bo'lsa yoki eski so'rovdan uyni tiklab bo'lmasa */
+/** So'rov matni: eski so'rovdan uyni tiklab bo'lmasa ochiladi */
 function RequestModal({ lead, onOrder, onClose }: { lead: Lead; onOrder: () => void; onClose: () => void }) {
   return (
-    <Modal open onClose={onClose} title={lead.client_name} footer={<><LeadActions lead={lead} /><Button variant="secondary" onClick={onOrder}>Oddiy zakaz</Button><ButtonLink href={editorOf(lead)}>3D zakaz</ButtonLink></>}>
+    <Modal open onClose={onClose} title={lead.client_name} footer={<><LeadActions lead={lead} /><Button variant="secondary" onClick={onOrder}>Oddiy zakaz</Button><ButtonLink href={editorOf(lead)}>3D tahrirlagich</ButtonLink></>}>
       <DetailList
         items={[
           ["Holat", <StatusBadge key="status" {...LEAD_STATUS[lead.status]} />],
@@ -86,7 +85,7 @@ export function Requests() {
           list={state}
           columns={COLUMNS}
           rowKey={(lead) => lead.id}
-          onSelect={(lead) => (EDITOR_OPEN && readDesign(lead.context) ? router.push(editorOf(lead)) : setOpenId(lead.id))}
+          onSelect={(lead) => (readDesign(lead.context) ? router.push(editorOf(lead)) : setOpenId(lead.id))}
           emptyIcon={Inbox}
           emptyTitle="So'rov yo'q"
           emptyText="Konfiguratorda kimdir ariza yuborsa, shu yerda ko'rinadi."

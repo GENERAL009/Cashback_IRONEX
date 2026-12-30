@@ -19,9 +19,9 @@ type Props = {
   editor: Editor;
   /** 3D ostidagi panel: keng ekranda natija va asosiy tugma */
   label: string;
-  panel: ReactNode;
-  /** Mahsulotlar ro'yxati: saytda faqat soni, adminkada narxi bilan */
-  products: ReactNode;
+  panel?: ReactNode;
+  /** Mahsulotlar ro'yxati: saytda faqat soni, adminkada narxi bilan. Berilmasa, profnastil ro'yxati ham chiqmaydi. */
+  products?: ReactNode;
 };
 
 /** Uy rejasi, 3D ko'rinish va hamma tanlovlar. Sayt va adminka uchun umumiy. */
@@ -39,7 +39,7 @@ export function EditorLayout({ editor, label, panel, products }: Props) {
             plan={house.points} model={model} settings={settings} view={view} onView={setView} isDrawing={!ready}
             className="h-[54dvh] min-h-88 lg:h-[min(68dvh,42rem)]"
           />
-          {ready && <section aria-label={label} className="panel hidden items-center justify-between gap-6 p-5 lg:flex">{panel}</section>}
+          {ready && panel && <section aria-label={label} className="panel hidden items-center justify-between gap-6 p-5 lg:flex">{panel}</section>}
         </div>
         <div className="space-y-5 lg:col-start-1">
           <RoofOptions plan={plan} dispatch={dispatch} house={settings.house} onChange={changeHouse} />
@@ -49,14 +49,14 @@ export function EditorLayout({ editor, label, panel, products }: Props) {
       </div>
 
       <TrimCatalog settings={settings} counted={project.estimate.trims} onChange={change} onAdd={(trim) => (trim.place === "cornice" || trim.place === "gutter") && setView("cornice")} />
-      {ready ? (
+      {products && (ready ? (
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <CutList model={model} sheets={settings.house.sheets} />
           {products}
         </div>
       ) : (
         <Card title="Kerakli mahsulotlar"><EmptyState icon={Calculator} title="Reja hali yakunlanmagan" text="Devorlarni chizib, Yakunlash tugmasini bosing. Listlar va detallar soni shu yerda chiqadi." /></Card>
-      )}
+      ))}
     </div>
   );
 }

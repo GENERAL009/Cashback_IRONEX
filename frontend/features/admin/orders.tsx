@@ -63,7 +63,7 @@ export function Orders({ initialTab }: { initialTab: Tab }) {
   const [creating, setCreating] = useState(false);
   return (
     <>
-      <PageHeader title="Zakazlar" actions={<><Button variant="secondary" onClick={() => setCreating(true)}><Plus className="size-4.5" aria-hidden />Oddiy zakaz</Button><ButtonLink href="/admin/zakazlar/3d"><House className="size-4.5" aria-hidden />3D zakaz</ButtonLink></>} />
+      <PageHeader title="Zakazlar" actions={<><Button variant="secondary" onClick={() => setCreating(true)}><Plus className="size-4.5" aria-hidden />Oddiy zakaz</Button><ButtonLink href="/admin/zakazlar/3d"><House className="size-4.5" aria-hidden />3D tahrirlagich</ButtonLink></>} />
       <Tabs label="Zakazlar bo'limi" value={tab} onChange={setTab} tabs={[{ key: "orders", label: "Zakazlar" }, { key: "returns", label: "Qaytarishlar" }]}>
         {tab === "orders" ? <OrderList /> : <Returns />}
       </Tabs>

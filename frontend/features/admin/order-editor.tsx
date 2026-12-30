@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { PhoneLink } from "@/components/ui/phone-link";
 import { QueryView } from "@/components/ui/query-view";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { STAFF_ESTIMATE_OPEN } from "@/features/configurator/availability";
 import { readDesign } from "@/features/configurator/design";
 import { EditorLayout } from "@/features/configurator/editor";
 import { type EstimateRow, PART_KEYS, type PartKey, type Settings } from "@/features/configurator/project";
@@ -28,6 +29,7 @@ import { isPhone, PHONE_ERROR, useForm } from "@/lib/use-form";
 import { LeadActions } from "./lead-actions";
 import { linesOf } from "./lead-note";
 import { useCategories } from "./lists";
+import { OrderFormModal } from "./order-form";
 import { coinsOf, type OrderUsta, OrderUstaField } from "./order-usta";
 import { savedPrices, savePrices } from "./saved-prices";
 
@@ -59,7 +61,7 @@ function rowsOf(rows: EstimateRow[], { materials, trims }: Settings): Row[] {
   });
 }
 
-/** 3D tahrirlagichdan zakaz: mijozning so'rovi bo'yicha yoki noldan */
+/** Operatorning 3D tahrirlagichi: mijozning so'rovi bo'yicha yoki noldan. Narxlar va zakaz `STAFF_ESTIMATE_OPEN` bilan ochiladi. */
 export function OrderEditor({ leadId }: { leadId?: string }) {
   return leadId ? <LeadEditor leadId={leadId} /> : <Workspace />;
 }
@@ -77,6 +79,7 @@ function Workspace({ lead }: { lead?: Lead }) {
   const editor = useEditor(design);
   const { plan, model, settings, estimate } = editor.project;
   const rows = rowsOf(estimate.rows, settings);
+  const [ordering, setOrdering] = useState(false);
   const { run, pending } = useAction();
   const send = useIdempotent();
 
@@ -129,18 +132,22 @@ function Workspace({ lead }: { lead?: Lead }) {
   );
 
   return (
-    <div className="pb-24 lg:pb-0">
+    <div className={STAFF_ESTIMATE_OPEN ? "pb-24 lg:pb-0" : undefined}>
       <Link href={lead ? "/admin/sorovlar" : "/admin/zakazlar"} className="mb-3 inline-flex min-h-11 items-center gap-2 text-muted hover:text-ink">
         <ArrowLeft className="size-4.5" aria-hidden />{lead ? "So'rovlar" : "Zakazlar"}
       </Link>
-      <PageHeader title={lead ? lead.client_name : "Yangi 3D zakaz"} subtitle={lead ? "Mijoz yuborgan uy. O'zgartirish mumkin." : "Uyni chizing, narxlarni yozing"} actions={lead && <LeadActions lead={lead} />} />
+      <PageHeader
+        title={lead ? lead.client_name : "3D tahrirlagich"}
+        subtitle={lead ? "Mijoz yuborgan uy. O'zgartirish mumkin." : "Uyni chizing va detallarni tanlang"}
+        actions={<>{lead && <LeadActions lead={lead} />}{!STAFF_ESTIMATE_OPEN && <Button onClick={() => setOrdering(true)}>Oddiy zakaz</Button>}</>}
+      />
       {lead && <LeadCard lead={lead} isText={!design} />}
 
       <EditorLayout
         editor={editor}
         label="Zakaz summasi"
-        panel={result}
-        products={
+        panel={STAFF_ESTIMATE_OPEN && result}
+        products={STAFF_ESTIMATE_OPEN && (
           <Card title="Mahsulotlar va narxlar" flush>
             <div className={`${GRID} hidden h-11 border-b border-line text-small text-muted sm:grid`} aria-hidden>
               <span>Nomi</span><span className="text-right">Soni</span><span className="text-right">Narxi, so'm</span><span className="text-right">Summa, so'm</span>
@@ -172,9 +179,10 @@ function Workspace({ lead }: { lead?: Lead }) {
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">{result}</div>
             </form>
           </Card>
-        }
+        )}
       />
-      {editor.ready && <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-card px-4 py-3 lg:hidden">{result}</div>}
+      {STAFF_ESTIMATE_OPEN && editor.ready && <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-card px-4 py-3 lg:hidden">{result}</div>}
+      {ordering && <OrderFormModal lead={lead} onClose={() => setOrdering(false)} />}
     </div>
   );
 }

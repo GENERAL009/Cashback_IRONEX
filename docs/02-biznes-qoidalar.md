@@ -60,7 +60,8 @@ Foiz o'zgarsa, oldin berilgan coin o'zgarmaydi. Mahsulot nomi ham shu yerda o'zg
 
 ## 2.5. So'rov va zakazlar
 
-- 3D konfigurator narx ko'rsatmaydi, faqat mahsulotlar sonini. "Hisoblash uchun ariza yuborish" adminkadagi "So'rovlar" ga tushadi. Operator so'rovni ochsa, mijozning uyi 3D tahrirlagichda chiqadi: narxlarni yozib, shu yerdan zakaz yaratadi. Zakazni so'rovsiz ham 3D da noldan yig'ish mumkin.
+- 3D konfigurator narx ko'rsatmaydi, faqat mahsulotlar sonini. "Hisoblash uchun ariza yuborish" adminkadagi "So'rovlar" ga tushadi. Operator so'rovni ochsa, mijozning uyi 3D tahrirlagichda chiqadi. Uyni so'rovsiz ham noldan chizish mumkin.
+- Saytdagi konfigurator vaqtincha yopiq. Adminkadagi tahrirlagichda uy va detallar tanlanadi, profnastil hisobi va narxlar vaqtincha yo'q: zakaz "Oddiy zakaz" bilan yaratiladi.
 - Xodim zakazda ustani tanlaydi (ixtiyoriy) va zakaz yopilguncha almashtira oladi.
 - Zakaz **100% to'langan va bajarilgan** bo'lsa, coin ustaga darhol o'zi yoziladi. Ikki shartdan qaysi biri oxirgi bajarilsa, o'shanda.
 - Har qator summasi o'z mahsuloti foiziga ko'paytiriladi, kasr tashlanadi. Yetkazish va o'rnatish hisobga kirmaydi. Foiz coin yozilgan paytdagisi olinadi va zakazda saqlanadi.
